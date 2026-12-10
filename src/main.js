@@ -473,7 +473,7 @@ function painelHTML() {
         <span class="badge neutral">Diário</span>
       </div>
       <h2>Atividades do dia</h2>
-      <p class="muted">Liste suas tarefas e deixe a IA Groq separar e priorizar.</p>
+      <p class="muted">Veja as atividades que o Meta Muse enviou e crie as suas.</p>
       <button class="btn secondary" data-goto="atividades">
         Abrir atividades ${icon('arrow')}
       </button>
@@ -486,21 +486,91 @@ function atividadesHTML() {
   <div class="panel">
     <div class="panel-head">
       <div>
-        <h2>Separação de atividades diárias</h2>
-        <p class="muted">Liste suas atividades, uma por linha. A IA Groq vai separar e priorizar.</p>
+        <h2>Atividades do hub</h2>
+        <p class="muted">As atividades que o Meta Muse envia pela API aparecem aqui.</p>
       </div>
-      <span class="status ${state.groqKey ? 'ok' : 'off'}"><span class="status-dot"></span>${state.groqKey ? 'Groq pronta' : 'Groq pendente'}</span>
+      <button class="btn ghost sm" id="ativ-reload">${icon('bolt')}<span>Atualizar</span></button>
+    </div>
+    <div id="ativ-list" class="admin-list"><p class="hint">Carregando...</p></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Nova atividade</h2>
+        <p class="muted">Uma por linha. A prioridade vale para todas as linhas.</p>
+      </div>
     </div>
     <label class="field">Atividades
-      <textarea id="activities" rows="8" placeholder="Ex.: Revisar proposta do cliente&#10;Enviar relatório semanal&#10;Reunião com o time às 14h"></textarea>
+      <textarea id="activities" rows="5" placeholder="Ex.: Revisar proposta do cliente&#10;Enviar relatório semanal"></textarea>
+    </label>
+    <label class="field">Prioridade
+      <select id="ativ-priority">
+        <option value="media">Média</option>
+        <option value="alta">Alta</option>
+        <option value="baixa">Baixa</option>
+      </select>
     </label>
     <div class="actions">
-      <button class="btn primary" id="separate">${icon('sparkle')}<span>Separar com Groq</span></button>
-      <span class="hint">Nada é enviado sem sua chave.</span>
+      <button class="btn primary" id="ativ-add">${icon('sparkle')}<span>Adicionar ao hub</span></button>
+      <span class="hint">A mesma lista que o app externo lê pela API.</span>
     </div>
     <p class="form-error" id="ativ-error" role="alert" hidden></p>
-    <div id="ativ-result"></div>
   </div>`
+}
+
+function activityItemHTML(activity) {
+  const done = activity.status === 'feita'
+  const created = new Date(activity.created_at)
+  const stamp = new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(created)
+  const due = activity.due_at
+    ? ` · para ${new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }).format(new Date(activity.due_at))}`
+    : ''
+  const notes = activity.description ? ` · ${esc(activity.description)}` : ''
+
+  return `<li class="${done ? 'done' : ''}">
+    <span class="item-meta">
+      <strong>${esc(activity.title)}</strong>
+      <small>${esc(activity.source)} · ${esc(stamp)}${due}${notes}</small>
+    </span>
+    <span class="badge ${activity.priority === 'alta' ? 'off' : 'neutral'}">${esc(activity.priority)}</span>
+    <button class="btn ghost sm" data-toggle="${esc(activity.id)}" data-status="${done ? 'aberta' : 'feita'}">${done ? 'Reabrir' : 'Concluir'}</button>
+  </li>`
+}
+
+async function loadActivities(token) {
+  const target = document.querySelector('#ativ-list')
+  if (!target) return
+  try {
+    const data = await callApi('/api/activities', token)
+    const activities = data.activities || []
+    target.innerHTML = activities.length
+      ? `<ul class="admin-items">${activities.map(activityItemHTML).join('')}</ul>`
+      : '<p class="hint">Nenhuma atividade ainda. O que o Meta Muse enviar vai aparecer aqui.</p>'
+
+    target.querySelectorAll('[data-toggle]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        button.disabled = true
+        try {
+          await callApi(`/api/activities?id=${encodeURIComponent(button.dataset.toggle)}`, token, {
+            method: 'PATCH',
+            body: JSON.stringify({ status: button.dataset.status }),
+          })
+          loadActivities(token)
+        } catch (err) {
+          button.disabled = false
+          target.insertAdjacentHTML('beforeend', apiErrorHTML(err))
+        }
+      })
+    })
+  } catch (err) {
+    target.innerHTML = apiErrorHTML(err)
+  }
 }
 
 function integracoesHTML() {
@@ -540,14 +610,16 @@ function integracoesHTML() {
         : '<p class="hint">Peça uma chave ao administrador.</p>'}
     </article>
 
-    <article class="card muted-card">
+    <article class="card">
       <div class="card-head">
-        <span class="card-icon">${icon('sparkle')}</span>
-        <span class="badge off">Em breve</span>
+        <span class="card-icon accent">${icon('sparkle')}</span>
+        <span class="badge ok">Conectado</span>
       </div>
       <h2>Meta Muse</h2>
-      <p class="muted">Espaço reservado para a futura integração com a IA da Meta.</p>
-      <button class="btn secondary" disabled>Conectar</button>
+      <p class="muted">Conectado pela API da NB. As atividades enviadas aparecem em Atividades.</p>
+      <button class="btn secondary" data-goto="atividades">
+        Ver atividades ${icon('arrow')}
+      </button>
     </article>
 
     <article class="card muted-card">
@@ -620,11 +692,12 @@ function adminHTML() {
       <div class="endpoint"><span class="method">GET</span><code>/me</code><span class="endpoint-note">Confere a chave.</span></div>
       <div class="endpoint"><span class="method">GET</span><code>/activities</code><span class="endpoint-note">Lista as atividades.</span></div>
       <div class="endpoint"><span class="method">POST</span><code>/activities</code><span class="endpoint-note">Cria uma atividade.</span></div>
+      <div class="endpoint"><span class="method">PATCH</span><code>/activities?id=...</code><span class="endpoint-note">Conclui ou reabre (só na sessão do hub).</span></div>
       <pre class="code-block"><code>curl -X POST ${esc(apiBase())}/activities \\
   -H "Authorization: Bearer SUA_CHAVE" \\
   -H "Content-Type: application/json" \\
-  -d '{"title":"Revisar proposta","priority":"alta"}'</code></pre>
-      <p class="hint">Prioridades: alta, media, baixa. No Meta Muse, use este endereço e a chave como credencial HTTP.</p>
+  -d '{"title":"Revisar proposta","priority":"alta","description":"Cliente X","due_at":"2026-12-12T14:00:00Z"}'</code></pre>
+      <p class="hint">Prioridades: alta, media, baixa. Campos opcionais: <code>description</code> e <code>due_at</code> (ou <code>due_date</code>). No Meta Muse, use este endereço e a chave como credencial HTTP.</p>
     </div>
   </div>`
 }
@@ -769,30 +842,46 @@ function bindIntegracoes() {
 }
 
 function bindAtividades() {
-  const button = document.querySelector('#separate')
   const error = document.querySelector('#ativ-error')
+  const addButton = document.querySelector('#ativ-add')
+  const reload = document.querySelector('#ativ-reload')
 
-  button.addEventListener('click', () => {
-    const text = document.querySelector('#activities').value
-    const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
+  reload.addEventListener('click', async () => {
+    reload.disabled = true
+    await loadActivities(await sessionToken())
+    reload.disabled = false
+  })
 
-    if (!state.groqKey) {
-      showError(error, 'Adicione sua chave Groq em Integrações primeiro.')
-      return
-    }
+  addButton.addEventListener('click', async () => {
+    const textarea = document.querySelector('#activities')
+    const priority = document.querySelector('#ativ-priority').value
+    const lines = textarea.value.split('\n').map((line) => line.trim()).filter(Boolean)
+
     if (lines.length === 0) {
       showError(error, 'Liste pelo menos uma atividade.')
       return
     }
 
     error.hidden = true
-    document.querySelector('#ativ-result').innerHTML = `
-      <div class="result">
-        <h3>${lines.length} atividade(s) encontrada(s)</h3>
-        <p class="muted">Prévia local. A análise com a Groq será ativada em breve. Sua chave já está salva.</p>
-        <ol>${lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ol>
-      </div>`
+    addButton.disabled = true
+    try {
+      const token = await sessionToken()
+      for (const line of lines) {
+        await callApi('/api/activities', token, {
+          method: 'POST',
+          body: JSON.stringify({ title: line, priority }),
+        })
+      }
+      textarea.value = ''
+      await loadActivities(token)
+    } catch (err) {
+      showError(error, err.message)
+    } finally {
+      addButton.disabled = false
+    }
   })
+
+  sessionToken().then((token) => loadActivities(token))
 }
 
 init()

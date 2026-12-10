@@ -34,5 +34,9 @@ export async function ensureSchema() {
       created_at timestamptz NOT NULL DEFAULT now()
     )`
 
+  await sql`ALTER TABLE public.nb_activities ADD COLUMN IF NOT EXISTS description text`
+  await sql`ALTER TABLE public.nb_activities ADD COLUMN IF NOT EXISTS due_at timestamptz`
+  await sql`ALTER TABLE public.nb_activities ADD COLUMN IF NOT EXISTS done_at timestamptz`
+
   schemaReady = true
 }

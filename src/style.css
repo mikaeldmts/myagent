@@ -386,7 +386,8 @@ p {
 }
 
 .field input,
-.field textarea {
+.field textarea,
+.field select {
   width: 100%;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -405,7 +406,8 @@ p {
 }
 
 .field input:focus,
-.field textarea:focus {
+.field textarea:focus,
+.field select:focus {
   border-color: rgba(124, 108, 255, 0.75);
   background: rgba(0, 0, 0, 0.42);
   box-shadow: var(--ring);
@@ -933,6 +935,11 @@ code {
 
 .admin-items li:hover {
   background: rgba(255, 255, 255, 0.04);
+}
+
+.admin-items li.done .item-meta strong {
+  text-decoration: line-through;
+  color: var(--faint);
 }
 
 .item-meta {
