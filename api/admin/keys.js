@@ -4,7 +4,7 @@ import { json, readBody, methodNotAllowed } from '../_lib/http.js'
 
 export default async function handler(req, res) {
   const auth = await requireAdmin(req)
-  if (auth.error) return json(res, auth.status, { error: auth.error })
+  if (auth.error) return json(res, auth.status, { error: auth.error, diag: auth.diag })
 
   try {
     await ensureSchema()

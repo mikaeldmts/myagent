@@ -19,6 +19,11 @@ export async function callApi(path, token, options = {}) {
   })
 
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.error || 'Falha na API.')
+  if (!response.ok) {
+    const error = new Error(data.error || 'Falha na API.')
+    error.status = response.status
+    error.diag = data.diag || null
+    throw error
+  }
   return data
 }

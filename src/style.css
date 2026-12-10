@@ -1190,3 +1190,13 @@ code {
   padding: 1px 6px;
   border-radius: 6px;
 }
+
+.form-error .diag {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  line-height: 1.5;
+  opacity: 0.8;
+  word-break: break-all;
+}

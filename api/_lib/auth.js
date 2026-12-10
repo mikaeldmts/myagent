@@ -11,24 +11,65 @@ function hashKey(value) {
 /** Admin check: the bearer token must be a live Neon Auth session for ADMIN_EMAIL. */
 export async function requireAdmin(req) {
   const token = bearerToken(req)
-  if (!token) return { error: 'Token de sessão ausente.', status: 401 }
+  if (!token) {
+    return {
+      status: 401,
+      error: 'A sessão não enviou token. Saia e entre de novo.',
+      diag: { step: 'token', tokenLength: 0 },
+    }
+  }
 
   try {
     const sql = db()
     const rows = await sql`
-      SELECT u.id, u.email, u.name
+      SELECT u.id, u.email, u.name, s."expiresAt"
       FROM neon_auth."session" s
       JOIN neon_auth."user" u ON u.id = s."userId"
-      WHERE s.token = ${token} AND s."expiresAt" > now()
+      WHERE s.token = ${token}
       LIMIT 1`
+
     const user = rows[0]
-    if (!user) return { error: 'Sessão inválida ou expirada.', status: 401 }
-    if (String(user.email).toLowerCase() !== ADMIN_EMAIL) {
-      return { error: 'Acesso restrito ao administrador.', status: 403 }
+    if (!user) {
+      const [[sessions], [users]] = await Promise.all([
+        sql`SELECT count(*)::int AS n FROM neon_auth."session"`,
+        sql`SELECT count(*)::int AS n FROM neon_auth."user"`,
+      ])
+      return {
+        status: 401,
+        error: 'O banco não achou esta sessão.',
+        diag: {
+          step: 'session',
+          tokenLength: token.length,
+          tokenHead: token.slice(0, 4),
+          sessionsInDb: sessions.n,
+          usersInDb: users.n,
+        },
+      }
     }
+
+    if (new Date(user.expiresAt).getTime() <= Date.now()) {
+      return {
+        status: 401,
+        error: 'A sessão expirou. Saia e entre de novo.',
+        diag: { step: 'expired', expiresAt: user.expiresAt },
+      }
+    }
+
+    if (String(user.email).toLowerCase() !== ADMIN_EMAIL) {
+      return {
+        status: 403,
+        error: 'Esta conta não é o administrador.',
+        diag: { step: 'email', adminMatches: false },
+      }
+    }
+
     return { user }
   } catch (error) {
-    return { error: error.message || 'Falha ao validar a sessão.', status: 500 }
+    return {
+      status: 500,
+      error: error.message || 'Falha ao validar a sessão.',
+      diag: { step: 'query' },
+    }
   }
 }
 

@@ -105,9 +105,9 @@ async function sessionToken() {
   if (state.token) return state.token
   try {
     const session = await authClient.getSession()
-    const token = session?.data?.session?.token
+    const token = session?.data?.session?.token || session?.data?.token || ''
     if (token) state.token = token
-    return token || ''
+    return token
   } catch {
     return ''
   }
@@ -338,6 +338,12 @@ function bindLogin() {
 function showError(node, message) {
   node.textContent = message
   node.hidden = false
+}
+
+/** Error block for API calls. Shows the server diagnostic, when it sends one. */
+function apiErrorHTML(error) {
+  const diag = error?.diag ? `<small class="diag">${esc(JSON.stringify(error.diag))}</small>` : ''
+  return `<p class="form-error">${esc(error?.message || 'Falha na API.')}${diag}</p>`
 }
 
 /* ---------- Shell ---------- */
@@ -695,7 +701,7 @@ async function loadMembers(token) {
           .join('')}</ul>`
       : '<p class="hint">Nenhum membro ainda.</p>'
   } catch (err) {
-    target.innerHTML = `<p class="form-error">${esc(err.message)}</p>`
+    target.innerHTML = apiErrorHTML(err)
   }
 }
 
@@ -727,12 +733,12 @@ async function loadKeys(token) {
           loadKeys(token)
         } catch (err) {
           button.disabled = false
-          target.insertAdjacentHTML('beforeend', `<p class="form-error">${esc(err.message)}</p>`)
+          target.insertAdjacentHTML('beforeend', apiErrorHTML(err))
         }
       })
     })
   } catch (err) {
-    target.innerHTML = `<p class="form-error">${esc(err.message)}</p>`
+    target.innerHTML = apiErrorHTML(err)
   }
 }
 
