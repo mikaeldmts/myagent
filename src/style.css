@@ -44,6 +44,15 @@
   box-sizing: border-box;
 }
 
+html {
+  /* No zoom: no text resize, no pinch on the page. */
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+}
+
 html,
 body,
 #app {

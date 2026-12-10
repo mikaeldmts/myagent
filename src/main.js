@@ -104,7 +104,7 @@ function friendlyError(message) {
 async function sessionToken() {
   // The Neon Auth token lasts 15 minutes, so ask for a fresh one each time.
   try {
-    const session = await authClient.getSession()
+    const session = await authClient.getSession({ fetchOptions: { cache: 'no-store' } })
     const token = session?.data?.session?.token || session?.data?.token || ''
     if (token) {
       state.token = token
@@ -145,7 +145,7 @@ async function init() {
 
   if (authConfigured) {
     try {
-      const session = await authClient.getSession()
+      const session = await authClient.getSession({ fetchOptions: { cache: 'no-store' } })
       const user = session?.data?.user
       if (user) {
         state.user = { email: user.email, name: user.name }
@@ -320,12 +320,22 @@ function bindLogin() {
       const result = await authClient.signIn.email({ email, password })
       if (result?.error) throw new Error(result.error.message)
 
-      const session = await authClient.getSession()
-      const user = session?.data?.user
+      // The sign-in answer already brings the user and the token.
+      // getSession() can still return the old empty cache right after the login.
+      const data = result?.data || {}
+      let user = data.user || null
+      let token = data.token || data.session?.token || ''
+
+      if (!user) {
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        const session = await authClient.getSession({ fetchOptions: { cache: 'no-store' } })
+        user = session?.data?.user || null
+        token = session?.data?.session?.token || session?.data?.token || token
+      }
       if (!user) throw new Error('Sessão não encontrada após o login.')
 
       state.user = { email: user.email, name: user.name }
-      state.token = session?.data?.session?.token || ''
+      state.token = token || ''
       state.view = 'painel'
       state.notice = ''
       render()
@@ -1623,4 +1633,56 @@ function bindAtividades() {
   sessionToken().then((token) => loadActivities(token))
 }
 
+/* ---------- Zoom lock ---------- */
+
+/** Blocks browser, trackpad, keyboard and touch zoom on the whole page. */
+function blockZoom() {
+  const stop = (event) => {
+    if (event.cancelable) event.preventDefault()
+  }
+
+  // Ctrl/Cmd + wheel: browser zoom and trackpad pinch.
+  window.addEventListener(
+    'wheel',
+    (event) => {
+      if (event.ctrlKey || event.metaKey) stop(event)
+    },
+    { passive: false }
+  )
+
+  // Safari pinch.
+  ;['gesturestart', 'gesturechange', 'gestureend'].forEach((name) => {
+    document.addEventListener(name, stop, { passive: false })
+  })
+
+  // Pinch with two fingers on other browsers.
+  document.addEventListener(
+    'touchmove',
+    (event) => {
+      if (event.touches.length > 1) stop(event)
+    },
+    { passive: false }
+  )
+
+  // Double tap on touch screens.
+  let lastTap = 0
+  document.addEventListener(
+    'touchend',
+    (event) => {
+      const now = Date.now()
+      if (now - lastTap < 320) stop(event)
+      lastTap = now
+    },
+    { passive: false }
+  )
+
+  // Ctrl/Cmd with + - 0 and the numpad keys.
+  window.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey)) return
+    const key = event.key
+    if (['+', '-', '=', '_', '0', 'Add', 'Subtract'].includes(key)) stop(event)
+  })
+}
+
+blockZoom()
 init()
