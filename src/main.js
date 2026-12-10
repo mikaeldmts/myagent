@@ -102,15 +102,18 @@ function friendlyError(message) {
 }
 
 async function sessionToken() {
-  if (state.token) return state.token
+  // The Neon Auth token lasts 15 minutes, so ask for a fresh one each time.
   try {
     const session = await authClient.getSession()
     const token = session?.data?.session?.token || session?.data?.token || ''
-    if (token) state.token = token
-    return token
+    if (token) {
+      state.token = token
+      return token
+    }
   } catch {
-    return ''
+    // Fall back to the last known token.
   }
+  return state.token || ''
 }
 
 const app = document.querySelector('#app')
