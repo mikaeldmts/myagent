@@ -604,13 +604,118 @@ function renderDashboard() {
   }
 }
 
+/* Small Markdown reader for the assistant answers: bold, italic, code, links and lists. */
+function inlineMD(text) {
+  const codes = []
+  let out = String(text).replace(/`([^`\n]+)`/g, (_, code) => {
+    codes.push(`<code>${code}</code>`)
+    return `\u0000${codes.length - 1}\u0000`
+  })
+  out = out.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+  out = out.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+  out = out.replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+  out = out.replace(/(^|[\s(])_([^_\n]+)_/g, '$1<em>$2</em>')
+  return out.replace(/\u0000(\d+)\u0000/g, (_, index) => codes[Number(index)] || '')
+}
+
+function mdHTML(source) {
+  const lines = esc(String(source || '')).replace(/\r\n?/g, '\n').split('\n')
+  const blocks = []
+  const para = []
+  let list = null
+  let code = null
+
+  const flushPara = () => {
+    if (!para.length) return
+    blocks.push(`<p>${inlineMD(para.join(' '))}</p>`)
+    para.length = 0
+  }
+  const flushList = () => {
+    if (!list) return
+    blocks.push(`<${list.tag}>${list.items.map((item) => `<li>${inlineMD(item)}</li>`).join('')}</${list.tag}>`)
+    list = null
+  }
+
+  for (const line of lines) {
+    const fence = /^\s*```/.test(line)
+
+    if (code) {
+      if (fence) {
+        blocks.push(`<pre><code>${code.join('\n')}</code></pre>`)
+        code = null
+      } else {
+        code.push(line)
+      }
+      continue
+    }
+
+    if (fence) {
+      flushPara()
+      flushList()
+      code = []
+      continue
+    }
+
+    if (!line.trim()) {
+      flushPara()
+      flushList()
+      continue
+    }
+
+    const heading = line.match(/^(#{1,4})\s+(.*)$/)
+    if (heading) {
+      flushPara()
+      flushList()
+      const level = Math.min(6, heading[1].length + 2)
+      blocks.push(`<h${level}>${inlineMD(heading[2])}</h${level}>`)
+      continue
+    }
+
+    if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
+      flushPara()
+      flushList()
+      blocks.push('<hr>')
+      continue
+    }
+
+    const bullet = line.match(/^\s*[-*+]\s+(.*)$/)
+    const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/)
+    if (bullet || numbered) {
+      const tag = bullet ? 'ul' : 'ol'
+      if (list && list.tag !== tag) flushList()
+      flushPara()
+      if (!list) list = { tag, items: [] }
+      list.items.push((bullet || numbered)[1])
+      continue
+    }
+
+    const quote = line.match(/^\s*>\s?(.*)$/)
+    if (quote) {
+      flushPara()
+      flushList()
+      blocks.push(`<blockquote>${inlineMD(quote[1])}</blockquote>`)
+      continue
+    }
+
+    flushList()
+    para.push(line.trim())
+  }
+
+  if (code) blocks.push(`<pre><code>${code.join('\n')}</code></pre>`)
+  flushPara()
+  flushList()
+  return blocks.join('')
+}
+
 function aiLogHTML() {
   if (!state.aiMessages.length) {
     return '<p class="hint">Pergunte algo para começar. A IA usa só as atividades do hub.</p>'
   }
   return state.aiMessages
-    .map(
-      (message) => `<div class="ai-msg ${message.role === 'user' ? 'me' : 'bot'}">${esc(message.content).replace(/\n/g, '<br>')}</div>`,
+    .map((message) =>
+      message.role === 'user'
+        ? `<div class="ai-msg me">${esc(message.content).replace(/\n/g, '<br>')}</div>`
+        : `<div class="ai-msg bot">${mdHTML(message.content)}</div>`,
     )
     .join('')
 }

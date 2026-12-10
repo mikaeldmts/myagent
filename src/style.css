@@ -1380,6 +1380,97 @@ code {
   border-bottom-right-radius: 5px;
 }
 
+.ai-msg.bot p {
+  margin: 0 0 8px;
+}
+
+.ai-msg.bot p:last-child,
+.ai-msg.bot ul:last-child,
+.ai-msg.bot ol:last-child,
+.ai-msg.bot pre:last-child,
+.ai-msg.bot blockquote:last-child {
+  margin-bottom: 0;
+}
+
+.ai-msg.bot ul,
+.ai-msg.bot ol {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+
+.ai-msg.bot li {
+  margin: 2px 0;
+}
+
+.ai-msg.bot li::marker {
+  color: var(--accent);
+}
+
+.ai-msg.bot strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+.ai-msg.bot em {
+  color: var(--muted);
+}
+
+.ai-msg.bot h3,
+.ai-msg.bot h4,
+.ai-msg.bot h5,
+.ai-msg.bot h6 {
+  margin: 10px 0 6px;
+  font-size: 0.92rem;
+  color: #fff;
+}
+
+.ai-msg.bot h3:first-child,
+.ai-msg.bot h4:first-child,
+.ai-msg.bot h5:first-child,
+.ai-msg.bot h6:first-child {
+  margin-top: 0;
+}
+
+.ai-msg.bot code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 0.82em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ai-msg.bot pre {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.ai-msg.bot pre code {
+  padding: 0;
+  background: none;
+}
+
+.ai-msg.bot blockquote {
+  margin: 0 0 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--accent);
+  color: var(--muted);
+}
+
+.ai-msg.bot hr {
+  margin: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.ai-msg.bot a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 .ai-msg.pending {
   display: flex;
   align-items: center;
