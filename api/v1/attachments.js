@@ -77,7 +77,20 @@ export default async function handler(req, res) {
       })
     }
 
-    return methodNotAllowed(res, ['GET', 'POST'])
+    if (req.method === 'DELETE') {
+      const id = paramFrom(req, 'id')
+      if (!id) return json(res, 400, { error: 'Informe o id do anexo. Use GET /attachments para ver os ids.' })
+
+      const rows = await sql`
+        DELETE FROM public.nb_attachments
+        WHERE id = ${id}
+        RETURNING id, filename`
+      if (!rows.length) return json(res, 404, { error: 'Anexo não encontrado.' })
+
+      return json(res, 200, { ok: true, deleted: rows[0] })
+    }
+
+    return methodNotAllowed(res, ['GET', 'POST', 'DELETE'])
   } catch (error) {
     return json(res, 500, { error: error.message })
   }

@@ -1056,6 +1056,10 @@ function integracoesHTML() {
         <span class="method">POST</span>
         <code>${esc(apiBase())}/attachments</code>
       </div>
+      <div class="endpoint">
+        <span class="method delete">DELETE</span>
+        <code>${esc(apiBase())}/activities?id=...</code>
+      </div>
       <p class="hint">Envie o cabeçalho <code>Authorization: Bearer &lt;chave&gt;</code>. Anexos até 2 MB em base64.</p>
       ${isAdmin()
         ? `<button class="btn secondary" data-goto="admin">Gerenciar chaves ${icon('arrow')}</button>`
@@ -1087,6 +1091,154 @@ function integracoesHTML() {
 }
 
 /* ---------- Admin ---------- */
+
+function apiDocsHTML() {
+  const base = apiBase()
+  const auth = '-H "Authorization: Bearer SUA_CHAVE"'
+  const groups = [
+    {
+      title: 'Chave',
+      items: [
+        {
+          method: 'GET',
+          path: '/me',
+          note: 'Confere a chave e mostra o nome do app.',
+          params: [],
+          examples: [`curl ${base}/me ${auth}`],
+        },
+      ],
+    },
+    {
+      title: 'Atividades',
+      items: [
+        {
+          method: 'GET',
+          path: '/activities',
+          note: 'Lista as atividades.',
+          params: [['—', '', 'Sem parâmetro. Devolve até 100 atividades, as mais novas primeiro.']],
+          examples: [`curl ${base}/activities ${auth}`],
+        },
+        {
+          method: 'GET',
+          path: '/activities?id=ID',
+          note: 'Detalhe de uma atividade.',
+          params: [['id', 'uuid', 'Id da atividade. Devolve a atividade e os anexos dela.']],
+          examples: [`curl "${base}/activities?id=ID" ${auth}`],
+        },
+        {
+          method: 'POST',
+          path: '/activities',
+          note: 'Cria uma atividade.',
+          params: [
+            ['title', 'texto', 'Obrigatório. Título da atividade. Até 200 caracteres.'],
+            ['description', 'texto', 'Opcional. Nota ou detalhe. Até 2000 caracteres.'],
+            ['priority', 'texto', 'Opcional. alta, media (padrão) ou baixa.'],
+            ['due_at', 'data', 'Opcional. Prazo em ISO 8601, por exemplo 2026-12-12T14:00:00Z.'],
+            ['source', 'texto', 'Opcional. Nome do app. O padrão é o nome da chave.'],
+          ],
+          examples: [
+            `curl -X POST ${base}/activities \\\n  ${auth} \\\n  -H "Content-Type: application/json" \\\n  -d '{"title":"Revisar proposta","priority":"alta","description":"Cliente X","due_at":"2026-12-12T14:00:00Z"}'`,
+          ],
+        },
+        {
+          method: 'PATCH',
+          path: '/activities?id=ID',
+          note: 'Atualiza status, prioridade ou prazo.',
+          params: [
+            ['id', 'uuid', 'Id da atividade, na URL.'],
+            ['status', 'texto', 'aberta, andamento ou feita. Em feita, o hub grava a data de conclusão.'],
+            ['priority', 'texto', 'alta, media ou baixa.'],
+            ['due_at', 'data', 'Novo prazo em ISO 8601. Envie null para limpar.'],
+          ],
+          examples: [
+            `# concluir\ncurl -X PATCH "${base}/activities?id=ID" \\\n  ${auth} \\\n  -H "Content-Type: application/json" \\\n  -d '{"status":"feita"}'`,
+            `# reabrir\ncurl -X PATCH "${base}/activities?id=ID" \\\n  ${auth} \\\n  -H "Content-Type: application/json" \\\n  -d '{"status":"aberta"}'`,
+          ],
+        },
+        {
+          method: 'DELETE',
+          path: '/activities?id=ID',
+          note: 'Apaga a atividade e os anexos dela.',
+          params: [['id', 'uuid', 'Id da atividade, na URL. A ação não tem volta.']],
+          examples: [`curl -X DELETE "${base}/activities?id=ID" ${auth}`],
+        },
+      ],
+    },
+    {
+      title: 'Anexos',
+      items: [
+        {
+          method: 'GET',
+          path: '/attachments?activity_id=ID',
+          note: 'Lista os anexos.',
+          params: [
+            ['activity_id', 'uuid', 'Opcional. Sem ele, lista os 100 anexos mais novos do hub.'],
+          ],
+          examples: [`curl "${base}/attachments?activity_id=ID" ${auth}`],
+        },
+        {
+          method: 'POST',
+          path: '/attachments',
+          note: 'Anexa um arquivo em base64.',
+          params: [
+            ['activity_id', 'uuid', 'Obrigatório. Id da atividade que recebe o arquivo.'],
+            ['filename', 'texto', 'Nome do arquivo, com a extensão.'],
+            ['content_type', 'texto', 'Tipo do arquivo, por exemplo application/pdf.'],
+            ['data_base64', 'texto', 'Conteúdo do arquivo em base64. Limite de 2 MB.'],
+          ],
+          examples: [
+            `curl -X POST ${base}/attachments \\\n  ${auth} \\\n  -H "Content-Type: application/json" \\\n  -d '{"activity_id":"ID","filename":"proposta.pdf","content_type":"application/pdf","data_base64":"..."}'`,
+            `# gerar o base64 no terminal\nbase64 -w 0 proposta.pdf`,
+          ],
+        },
+        {
+          method: 'DELETE',
+          path: '/attachments?id=ID',
+          note: 'Apaga um anexo.',
+          params: [['id', 'uuid', 'Id do anexo, na URL.']],
+          examples: [`curl -X DELETE "${base}/attachments?id=ID" ${auth}`],
+        },
+        {
+          method: 'GET',
+          path: '/files/ID',
+          note: 'Baixa o arquivo do anexo.',
+          params: [['id', 'uuid', 'Id do anexo, no fim da URL.']],
+          examples: [`curl "${base}/files/ID" ${auth} -o proposta.pdf`],
+        },
+      ],
+    },
+  ]
+
+  return groups
+    .map(
+      (group) => `
+      <h3 class="docs-group">${esc(group.title)}</h3>
+      <div class="docs-list">${group.items
+        .map(
+          (item) => `
+        <details class="endpoint">
+          <summary>
+            <span class="method ${item.method.toLowerCase()}">${item.method}</span>
+            <code>${esc(item.path)}</code>
+            <span class="endpoint-note">${esc(item.note)}</span>
+          </summary>
+          <div class="docs-body">
+            ${item.params.length
+              ? `<ul class="params">${item.params
+                  .map(
+                    ([name, type, description]) =>
+                      `<li><code>${esc(name)}</code>${type ? `<span class="param-type">${esc(type)}</span>` : ''}<span class="param-desc">${esc(description)}</span></li>`,
+                  )
+                  .join('')}</ul>`
+              : ''}
+            ${item.examples.map((example) => `<pre class="code-block"><code>${esc(example)}</code></pre>`).join('')}
+          </div>
+        </details>`,
+        )
+        .join('')}</div>`,
+    )
+    .join('')
+}
 
 function adminHTML() {
   return `
@@ -1141,22 +1293,7 @@ function adminHTML() {
         </div>
         <span class="badge neutral">v1</span>
       </div>
-      <div class="endpoint"><span class="method">GET</span><code>/me</code><span class="endpoint-note">Confere a chave.</span></div>
-      <div class="endpoint"><span class="method">GET</span><code>/activities</code><span class="endpoint-note">Lista as atividades.</span></div>
-      <div class="endpoint"><span class="method">POST</span><code>/activities</code><span class="endpoint-note">Cria uma atividade.</span></div>
-      <div class="endpoint"><span class="method">PATCH</span><code>/activities?id=...</code><span class="endpoint-note">Conclui, reabre ou muda a prioridade.</span></div>
-      <div class="endpoint"><span class="method">GET</span><code>/attachments?activity_id=...</code><span class="endpoint-note">Lista os anexos.</span></div>
-      <div class="endpoint"><span class="method">POST</span><code>/attachments</code><span class="endpoint-note">Anexa um arquivo em base64.</span></div>
-      <div class="endpoint"><span class="method">GET</span><code>/files/&lt;id&gt;</code><span class="endpoint-note">Baixa o anexo.</span></div>
-      <pre class="code-block"><code>curl -X POST ${esc(apiBase())}/activities \\
-  -H "Authorization: Bearer SUA_CHAVE" \\
-  -H "Content-Type: application/json" \\
-  -d '{"title":"Revisar proposta","priority":"alta","description":"Cliente X","due_at":"2026-12-12T14:00:00Z"}'
-
-curl -X POST ${esc(apiBase())}/attachments \\
-  -H "Authorization: Bearer SUA_CHAVE" \\
-  -H "Content-Type: application/json" \\
-  -d '{"activity_id":"ID","filename":"proposta.pdf","content_type":"application/pdf","data_base64":"..."}'</code></pre>
+${apiDocsHTML()}
       <p class="hint">Status: <code>aberta</code>, <code>andamento</code>, <code>feita</code>. Prioridades: alta, media, baixa. Limite de anexo: 2 MB. No Meta Muse, use este endereço e a chave como credencial HTTP.</p>
     </div>
   </div>`

@@ -9,6 +9,16 @@ function text(value, max = 200) {
   return String(value ?? '').trim().slice(0, max)
 }
 
+function idFrom(req) {
+  const fromQuery = req.query && req.query.id
+  if (fromQuery) return String(fromQuery)
+  try {
+    return new URL(req.url, 'http://localhost').searchParams.get('id') || ''
+  } catch {
+    return ''
+  }
+}
+
 function dateOrNull(value) {
   if (!value) return null
   const date = new Date(value)
@@ -24,6 +34,26 @@ export default async function handler(req, res) {
     const sql = db()
 
     if (req.method === 'GET') {
+      const id = idFrom(req)
+      if (id) {
+        const rows = await sql`
+          SELECT id, title, description, status, priority, source, due_at, done_at, created_at, updated_at
+          FROM public.nb_activities
+          WHERE id = ${id}
+          LIMIT 1`
+        if (!rows.length) return json(res, 404, { error: 'Atividade não encontrada.' })
+
+        const files = await sql`
+          SELECT id, filename, content_type, size, source, created_at
+          FROM public.nb_attachments
+          WHERE activity_id = ${id}
+          ORDER BY created_at DESC`
+        return json(res, 200, {
+          activity: rows[0],
+          attachments: files.map((file) => ({ ...file, download: `/api/v1/files/${file.id}` })),
+        })
+      }
+
       const rows = await sql`
         SELECT
           a.id, a.title, a.description, a.status, a.priority, a.source,
@@ -98,7 +128,20 @@ export default async function handler(req, res) {
       return json(res, 200, { activity: rows[0] })
     }
 
-    return methodNotAllowed(res, ['GET', 'POST', 'PATCH'])
+    if (req.method === 'DELETE') {
+      const id = idFrom(req)
+      if (!id) return json(res, 400, { error: 'Informe o id da atividade. Use GET /activities para ver os ids.' })
+
+      const rows = await sql`
+        DELETE FROM public.nb_activities
+        WHERE id = ${id}
+        RETURNING id, title`
+      if (!rows.length) return json(res, 404, { error: 'Atividade não encontrada.' })
+
+      return json(res, 200, { ok: true, deleted: rows[0] })
+    }
+
+    return methodNotAllowed(res, ['GET', 'POST', 'PATCH', 'DELETE'])
   } catch (error) {
     return json(res, 500, { error: error.message })
   }

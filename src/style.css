@@ -1018,6 +1018,135 @@ code {
   white-space: nowrap;
 }
 
+.method.post {
+  color: #8ef0c0;
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
+.method.patch {
+  color: #ffd9a0;
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.32);
+}
+
+.method.delete {
+  color: #ffb3b8;
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.32);
+}
+
+.docs-group {
+  margin: 18px 0 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.docs-group:first-of-type {
+  margin-top: 4px;
+}
+
+.docs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+details.endpoint {
+  display: block;
+}
+
+.endpoint[open] {
+  overflow: visible;
+}
+
+.endpoint summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 11px;
+  overflow-x: auto;
+}
+
+.endpoint summary::-webkit-details-marker {
+  display: none;
+}
+
+.endpoint summary::after {
+  content: '+';
+  margin-left: 8px;
+  flex-shrink: 0;
+  color: var(--faint);
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.endpoint[open] summary {
+  border-bottom: 1px solid var(--border);
+  border-radius: 11px 11px 0 0;
+}
+
+.endpoint[open] summary::after {
+  content: '−';
+}
+
+.endpoint summary:hover code {
+  color: #fff;
+}
+
+.docs-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
+}
+
+.params {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.params li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.params code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font-size: 0.76rem;
+}
+
+.param-type {
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.param-desc {
+  flex: 1 1 200px;
+  color: var(--muted);
+}
+
 .code-block {
   margin: 0;
   padding: 16px;
