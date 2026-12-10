@@ -3,11 +3,8 @@ import { requireAdmin } from './_lib/auth.js'
 import { json, readBody, methodNotAllowed } from './_lib/http.js'
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
-const MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'
-
-function groqKey(req) {
-  return process.env.GROQ_API_KEY || String(req.headers['x-groq-key'] || '').trim()
-}
+// Free plan model on Groq.
+const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b'
 
 function activityLine(row) {
   const parts = [`[${row.status}] ${row.title}`]
@@ -54,10 +51,10 @@ export default async function handler(req, res) {
   const auth = await requireAdmin(req)
   if (auth.error) return json(res, auth.status, { error: auth.error, diag: auth.diag })
 
-  const key = groqKey(req)
+  const key = String(process.env.GROQ_API_KEY || '').trim()
   if (!key) {
     return json(res, 400, {
-      error: 'Falta a chave da Groq. Cole em Integrações ou salve GROQ_API_KEY no Vercel.',
+      error: 'A variável GROQ_API_KEY não está configurada no servidor. Salve a chave no Vercel e faça um novo deploy.',
     })
   }
 
@@ -126,7 +123,12 @@ export default async function handler(req, res) {
     const data = await response.json().catch(() => ({}))
     if (!response.ok) {
       const detail = data?.error?.message || `HTTP ${response.status}`
-      const hint = response.status === 401 ? ' A chave da Groq não foi aceita.' : ''
+      const hint =
+        response.status === 401
+          ? ' Confira a variável GROQ_API_KEY no servidor.'
+          : response.status === 429
+            ? ' Limite do plano free da Groq atingido. Tente mais tarde.'
+            : ''
       return json(res, response.status === 401 ? 400 : 502, { error: `Groq: ${detail}.${hint}` })
     }
 

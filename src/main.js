@@ -2,10 +2,6 @@ import './style.css'
 import { authClient, authConfigured } from './auth.js'
 import { health, callApi } from './api.js'
 
-const STORAGE = {
-  groq: 'nb:groqKey',
-}
-
 const ADMIN_EMAIL = 'mikaelmatos.adm@gmail.com'
 
 const VIEWS = {
@@ -38,7 +34,6 @@ const state = {
   user: null,
   token: '',
   ready: false,
-  groqKey: localStorage.getItem(STORAGE.groq) || '',
   view: 'painel',
   health: null,
   notice: '',
@@ -392,9 +387,9 @@ function shellHTML() {
           <p class="eyebrow">${esc(dateLabel())}</p>
           <h1>${VIEWS[state.view] || 'Painel'}</h1>
         </div>
-        <span class="status ${state.groqKey ? 'ok' : 'off'}">
+        <span class="status ok">
           <span class="status-dot"></span>
-          ${state.groqKey ? 'Groq conectada' : 'Groq não conectada'}
+          IA gpt-oss
         </span>
       </header>
       <section class="view">${viewHTML()}</section>
@@ -436,7 +431,7 @@ function bindShell() {
     })
   })
 
-  if (state.view === 'integracoes') bindIntegracoes()
+  
   if (state.view === 'painel') bindDashboard()
   if (state.view === 'atividades') bindAtividades()
   if (state.view === 'admin' && isAdmin()) bindAdmin()
@@ -483,7 +478,6 @@ function painelHTML() {
   </div>`
   }
 
-  const ready = state.groqKey
   return `
   <section class="hero">
     <div class="hero-content">
@@ -523,7 +517,7 @@ function painelHTML() {
         <h2 class="ai-title">${icon('sparkle')}<span>Assistente Groq</span></h2>
         <p class="muted">A IA lê as atividades do hub e responde sobre prioridade, prazos e próximas ações.</p>
       </div>
-      <span class="badge ${ready ? 'ok' : 'off'}">${ready ? 'Groq pronta' : 'Falta a chave'}</span>
+      <span class="badge ok">Groq</span>
     </div>
     <div class="ai-log" id="ai-log"></div>
     <div class="chips">
@@ -532,8 +526,8 @@ function painelHTML() {
       <button class="chip" data-ask="Resuma o hub em 5 linhas.">Resumo do hub</button>
     </div>
     <form class="ai-form" id="ai-form">
-      <input id="ai-input" type="text" placeholder="${ready ? 'Pergunte algo sobre as atividades...' : 'Cole a chave Groq em Integrações primeiro'}" ${ready ? '' : 'disabled'} autocomplete="off" />
-      <button class="btn primary" type="submit" id="ai-send" ${ready ? '' : 'disabled'}>Enviar</button>
+      <input id="ai-input" type="text" placeholder="Pergunte algo sobre as atividades..." autocomplete="off" />
+      <button class="btn primary" type="submit" id="ai-send">Enviar</button>
     </form>
   </div>`
 }
@@ -642,7 +636,6 @@ async function sendAi(question) {
     const token = await sessionToken()
     const data = await callApi('/api/ai', token, {
       method: 'POST',
-      headers: { 'x-groq-key': String(state.groqKey || '').trim() },
       body: JSON.stringify({ messages: state.aiMessages.slice(-10) }),
     })
     state.aiMessages.push({ role: 'assistant', content: data.reply })
@@ -656,7 +649,7 @@ async function sendAi(question) {
       liveLog.scrollTop = liveLog.scrollHeight
     }
     const liveButton = document.querySelector('#ai-send')
-    if (liveButton) liveButton.disabled = !state.groqKey
+    if (liveButton) liveButton.disabled = false
   }
 }
 
@@ -936,18 +929,11 @@ function integracoesHTML() {
     <article class="card">
       <div class="card-head">
         <span class="card-icon accent">${icon('bolt')}</span>
-        <span class="badge ${state.groqKey ? 'ok' : 'off'}">${state.groqKey ? 'Conectada' : 'Não conectada'}</span>
+        <span class="badge ok">Servidor</span>
       </div>
       <h2>Groq</h2>
-      <p class="muted">Cole sua chave de API da Groq para ativar o assistente do hub.</p>
-      <label class="field">Chave da API Groq
-        <input id="groq-key" type="password" placeholder="gsk_..." value="${esc(state.groqKey)}" autocomplete="off" />
-      </label>
-      <div class="actions">
-        <button class="btn primary" id="groq-save">Salvar</button>
-        ${state.groqKey ? '<button class="btn ghost" id="groq-remove">Remover</button>' : ''}
-      </div>
-      <p class="hint">Crie uma chave em <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. A chave fica salva só neste navegador.</p>
+      <p class="muted">O assistente usa a chave do servidor, na variável <code>GROQ_API_KEY</code>, com o modelo free <code>openai/gpt-oss-120b</code>.</p>
+      <p class="hint">A chave não fica no navegador. Para trocar a chave ou o modelo, mude as variáveis no Vercel e faça um novo deploy.</p>
     </article>
 
     <article class="card">
@@ -1188,27 +1174,6 @@ async function loadKeys(token) {
 }
 
 /* ---------- Bindings ---------- */
-
-function bindIntegracoes() {
-  const input = document.querySelector('#groq-key')
-
-  document.querySelector('#groq-save').addEventListener('click', () => {
-    const key = input.value.trim()
-    if (!key) return
-    state.groqKey = key
-    localStorage.setItem(STORAGE.groq, key)
-    render()
-  })
-
-  const remove = document.querySelector('#groq-remove')
-  if (remove) {
-    remove.addEventListener('click', () => {
-      state.groqKey = ''
-      localStorage.removeItem(STORAGE.groq)
-      render()
-    })
-  }
-}
 
 function bindAtividades() {
   if (!isAdmin()) return
