@@ -1,7 +1,7 @@
 import './style.css'
+import { authClient, authConfigured } from './auth.js'
 
 const STORAGE = {
-  user: 'nb:user',
   groq: 'nb:groqKey',
 }
 
@@ -12,23 +12,11 @@ const VIEWS = {
 }
 
 const state = {
-  user: loadUser(),
+  user: null,
+  ready: false,
+  mode: 'signin',
   groqKey: localStorage.getItem(STORAGE.groq) || '',
   view: 'painel',
-}
-
-function loadUser() {
-  try {
-    const raw = localStorage.getItem(STORAGE.user)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-function saveUser(user) {
-  if (user) localStorage.setItem(STORAGE.user, JSON.stringify(user))
-  else localStorage.removeItem(STORAGE.user)
 }
 
 function esc(value) {
@@ -36,9 +24,39 @@ function esc(value) {
   return String(value).replace(/[&<>"']/g, (c) => map[c])
 }
 
+function displayName(user) {
+  if (!user) return ''
+  if (user.name) return user.name
+  return user.email.split('@')[0]
+}
+
+function friendlyError(message) {
+  const text = String(message || '').toLowerCase()
+  if (text.includes('invalid email or password') || text.includes('invalid credentials')) {
+    return 'E-mail ou senha inválidos.'
+  }
+  if (text.includes('already exists') || text.includes('user already')) {
+    return 'Este e-mail já tem uma conta. Faça login.'
+  }
+  if (text.includes('password') && text.includes('least')) {
+    return 'A senha é muito curta.'
+  }
+  if (text.includes('invalid email')) {
+    return 'Informe um e-mail válido.'
+  }
+  if (text.includes('email not verified')) {
+    return 'Confirme seu e-mail antes de entrar.'
+  }
+  return message || 'Não foi possível concluir. Tente de novo.'
+}
+
 const app = document.querySelector('#app')
 
 function render() {
+  if (!state.ready) {
+    app.innerHTML = `<div class="boot"><span class="spinner"></span></div>`
+    return
+  }
   if (!state.user) {
     app.innerHTML = loginHTML()
     bindLogin()
@@ -48,9 +66,30 @@ function render() {
   }
 }
 
+/* ---------- Auth boot ---------- */
+
+async function init() {
+  render()
+  if (!authConfigured) {
+    state.ready = true
+    render()
+    return
+  }
+  try {
+    const session = await authClient.getSession()
+    const user = session?.data?.user
+    if (user) state.user = { email: user.email, name: user.name }
+  } catch (error) {
+    console.error('Falha ao ler a sessão do Neon.', error)
+  }
+  state.ready = true
+  render()
+}
+
 /* ---------- Login ---------- */
 
 function loginHTML() {
+  const isSignup = state.mode === 'signup'
   return `
   <div class="login-screen">
     <form class="login-card" id="login-form" novalidate>
@@ -58,17 +97,28 @@ function loginHTML() {
         <span class="brand-mark">NB</span>
         <span class="brand-text"><strong>NB Professional</strong><small>Hub de trabalho</small></span>
       </div>
-      <h1>Entrar</h1>
-      <p class="muted">Acesse o hub da equipe.</p>
+      <h1>${isSignup ? 'Criar conta' : 'Entrar'}</h1>
+      <p class="muted">${isSignup ? 'Crie seu acesso ao hub.' : 'Acesse o hub da equipe.'}</p>
+      ${!authConfigured ? '<p class="form-error">Banco Neon não configurado: falta a variável VITE_NEON_AUTH_URL no deploy.</p>' : ''}
+      ${isSignup
+        ? `<label class="field">Nome
+             <input id="name" type="text" placeholder="Seu nome" autocomplete="name" />
+           </label>`
+        : ''}
       <label class="field">E-mail
         <input id="email" type="email" placeholder="voce@nb.com" autocomplete="email" />
       </label>
       <label class="field">Senha
-        <input id="password" type="password" placeholder="Sua senha" autocomplete="current-password" />
+        <input id="password" type="password" placeholder="Sua senha" autocomplete="${isSignup ? 'new-password' : 'current-password'}" />
       </label>
       <p class="form-error" id="login-error" role="alert" hidden></p>
-      <button class="btn primary" type="submit">Entrar</button>
-      <p class="hint">Prévia do hub. A autenticação real será conectada em seguida.</p>
+      <button class="btn primary" type="submit" id="login-submit" ${!authConfigured ? 'disabled' : ''}>
+        ${isSignup ? 'Criar conta' : 'Entrar'}
+      </button>
+      <p class="hint">
+        ${isSignup ? 'Já tem conta?' : 'Ainda não tem conta?'}
+        <a href="#" id="switch-mode">${isSignup ? 'Entrar' : 'Criar conta'}</a>
+      </p>
     </form>
   </div>`
 }
@@ -77,23 +127,65 @@ function bindLogin() {
   const form = document.querySelector('#login-form')
   const error = document.querySelector('#login-error')
 
-  form.addEventListener('submit', (event) => {
+  document.querySelector('#switch-mode').addEventListener('click', (event) => {
+    event.preventDefault()
+    state.mode = state.mode === 'signup' ? 'signin' : 'signup'
+    render()
+  })
+
+  form.addEventListener('submit', async (event) => {
     event.preventDefault()
     const email = form.querySelector('#email').value.trim()
     const password = form.querySelector('#password').value
+    const nameInput = form.querySelector('#name')
+    const name = nameInput ? nameInput.value.trim() : ''
+    const button = form.querySelector('#login-submit')
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       showError(error, 'Informe um e-mail válido.')
       return
     }
-    if (password.length < 4) {
-      showError(error, 'A senha precisa de pelo menos 4 caracteres.')
+    if (password.length < 8) {
+      showError(error, 'A senha precisa de pelo menos 8 caracteres.')
       return
     }
-    state.user = { email }
-    saveUser(state.user)
-    state.view = 'painel'
-    render()
+
+    error.hidden = true
+    button.disabled = true
+    button.textContent = state.mode === 'signup' ? 'Criando...' : 'Entrando...'
+
+    try {
+      if (state.mode === 'signup') {
+        const result = await authClient.signUp.email({
+          email,
+          password,
+          name: name || email.split('@')[0],
+        })
+        if (result?.error) throw new Error(result.error.message)
+      } else {
+        const result = await authClient.signIn.email({ email, password })
+        if (result?.error) throw new Error(result.error.message)
+      }
+
+      const session = await authClient.getSession()
+      const user = session?.data?.user
+
+      if (user) {
+        state.user = { email: user.email, name: user.name }
+        state.view = 'painel'
+        render()
+        return
+      }
+
+      if (state.mode === 'signup') {
+        throw new Error('Conta criada. Confirme seu e-mail para entrar.')
+      }
+      throw new Error('Sessão não encontrada após o login.')
+    } catch (err) {
+      showError(error, friendlyError(err.message))
+      button.disabled = false
+      button.textContent = state.mode === 'signup' ? 'Criar conta' : 'Entrar'
+    }
   })
 }
 
@@ -105,6 +197,8 @@ function showError(node, message) {
 /* ---------- Shell ---------- */
 
 function shellHTML() {
+  const name = esc(displayName(state.user))
+  const email = esc(state.user.email)
   return `
   <div class="shell">
     <aside class="sidebar">
@@ -122,8 +216,8 @@ function shellHTML() {
       </nav>
       <div class="sidebar-foot">
         <div class="user-chip">
-          <span class="avatar">${esc(state.user.email[0].toUpperCase())}</span>
-          <span class="user-meta"><strong>${esc(state.user.email)}</strong><small>Conta</small></span>
+          <span class="avatar">${esc((name[0] || 'U').toUpperCase())}</span>
+          <span class="user-meta"><strong>${name}</strong><small>${email}</small></span>
         </div>
         <button class="btn ghost" id="logout">Sair</button>
       </div>
@@ -147,9 +241,14 @@ function viewHTML() {
 }
 
 function bindShell() {
-  document.querySelector('#logout').addEventListener('click', () => {
+  document.querySelector('#logout').addEventListener('click', async () => {
+    try {
+      if (authClient) await authClient.signOut()
+    } catch (error) {
+      console.error('Falha ao sair.', error)
+    }
     state.user = null
-    saveUser(null)
+    state.view = 'painel'
     render()
   })
 
@@ -300,4 +399,4 @@ function bindAtividades() {
   })
 }
 
-render()
+init()
