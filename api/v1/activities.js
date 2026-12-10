@@ -3,6 +3,7 @@ import { requireApiKey } from '../_lib/auth.js'
 import { json, readBody, methodNotAllowed } from '../_lib/http.js'
 
 const PRIORITIES = ['alta', 'media', 'baixa']
+const STATUSES = ['aberta', 'andamento', 'feita']
 
 function text(value, max = 200) {
   return String(value ?? '').trim().slice(0, max)
@@ -24,9 +25,12 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       const rows = await sql`
-        SELECT id, title, description, status, priority, source, due_at, done_at, created_at
-        FROM public.nb_activities
-        ORDER BY (done_at IS NULL) DESC, created_at DESC
+        SELECT
+          a.id, a.title, a.description, a.status, a.priority, a.source,
+          a.due_at, a.done_at, a.created_at,
+          (SELECT count(*)::int FROM public.nb_attachments f WHERE f.activity_id = a.id) AS attachments
+        FROM public.nb_activities a
+        ORDER BY (a.status = 'feita'), a.created_at DESC
         LIMIT 100`
       return json(res, 200, { activities: rows })
     }
@@ -52,7 +56,49 @@ export default async function handler(req, res) {
       return json(res, 201, { activity: rows[0] })
     }
 
-    return methodNotAllowed(res, ['GET', 'POST'])
+    if (req.method === 'PATCH') {
+      const id = String((req.query && req.query.id) || '')
+      if (!id) return json(res, 400, { error: 'Informe o id da atividade.' })
+
+      const body = await readBody(req)
+      const sets = []
+      const values = []
+
+      if (body.status !== undefined) {
+        if (!STATUSES.includes(body.status)) {
+          return json(res, 400, { error: 'Status inválido. Use aberta, andamento ou feita.' })
+        }
+        values.push(body.status)
+        sets.push(`status = $${values.length}`)
+        sets.push(`done_at = CASE WHEN $${values.length} = 'feita' THEN COALESCE(done_at, now()) ELSE NULL END`)
+      }
+      if (body.priority !== undefined) {
+        if (!PRIORITIES.includes(body.priority)) {
+          return json(res, 400, { error: 'Prioridade inválida. Use alta, media ou baixa.' })
+        }
+        values.push(body.priority)
+        sets.push(`priority = $${values.length}`)
+      }
+      if (body.due_at !== undefined) {
+        values.push(dateOrNull(body.due_at))
+        sets.push(`due_at = $${values.length}`)
+      }
+
+      if (!sets.length) return json(res, 400, { error: 'Nada para atualizar.' })
+
+      values.push(id)
+      const rows = await sql.query(
+        `UPDATE public.nb_activities
+         SET ${sets.join(', ')}, updated_at = now()
+         WHERE id = $${values.length}
+         RETURNING id, title, status, priority, due_at, done_at`,
+        values,
+      )
+      if (!rows.length) return json(res, 404, { error: 'Atividade não encontrada.' })
+      return json(res, 200, { activity: rows[0] })
+    }
+
+    return methodNotAllowed(res, ['GET', 'POST', 'PATCH'])
   } catch (error) {
     return json(res, 500, { error: error.message })
   }

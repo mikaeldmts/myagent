@@ -45,6 +45,11 @@ const state = {
   adminUsers: null,
   adminKeys: null,
   adminError: '',
+  activities: [],
+  selected: '',
+  attachments: [],
+  aiMessages: [],
+  aiBusy: false,
 }
 
 function esc(value) {
@@ -432,85 +437,322 @@ function bindShell() {
   })
 
   if (state.view === 'integracoes') bindIntegracoes()
+  if (state.view === 'painel') bindDashboard()
   if (state.view === 'atividades') bindAtividades()
   if (state.view === 'admin' && isAdmin()) bindAdmin()
 }
 
 /* ---------- Views ---------- */
 
+const STATUS_LABEL = { aberta: 'Aberta', andamento: 'Em andamento', feita: 'Concluída' }
+
+function statCard(label, value, tone) {
+  return `<div class="stat ${tone || ''}">
+    <span class="stat-label">${esc(label)}</span>
+    <strong class="stat-value">${esc(value)}</strong>
+  </div>`
+}
+
+function barRow(label, value, max) {
+  const width = max > 0 ? Math.round((value / max) * 100) : 0
+  return `<div class="bar-row">
+    <span class="bar-label">${esc(label)}</span>
+    <span class="bar-track"><span class="bar-fill" style="width:${width}%"></span></span>
+    <span class="bar-count">${value}</span>
+  </div>`
+}
+
+function dayKey(date) {
+  return new Date(date).toISOString().slice(0, 10)
+}
+
 function painelHTML() {
+  if (!isAdmin()) {
+    return `
+  <section class="hero">
+    <div class="hero-content">
+      <p class="eyebrow">Visão geral</p>
+      <h2>${greeting()}, ${esc(displayName(state.user))}</h2>
+      <p class="muted">Seu hub de trabalho da NB Professional.</p>
+    </div>
+    <div class="hero-glow" aria-hidden="true"></div>
+  </section>
+  <div class="panel">
+    <h2>Bem-vindo ao hub</h2>
+    <p class="muted">As atividades e o assistente de IA são do administrador. Peça a ele uma chave de API para ligar outros apps.</p>
+  </div>`
+  }
+
+  const ready = state.groqKey
   return `
   <section class="hero">
     <div class="hero-content">
       <p class="eyebrow">Visão geral</p>
       <h2>${greeting()}, ${esc(displayName(state.user))}</h2>
-      <p class="muted">Seu hub de trabalho da NB Professional. Organize o dia e conecte suas ferramentas de IA.</p>
+      <p class="muted">${esc(dateLabel())} · o que está aberto, o que vence e o que já foi feito.</p>
     </div>
     <div class="hero-glow" aria-hidden="true"></div>
   </section>
 
-  <div class="cards">
-    <article class="card">
-      <div class="card-head">
-        <span class="card-icon">${icon('integracoes')}</span>
-        <span class="badge ${state.groqKey ? 'ok' : 'off'}">${state.groqKey ? '1 ativa' : 'Pendente'}</span>
+  <div class="stat-grid" id="dash-stats">
+    ${statCard('Abertas', '–')}${statCard('Em andamento', '–')}${statCard('Concluídas', '–')}${statCard('Atrasadas', '–')}
+  </div>
+
+  <div class="dash-grid">
+    <div class="panel">
+      <div class="panel-head"><div><h2>Últimos 7 dias</h2><p class="muted">Atividades criadas por dia.</p></div></div>
+      <div class="bars" id="dash-week"><p class="hint">Carregando...</p></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><h2>Prioridade</h2><p class="muted">O que ainda não foi concluído.</p></div></div>
+      <div class="bars" id="dash-priority"><p class="hint">Carregando...</p></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><h2>Origem</h2><p class="muted">De onde cada atividade veio.</p></div></div>
+      <div class="bars" id="dash-source"><p class="hint">Carregando...</p></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><h2>Recentes</h2><p class="muted">As últimas do hub.</p></div><button class="btn ghost sm" data-goto="atividades">Ver todas</button></div>
+      <div id="dash-recent"><p class="hint">Carregando...</p></div>
+    </div>
+  </div>
+
+  <div class="panel ai-panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="ai-title">${icon('sparkle')}<span>Assistente Groq</span></h2>
+        <p class="muted">A IA lê as atividades do hub e responde sobre prioridade, prazos e próximas ações.</p>
       </div>
-      <h2>Integrações</h2>
-      <p class="muted">Conecte as ferramentas de IA que apoiam o dia a dia.</p>
-      <ul class="integration-list">
-        <li><span class="dot ${state.groqKey ? 'ok' : 'off'}"></span> Groq <span class="list-meta">${state.groqKey ? 'Conectada' : 'Pendente'}</span></li>
-        <li><span class="dot ok"></span> API da NB <span class="list-meta">Ativa</span></li>
-        <li><span class="dot off"></span> Meta Muse <span class="list-meta">Em breve</span></li>
-        <li><span class="dot off"></span> Notion <span class="list-meta">Em breve</span></li>
-      </ul>
-      <button class="btn secondary" data-goto="integracoes">
-        Gerenciar integrações ${icon('arrow')}
-      </button>
-    </article>
-    <article class="card">
-      <div class="card-head">
-        <span class="card-icon">${icon('atividades')}</span>
-        <span class="badge neutral">Diário</span>
-      </div>
-      <h2>Atividades do dia</h2>
-      <p class="muted">Veja as atividades que o Meta Muse enviou e crie as suas.</p>
-      <button class="btn secondary" data-goto="atividades">
-        Abrir atividades ${icon('arrow')}
-      </button>
-    </article>
+      <span class="badge ${ready ? 'ok' : 'off'}">${ready ? 'Groq pronta' : 'Falta a chave'}</span>
+    </div>
+    <div class="ai-log" id="ai-log"></div>
+    <div class="chips">
+      <button class="chip" data-ask="Analise meu dia e diga o que fazer primeiro.">Analise meu dia</button>
+      <button class="chip" data-ask="O que está atrasado e o que vence hoje?">Atrasadas e de hoje</button>
+      <button class="chip" data-ask="Resuma o hub em 5 linhas.">Resumo do hub</button>
+    </div>
+    <form class="ai-form" id="ai-form">
+      <input id="ai-input" type="text" placeholder="${ready ? 'Pergunte algo sobre as atividades...' : 'Cole a chave Groq em Integrações primeiro'}" ${ready ? '' : 'disabled'} autocomplete="off" />
+      <button class="btn primary" type="submit" id="ai-send" ${ready ? '' : 'disabled'}>Enviar</button>
+    </form>
   </div>`
 }
 
+async function loadDashboard() {
+  const token = await sessionToken()
+  try {
+    const data = await callApi('/api/activities', token)
+    state.activities = data.activities || []
+    renderDashboard()
+  } catch (err) {
+    const stats = document.querySelector('#dash-stats')
+    if (stats) stats.innerHTML = apiErrorHTML(err)
+    const recent = document.querySelector('#dash-recent')
+    if (recent) recent.innerHTML = ''
+  }
+}
+
+function renderDashboard() {
+  const activities = state.activities || []
+  const open = activities.filter((item) => item.status !== 'feita')
+  const now = Date.now()
+  const late = open.filter((item) => item.due_at && new Date(item.due_at).getTime() < now)
+
+  const stats = document.querySelector('#dash-stats')
+  if (stats) {
+    stats.innerHTML = [
+      statCard('Abertas', String(activities.filter((item) => item.status === 'aberta').length)),
+      statCard('Em andamento', String(activities.filter((item) => item.status === 'andamento').length)),
+      statCard('Concluídas', String(activities.filter((item) => item.status === 'feita').length)),
+      statCard('Atrasadas', String(late.length), late.length ? 'alert' : ''),
+    ].join('')
+  }
+
+  const week = document.querySelector('#dash-week')
+  if (week) {
+    const days = []
+    for (let index = 6; index >= 0; index -= 1) {
+      const date = new Date()
+      date.setDate(date.getDate() - index)
+      days.push({ label: new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(date), key: dayKey(date) })
+    }
+    const counts = days.map((day) => activities.filter((item) => dayKey(item.created_at) === day.key).length)
+    const max = Math.max(...counts, 1)
+    week.innerHTML = days.map((day, index) => barRow(day.label, counts[index], max)).join('')
+  }
+
+  const priority = document.querySelector('#dash-priority')
+  if (priority) {
+    const rows = ['alta', 'media', 'baixa'].map((level) => ({
+      level,
+      total: open.filter((item) => item.priority === level).length,
+    }))
+    const max = Math.max(...rows.map((row) => row.total), 1)
+    priority.innerHTML = rows.map((row) => barRow(row.level, row.total, max)).join('')
+  }
+
+  const source = document.querySelector('#dash-source')
+  if (source) {
+    const totals = new Map()
+    for (const item of open) totals.set(item.source, (totals.get(item.source) || 0) + 1)
+    const rows = [...totals.entries()].sort((a, b) => b[1] - a[1])
+    const max = Math.max(...rows.map((row) => row[1]), 1)
+    source.innerHTML = rows.length
+      ? rows.map(([name, total]) => barRow(name, total, max)).join('')
+      : '<p class="hint">Nada em aberto.</p>'
+  }
+
+  const recent = document.querySelector('#dash-recent')
+  if (recent) {
+    recent.innerHTML = activities.length
+      ? `<ul class="admin-items">${activities.slice(0, 6).map(activityItemHTML).join('')}</ul>`
+      : '<p class="hint">Nenhuma atividade ainda.</p>'
+  }
+}
+
+function aiLogHTML() {
+  if (!state.aiMessages.length) {
+    return '<p class="hint">Pergunte algo para começar. A IA usa só as atividades do hub.</p>'
+  }
+  return state.aiMessages
+    .map(
+      (message) => `<div class="ai-msg ${message.role === 'user' ? 'me' : 'bot'}">${esc(message.content).replace(/\n/g, '<br>')}</div>`,
+    )
+    .join('')
+}
+
+async function sendAi(question) {
+  const text = String(question || '').trim()
+  if (!text || state.aiBusy) return
+
+  const log = document.querySelector('#ai-log')
+  const input = document.querySelector('#ai-input')
+  const button = document.querySelector('#ai-send')
+
+  state.aiMessages.push({ role: 'user', content: text })
+  if (input) input.value = ''
+  state.aiBusy = true
+  if (button) button.disabled = true
+  if (log) {
+    log.innerHTML = `${aiLogHTML()}<div class="ai-msg bot pending"><span class="spinner"></span></div>`
+    log.scrollTop = log.scrollHeight
+  }
+
+  try {
+    const token = await sessionToken()
+    const data = await callApi('/api/ai', token, {
+      method: 'POST',
+      headers: { 'x-groq-key': String(state.groqKey || '').trim() },
+      body: JSON.stringify({ messages: state.aiMessages.slice(-10) }),
+    })
+    state.aiMessages.push({ role: 'assistant', content: data.reply })
+  } catch (err) {
+    state.aiMessages.push({ role: 'assistant', content: `Não consegui falar com a Groq. ${err.message}` })
+  } finally {
+    state.aiBusy = false
+    const liveLog = document.querySelector('#ai-log')
+    if (liveLog) {
+      liveLog.innerHTML = aiLogHTML()
+      liveLog.scrollTop = liveLog.scrollHeight
+    }
+    const liveButton = document.querySelector('#ai-send')
+    if (liveButton) liveButton.disabled = !state.groqKey
+  }
+}
+
+function bindDashboard() {
+  if (!isAdmin()) return
+
+  const log = document.querySelector('#ai-log')
+  if (log) {
+    log.innerHTML = aiLogHTML()
+    log.scrollTop = log.scrollHeight
+  }
+
+  document.querySelectorAll('[data-ask]').forEach((chip) => {
+    chip.addEventListener('click', () => sendAi(chip.dataset.ask))
+  })
+
+  const form = document.querySelector('#ai-form')
+  if (form) {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      sendAi(document.querySelector('#ai-input').value)
+    })
+  }
+
+  const recent = document.querySelector('#dash-recent')
+  if (recent) {
+    recent.addEventListener('click', async (event) => {
+      const toggle = event.target.closest('[data-toggle]')
+      if (toggle) {
+        toggle.disabled = true
+        try {
+          const token = await sessionToken()
+          await callApi(`/api/activities?id=${encodeURIComponent(toggle.dataset.toggle)}`, token, {
+            method: 'PATCH',
+            body: JSON.stringify({ status: toggle.dataset.status }),
+          })
+          await loadDashboard()
+        } catch (err) {
+          toggle.disabled = false
+          recent.insertAdjacentHTML('beforeend', apiErrorHTML(err))
+        }
+        return
+      }
+
+      const button = event.target.closest('[data-open]')
+      if (!button) return
+      state.selected = button.dataset.open
+      state.view = 'atividades'
+      render()
+    })
+  }
+
+  loadDashboard()
+}
+
 function atividadesHTML() {
+  if (!isAdmin()) {
+    return '<div class="panel"><h2>Atividades</h2><p class="muted">Apenas o administrador vê as atividades do hub.</p></div>'
+  }
+
   return `
   <div class="panel">
     <div class="panel-head">
       <div>
         <h2>Atividades do hub</h2>
-        <p class="muted">As atividades que o Meta Muse envia pela API aparecem aqui.</p>
+        <p class="muted">O que o Meta Muse envia e o que você cria aparece nesta lista.</p>
       </div>
       <button class="btn ghost sm" id="ativ-reload">${icon('bolt')}<span>Atualizar</span></button>
     </div>
     <div id="ativ-list" class="admin-list"><p class="hint">Carregando...</p></div>
   </div>
 
+  <div class="panel" id="ativ-detail" hidden></div>
+
   <div class="panel">
     <div class="panel-head">
       <div>
         <h2>Nova atividade</h2>
-        <p class="muted">Uma por linha. A prioridade vale para todas as linhas.</p>
+        <p class="muted">Uma por linha. A prioridade e o prazo valem para todas.</p>
       </div>
     </div>
     <label class="field">Atividades
-      <textarea id="activities" rows="5" placeholder="Ex.: Revisar proposta do cliente&#10;Enviar relatório semanal"></textarea>
+      <textarea id="activities" rows="4" placeholder="Ex.: Revisar proposta do cliente&#10;Enviar relatório semanal"></textarea>
     </label>
-    <label class="field">Prioridade
-      <select id="ativ-priority">
-        <option value="media">Média</option>
-        <option value="alta">Alta</option>
-        <option value="baixa">Baixa</option>
-      </select>
-    </label>
+    <div class="form-grid two">
+      <label class="field">Prioridade
+        <select id="ativ-priority">
+          <option value="media">Média</option>
+          <option value="alta">Alta</option>
+          <option value="baixa">Baixa</option>
+        </select>
+      </label>
+      <label class="field">Prazo (opcional)
+        <input id="ativ-due" type="date" />
+      </label>
+    </div>
     <div class="actions">
       <button class="btn primary" id="ativ-add">${icon('sparkle')}<span>Adicionar ao hub</span></button>
       <span class="hint">A mesma lista que o app externo lê pela API.</span>
@@ -519,58 +761,173 @@ function atividadesHTML() {
   </div>`
 }
 
+function formatSize(bytes) {
+  const size = Number(bytes) || 0
+  if (size < 1024) return `${size} B`
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`
+  return `${(size / 1024 / 1024).toFixed(1)} MB`
+}
+
 function activityItemHTML(activity) {
   const done = activity.status === 'feita'
-  const created = new Date(activity.created_at)
-  const stamp = new Intl.DateTimeFormat('pt-BR', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(created)
+  const stamp = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(new Date(activity.created_at))
   const due = activity.due_at
-    ? ` · para ${new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }).format(new Date(activity.due_at))}`
+    ? ` · prazo ${new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }).format(new Date(activity.due_at))}`
     : ''
-  const notes = activity.description ? ` · ${esc(activity.description)}` : ''
+  const files = activity.attachments ? ` · ${activity.attachments} anexo(s)` : ''
 
   return `<li class="${done ? 'done' : ''}">
-    <span class="item-meta">
+    <button class="tick" data-toggle="${esc(activity.id)}" data-status="${done ? 'aberta' : 'feita'}" title="${done ? 'Reabrir' : 'Concluir'}" aria-label="${done ? 'Reabrir' : 'Concluir'}">${done ? '✓' : ''}</button>
+    <button class="item-meta item-open" data-open="${esc(activity.id)}">
       <strong>${esc(activity.title)}</strong>
-      <small>${esc(activity.source)} · ${esc(stamp)}${due}${notes}</small>
-    </span>
+      <small>${esc(STATUS_LABEL[activity.status] || activity.status)} · ${esc(activity.source)} · ${esc(stamp)}${due}${files}</small>
+    </button>
     <span class="badge ${activity.priority === 'alta' ? 'off' : 'neutral'}">${esc(activity.priority)}</span>
-    <button class="btn ghost sm" data-toggle="${esc(activity.id)}" data-status="${done ? 'aberta' : 'feita'}">${done ? 'Reabrir' : 'Concluir'}</button>
   </li>`
 }
 
 async function loadActivities(token) {
   const target = document.querySelector('#ativ-list')
-  if (!target) return
   try {
-    const data = await callApi('/api/activities', token)
-    const activities = data.activities || []
-    target.innerHTML = activities.length
-      ? `<ul class="admin-items">${activities.map(activityItemHTML).join('')}</ul>`
-      : '<p class="hint">Nenhuma atividade ainda. O que o Meta Muse enviar vai aparecer aqui.</p>'
-
-    target.querySelectorAll('[data-toggle]').forEach((button) => {
-      button.addEventListener('click', async () => {
-        button.disabled = true
-        try {
-          await callApi(`/api/activities?id=${encodeURIComponent(button.dataset.toggle)}`, token, {
-            method: 'PATCH',
-            body: JSON.stringify({ status: button.dataset.status }),
-          })
-          loadActivities(token)
-        } catch (err) {
-          button.disabled = false
-          target.insertAdjacentHTML('beforeend', apiErrorHTML(err))
-        }
-      })
-    })
+    const data = await callApi('/api/activities', token || (await sessionToken()))
+    state.activities = data.activities || []
+    if (target) {
+      target.innerHTML = state.activities.length
+        ? `<ul class="admin-items">${state.activities.map(activityItemHTML).join('')}</ul>`
+        : '<p class="hint">Nenhuma atividade ainda. O que o Meta Muse enviar vai aparecer aqui.</p>'
+    }
+    if (state.selected) renderDetail()
   } catch (err) {
-    target.innerHTML = apiErrorHTML(err)
+    if (target) target.innerHTML = apiErrorHTML(err)
   }
+}
+
+function detailHTML(activity) {
+  const dueValue = activity.due_at ? new Date(activity.due_at).toISOString().slice(0, 10) : ''
+  const created = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(activity.created_at))
+
+  return `
+  <div class="panel-head">
+    <div>
+      <h2>${esc(activity.title)}</h2>
+      <p class="muted">Criada em ${esc(created)} · origem ${esc(activity.source)}</p>
+    </div>
+    <button class="btn ghost sm" id="detail-close">Fechar</button>
+  </div>
+
+  <div class="seg" role="group" aria-label="Status">
+    ${['aberta', 'andamento', 'feita']
+      .map(
+        (status) =>
+          `<button data-status="${status}" class="${activity.status === status ? 'active' : ''}">${STATUS_LABEL[status]}</button>`,
+      )
+      .join('')}
+  </div>
+
+  <label class="field">Título
+    <input id="detail-title" type="text" value="${esc(activity.title)}" />
+  </label>
+  <label class="field">Descrição
+    <textarea id="detail-desc" rows="3" placeholder="Detalhes, links, contexto...">${esc(activity.description || '')}</textarea>
+  </label>
+  <div class="form-grid two">
+    <label class="field">Prioridade
+      <select id="detail-priority">
+        ${['alta', 'media', 'baixa']
+          .map((level) => `<option value="${level}" ${activity.priority === level ? 'selected' : ''}>${level}</option>`)
+          .join('')}
+      </select>
+    </label>
+    <label class="field">Prazo
+      <input id="detail-due" type="date" value="${dueValue}" />
+    </label>
+  </div>
+  <div class="actions">
+    <button class="btn primary" id="detail-save">Salvar mudanças</button>
+    <button class="btn ghost" id="detail-delete">Apagar</button>
+  </div>
+  <p class="form-error" id="detail-error" role="alert" hidden></p>
+
+  <div class="att-block">
+    <div class="att-head">
+      <h3>Anexos</h3>
+      <span class="badge neutral">até 2 MB</span>
+    </div>
+    <ul class="att-list" id="att-list"><li class="hint">Carregando...</li></ul>
+    <div class="att-upload">
+      <input id="att-file" type="file" />
+      <button class="btn secondary sm" id="att-upload">Anexar arquivo</button>
+    </div>
+    <p class="hint">O Meta Muse também anexa pela API: <code>POST /api/v1/attachments</code> com <code>data_base64</code>.</p>
+  </div>`
+}
+
+function renderDetail() {
+  const box = document.querySelector('#ativ-detail')
+  if (!box) return
+  const activity = (state.activities || []).find((item) => item.id === state.selected)
+  if (!activity) {
+    box.hidden = true
+    box.innerHTML = ''
+    return
+  }
+  box.hidden = false
+  box.innerHTML = detailHTML(activity)
+  loadAttachments(activity.id)
+}
+
+async function loadAttachments(activityId) {
+  const list = document.querySelector('#att-list')
+  if (!list) return
+  try {
+    const token = await sessionToken()
+    const data = await callApi(`/api/attachments?activity_id=${encodeURIComponent(activityId)}`, token)
+    const files = data.attachments || []
+    list.innerHTML = files.length
+      ? files
+          .map(
+            (file) => `<li>
+              <span class="item-meta">
+                <strong>${esc(file.filename)}</strong>
+                <small>${formatSize(file.size)} · ${esc(file.source)}</small>
+              </span>
+              <button class="btn ghost sm" data-open-att="${esc(file.id)}" data-name="${esc(file.filename)}">Abrir</button>
+              <button class="btn ghost sm" data-del-att="${esc(file.id)}">Remover</button>
+            </li>`,
+          )
+          .join('')
+      : '<li class="hint">Nenhum anexo.</li>'
+  } catch (err) {
+    list.innerHTML = `<li>${apiErrorHTML(err)}</li>`
+  }
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',')[1] || '')
+    reader.onerror = () => reject(new Error('Não li o arquivo.'))
+    reader.readAsDataURL(file)
+  })
+}
+
+async function openAttachment(id, filename) {
+  const token = await sessionToken()
+  const response = await fetch(`/api/files/${encodeURIComponent(id)}`, {
+    headers: { authorization: `Bearer ${token}` },
+  })
+  if (!response.ok) throw new Error('Não abri o arquivo.')
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename || 'arquivo'
+  link.target = '_blank'
+  link.rel = 'noopener'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 
 function integracoesHTML() {
@@ -582,7 +939,7 @@ function integracoesHTML() {
         <span class="badge ${state.groqKey ? 'ok' : 'off'}">${state.groqKey ? 'Conectada' : 'Não conectada'}</span>
       </div>
       <h2>Groq</h2>
-      <p class="muted">Cole sua chave de API da Groq para ativar a separação de atividades.</p>
+      <p class="muted">Cole sua chave de API da Groq para ativar o assistente do hub.</p>
       <label class="field">Chave da API Groq
         <input id="groq-key" type="password" placeholder="gsk_..." value="${esc(state.groqKey)}" autocomplete="off" />
       </label>
@@ -604,7 +961,11 @@ function integracoesHTML() {
         <span class="method">GET</span>
         <code>${esc(apiBase())}/activities</code>
       </div>
-      <p class="hint">Envie o cabeçalho <code>Authorization: Bearer &lt;chave&gt;</code>.</p>
+      <div class="endpoint">
+        <span class="method">POST</span>
+        <code>${esc(apiBase())}/attachments</code>
+      </div>
+      <p class="hint">Envie o cabeçalho <code>Authorization: Bearer &lt;chave&gt;</code>. Anexos até 2 MB em base64.</p>
       ${isAdmin()
         ? `<button class="btn secondary" data-goto="admin">Gerenciar chaves ${icon('arrow')}</button>`
         : '<p class="hint">Peça uma chave ao administrador.</p>'}
@@ -692,12 +1053,20 @@ function adminHTML() {
       <div class="endpoint"><span class="method">GET</span><code>/me</code><span class="endpoint-note">Confere a chave.</span></div>
       <div class="endpoint"><span class="method">GET</span><code>/activities</code><span class="endpoint-note">Lista as atividades.</span></div>
       <div class="endpoint"><span class="method">POST</span><code>/activities</code><span class="endpoint-note">Cria uma atividade.</span></div>
-      <div class="endpoint"><span class="method">PATCH</span><code>/activities?id=...</code><span class="endpoint-note">Conclui ou reabre (só na sessão do hub).</span></div>
+      <div class="endpoint"><span class="method">PATCH</span><code>/activities?id=...</code><span class="endpoint-note">Conclui, reabre ou muda a prioridade.</span></div>
+      <div class="endpoint"><span class="method">GET</span><code>/attachments?activity_id=...</code><span class="endpoint-note">Lista os anexos.</span></div>
+      <div class="endpoint"><span class="method">POST</span><code>/attachments</code><span class="endpoint-note">Anexa um arquivo em base64.</span></div>
+      <div class="endpoint"><span class="method">GET</span><code>/files/&lt;id&gt;</code><span class="endpoint-note">Baixa o anexo.</span></div>
       <pre class="code-block"><code>curl -X POST ${esc(apiBase())}/activities \\
   -H "Authorization: Bearer SUA_CHAVE" \\
   -H "Content-Type: application/json" \\
-  -d '{"title":"Revisar proposta","priority":"alta","description":"Cliente X","due_at":"2026-12-12T14:00:00Z"}'</code></pre>
-      <p class="hint">Prioridades: alta, media, baixa. Campos opcionais: <code>description</code> e <code>due_at</code> (ou <code>due_date</code>). No Meta Muse, use este endereço e a chave como credencial HTTP.</p>
+  -d '{"title":"Revisar proposta","priority":"alta","description":"Cliente X","due_at":"2026-12-12T14:00:00Z"}'
+
+curl -X POST ${esc(apiBase())}/attachments \\
+  -H "Authorization: Bearer SUA_CHAVE" \\
+  -H "Content-Type: application/json" \\
+  -d '{"activity_id":"ID","filename":"proposta.pdf","content_type":"application/pdf","data_base64":"..."}'</code></pre>
+      <p class="hint">Status: <code>aberta</code>, <code>andamento</code>, <code>feita</code>. Prioridades: alta, media, baixa. Limite de anexo: 2 MB. No Meta Muse, use este endereço e a chave como credencial HTTP.</p>
     </div>
   </div>`
 }
@@ -842,9 +1211,13 @@ function bindIntegracoes() {
 }
 
 function bindAtividades() {
+  if (!isAdmin()) return
+
   const error = document.querySelector('#ativ-error')
   const addButton = document.querySelector('#ativ-add')
   const reload = document.querySelector('#ativ-reload')
+  const list = document.querySelector('#ativ-list')
+  const detail = document.querySelector('#ativ-detail')
 
   reload.addEventListener('click', async () => {
     reload.disabled = true
@@ -855,7 +1228,9 @@ function bindAtividades() {
   addButton.addEventListener('click', async () => {
     const textarea = document.querySelector('#activities')
     const priority = document.querySelector('#ativ-priority').value
+    const dueInput = document.querySelector('#ativ-due')
     const lines = textarea.value.split('\n').map((line) => line.trim()).filter(Boolean)
+    const due = dueInput && dueInput.value ? new Date(`${dueInput.value}T12:00:00`).toISOString() : null
 
     if (lines.length === 0) {
       showError(error, 'Liste pelo menos uma atividade.')
@@ -869,15 +1244,172 @@ function bindAtividades() {
       for (const line of lines) {
         await callApi('/api/activities', token, {
           method: 'POST',
-          body: JSON.stringify({ title: line, priority }),
+          body: JSON.stringify({ title: line, priority, due_at: due }),
         })
       }
       textarea.value = ''
+      if (dueInput) dueInput.value = ''
       await loadActivities(token)
     } catch (err) {
       showError(error, err.message)
     } finally {
       addButton.disabled = false
+    }
+  })
+
+  // One handler for the list: its items are redrawn often.
+  list.addEventListener('click', async (event) => {
+    const open = event.target.closest('[data-open]')
+    if (open) {
+      state.selected = open.dataset.open
+      renderDetail()
+      const box = document.querySelector('#ativ-detail')
+      if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
+
+    const toggle = event.target.closest('[data-toggle]')
+    if (!toggle) return
+    toggle.disabled = true
+    try {
+      const token = await sessionToken()
+      await callApi(`/api/activities?id=${encodeURIComponent(toggle.dataset.toggle)}`, token, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: toggle.dataset.status }),
+      })
+      await loadActivities(token)
+    } catch (err) {
+      toggle.disabled = false
+      list.insertAdjacentHTML('beforeend', apiErrorHTML(err))
+    }
+  })
+
+  detail.addEventListener('click', async (event) => {
+    const errorBox = () => document.querySelector('#detail-error')
+    const close = event.target.closest('#detail-close')
+    const status = event.target.closest('.seg [data-status]')
+    const save = event.target.closest('#detail-save')
+    const remove = event.target.closest('#detail-delete')
+    const upload = event.target.closest('#att-upload')
+    const openFile = event.target.closest('[data-open-att]')
+    const removeFile = event.target.closest('[data-del-att]')
+
+    if (close) {
+      state.selected = ''
+      renderDetail()
+      return
+    }
+
+    if (status) {
+      try {
+        const token = await sessionToken()
+        await callApi(`/api/activities?id=${encodeURIComponent(state.selected)}`, token, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: status.dataset.status }),
+        })
+        await loadActivities(token)
+      } catch (err) {
+        showError(errorBox(), err.message)
+      }
+      return
+    }
+
+    if (save) {
+      save.disabled = true
+      const title = document.querySelector('#detail-title').value.trim()
+      const description = document.querySelector('#detail-desc').value.trim()
+      const priority = document.querySelector('#detail-priority').value
+      const dueValue = document.querySelector('#detail-due').value
+      try {
+        const token = await sessionToken()
+        await callApi(`/api/activities?id=${encodeURIComponent(state.selected)}`, token, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            title,
+            description,
+            priority,
+            due_at: dueValue ? new Date(`${dueValue}T12:00:00`).toISOString() : null,
+          }),
+        })
+        await loadActivities(token)
+      } catch (err) {
+        showError(errorBox(), err.message)
+      } finally {
+        save.disabled = false
+      }
+      return
+    }
+
+    if (remove) {
+      if (!confirm('Apagar esta atividade e os anexos dela?')) return
+      remove.disabled = true
+      try {
+        const token = await sessionToken()
+        await callApi(`/api/activities?id=${encodeURIComponent(state.selected)}`, token, { method: 'DELETE' })
+        state.selected = ''
+        await loadActivities(token)
+      } catch (err) {
+        showError(errorBox(), err.message)
+        remove.disabled = false
+      }
+      return
+    }
+
+    if (upload) {
+      const input = document.querySelector('#att-file')
+      const file = input && input.files ? input.files[0] : null
+      if (!file) {
+        showError(errorBox(), 'Escolha um arquivo primeiro.')
+        return
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        showError(errorBox(), 'O arquivo passa de 2 MB.')
+        return
+      }
+      upload.disabled = true
+      try {
+        const token = await sessionToken()
+        const dataBase64 = await fileToBase64(file)
+        await callApi('/api/attachments', token, {
+          method: 'POST',
+          body: JSON.stringify({
+            activity_id: state.selected,
+            filename: file.name,
+            content_type: file.type || 'application/octet-stream',
+            data_base64: dataBase64,
+          }),
+        })
+        input.value = ''
+        await loadAttachments(state.selected)
+        await loadActivities(token)
+      } catch (err) {
+        showError(errorBox(), err.message)
+      } finally {
+        upload.disabled = false
+      }
+      return
+    }
+
+    if (openFile) {
+      try {
+        await openAttachment(openFile.dataset.openAtt, openFile.dataset.name)
+      } catch (err) {
+        showError(errorBox(), err.message)
+      }
+      return
+    }
+
+    if (removeFile) {
+      removeFile.disabled = true
+      try {
+        const token = await sessionToken()
+        await callApi(`/api/attachments?id=${encodeURIComponent(removeFile.dataset.delAtt)}`, token, { method: 'DELETE' })
+        await loadAttachments(state.selected)
+        await loadActivities(token)
+      } catch (err) {
+        showError(errorBox(), err.message)
+        removeFile.disabled = false
+      }
     }
   })
 

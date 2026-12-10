@@ -37,6 +37,25 @@ export async function ensureSchema() {
   await sql`ALTER TABLE public.nb_activities ADD COLUMN IF NOT EXISTS description text`
   await sql`ALTER TABLE public.nb_activities ADD COLUMN IF NOT EXISTS due_at timestamptz`
   await sql`ALTER TABLE public.nb_activities ADD COLUMN IF NOT EXISTS done_at timestamptz`
+  await sql`
+    ALTER TABLE public.nb_activities
+    ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now()`
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS public.nb_attachments (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      activity_id uuid REFERENCES public.nb_activities(id) ON DELETE CASCADE,
+      filename text NOT NULL,
+      content_type text NOT NULL DEFAULT 'application/octet-stream',
+      size integer NOT NULL DEFAULT 0,
+      data bytea NOT NULL,
+      source text NOT NULL DEFAULT 'hub',
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`
+
+  await sql`
+    CREATE INDEX IF NOT EXISTS nb_attachments_activity_idx
+    ON public.nb_attachments (activity_id, created_at DESC)`
 
   schemaReady = true
 }
