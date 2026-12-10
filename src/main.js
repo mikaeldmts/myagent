@@ -159,6 +159,26 @@ async function init() {
 
 /* ---------- Setup (one-time admin) ---------- */
 
+function envCheckHTML() {
+  const env = state.health?.env
+  if (!env) return ''
+  const items = [
+    ['ADMIN_SETUP_CODE', env.ADMIN_SETUP_CODE],
+    ['DATABASE_URL', env.DATABASE_URL],
+    ['NEON_AUTH_URL', env.NEON_AUTH_URL],
+  ]
+  const missing = items.filter(([, ok]) => !ok).map(([name]) => name)
+  const rows = items
+    .map(([name, ok]) => `<li><span>${esc(name)}</span><b class="${ok ? 'ok' : 'bad'}">${ok ? 'ok' : 'faltando'}</b></li>`)
+    .join('')
+  return `
+      <div class="env-check">
+        <p class="env-check-title">O servidor vê estas variáveis:</p>
+        <ul>${rows}</ul>
+        ${missing.length ? `<p class="hint">Falta ${missing.map(esc).join(', ')}. Adicione no Vercel e faça um novo deploy.</p>` : '<p class="hint">Tudo presente. Se o erro continuar, o deploy em uso é antigo.</p>'}
+      </div>`
+}
+
 function setupHTML() {
   return `
   <div class="login-screen">
@@ -190,6 +210,7 @@ function setupHTML() {
       <button class="btn primary block" type="submit" id="setup-submit">
         <span>Criar conta admin</span>${icon('arrow')}
       </button>
+      ${envCheckHTML()}
       <p class="hint">Precisa do valor de ADMIN_SETUP_CODE no Vercel. Ele não fica no código.</p>
     </form>
   </div>`

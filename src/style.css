@@ -1132,3 +1132,49 @@ code {
   background: rgba(255, 255, 255, 0.22);
   background-clip: content-box;
 }
+
+/* ---------- Setup: env check ---------- */
+.env-check {
+  margin: 4px 0 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.09));
+  background: rgba(255, 255, 255, 0.03);
+}
+.env-check-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted, #9aa3b2);
+}
+.env-check ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.env-check li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+.env-check li b {
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.env-check li b.ok {
+  color: #59e6a8;
+  background: rgba(89, 230, 168, 0.12);
+}
+.env-check li b.bad {
+  color: #ff7a7a;
+  background: rgba(255, 122, 122, 0.12);
+}
