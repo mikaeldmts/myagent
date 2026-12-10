@@ -176,6 +176,7 @@ function envCheckHTML() {
         <p class="env-check-title">O servidor vê estas variáveis:</p>
         <ul>${rows}</ul>
         ${missing.length ? `<p class="hint">Falta ${missing.map(esc).join(', ')}. Adicione no Vercel e faça um novo deploy.</p>` : '<p class="hint">Tudo presente. Se o erro continuar, o deploy em uso é antigo.</p>'}
+        <p class="hint env-build">Página: <code>${esc(typeof __BUILD__ === 'string' ? __BUILD__ : 'local')}</code> · Servidor: <code>${esc(state.health?.deploy?.commit || 'n/d')}</code></p>
       </div>`
 }
 

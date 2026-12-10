@@ -21,6 +21,12 @@ export default async function handler(req, res) {
     api: 'v1',
     adminExists,
     dbError,
+    // Which deploy answered this call. Compare with the last commit on GitHub.
+    deploy: {
+      commit: (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7) || null,
+      env: process.env.VERCEL_ENV || null,
+      url: process.env.VERCEL_URL || null,
+    },
     // Only presence flags, never the values. Helps to debug the deploy.
     env: {
       ADMIN_SETUP_CODE: Boolean(process.env.ADMIN_SETUP_CODE),
