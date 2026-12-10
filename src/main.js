@@ -11,6 +11,22 @@ const VIEWS = {
   integracoes: 'Integrações',
 }
 
+const ICONS = {
+  painel: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
+  atividades: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 6l1.2 1.2L7.5 4.5M4 12l1.2 1.2L7.5 10.5M4 18l1.2 1.2L7.5 16.5"/>',
+  integracoes: '<path d="M12 3l8 4.5-8 4.5-8-4.5L12 3z"/><path d="M4 12l8 4.5 8-4.5"/><path d="M4 16.5L12 21l8-4.5"/>',
+  logout: '<path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
+  bolt: '<path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12l1-8z"/>',
+  sparkle: '<path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3z"/>',
+  notion: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 16.5V7.5l6 9V7.5"/>',
+  arrow: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l2 2M15 8l2 2"/>',
+}
+
+function icon(name) {
+  return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`
+}
+
 const state = {
   user: null,
   ready: false,
@@ -28,6 +44,21 @@ function displayName(user) {
   if (!user) return ''
   if (user.name) return user.name
   return user.email.split('@')[0]
+}
+
+function greeting() {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Bom dia'
+  if (hour < 18) return 'Boa tarde'
+  return 'Boa noite'
+}
+
+function dateLabel() {
+  return new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date())
 }
 
 function friendlyError(message) {
@@ -92,13 +123,20 @@ function loginHTML() {
   const isSignup = state.mode === 'signup'
   return `
   <div class="login-screen">
+    <div class="aurora" aria-hidden="true">
+      <span class="aurora-blob a"></span>
+      <span class="aurora-blob b"></span>
+      <span class="aurora-blob c"></span>
+    </div>
     <form class="login-card" id="login-form" novalidate>
       <div class="brand">
         <span class="brand-mark">NB</span>
         <span class="brand-text"><strong>NB Professional</strong><small>Hub de trabalho</small></span>
       </div>
-      <h1>${isSignup ? 'Criar conta' : 'Entrar'}</h1>
-      <p class="muted">${isSignup ? 'Crie seu acesso ao hub.' : 'Acesse o hub da equipe.'}</p>
+      <div class="login-head">
+        <h1>${isSignup ? 'Criar conta' : 'Bem-vindo de volta'}</h1>
+        <p class="muted">${isSignup ? 'Crie seu acesso ao hub da equipe.' : 'Entre para acessar o seu hub.'}</p>
+      </div>
       ${!authConfigured ? '<p class="form-error">Banco Neon não configurado: falta a variável VITE_NEON_AUTH_URL no deploy.</p>' : ''}
       ${isSignup
         ? `<label class="field">Nome
@@ -112,8 +150,9 @@ function loginHTML() {
         <input id="password" type="password" placeholder="Sua senha" autocomplete="${isSignup ? 'new-password' : 'current-password'}" />
       </label>
       <p class="form-error" id="login-error" role="alert" hidden></p>
-      <button class="btn primary" type="submit" id="login-submit" ${!authConfigured ? 'disabled' : ''}>
-        ${isSignup ? 'Criar conta' : 'Entrar'}
+      <button class="btn primary block" type="submit" id="login-submit" ${!authConfigured ? 'disabled' : ''}>
+        <span>${isSignup ? 'Criar conta' : 'Entrar'}</span>
+        ${icon('arrow')}
       </button>
       <p class="hint">
         ${isSignup ? 'Já tem conta?' : 'Ainda não tem conta?'}
@@ -152,7 +191,8 @@ function bindLogin() {
 
     error.hidden = true
     button.disabled = true
-    button.textContent = state.mode === 'signup' ? 'Criando...' : 'Entrando...'
+    button.classList.add('loading')
+    button.querySelector('span').textContent = state.mode === 'signup' ? 'Criando...' : 'Entrando...'
 
     try {
       if (state.mode === 'signup') {
@@ -184,7 +224,8 @@ function bindLogin() {
     } catch (err) {
       showError(error, friendlyError(err.message))
       button.disabled = false
-      button.textContent = state.mode === 'signup' ? 'Criar conta' : 'Entrar'
+      button.classList.remove('loading')
+      button.querySelector('span').textContent = state.mode === 'signup' ? 'Criar conta' : 'Entrar'
     }
   })
 }
@@ -210,7 +251,10 @@ function shellHTML() {
         ${Object.entries(VIEWS)
           .map(
             ([key, label]) =>
-              `<button class="nav-item${state.view === key ? ' active' : ''}" data-view="${key}">${label}</button>`
+              `<button class="nav-item${state.view === key ? ' active' : ''}" data-view="${key}">
+                 ${icon(key)}
+                 <span>${label}</span>
+               </button>`
           )
           .join('')}
       </nav>
@@ -219,13 +263,17 @@ function shellHTML() {
           <span class="avatar">${esc((name[0] || 'U').toUpperCase())}</span>
           <span class="user-meta"><strong>${name}</strong><small>${email}</small></span>
         </div>
-        <button class="btn ghost" id="logout">Sair</button>
+        <button class="btn ghost block" id="logout">${icon('logout')}<span>Sair</span></button>
       </div>
     </aside>
     <main class="content">
       <header class="topbar">
-        <h1>${VIEWS[state.view]}</h1>
+        <div class="topbar-title">
+          <p class="eyebrow">${esc(dateLabel())}</p>
+          <h1>${VIEWS[state.view]}</h1>
+        </div>
         <span class="status ${state.groqKey ? 'ok' : 'off'}">
+          <span class="status-dot"></span>
           ${state.groqKey ? 'Groq conectada' : 'Groq não conectada'}
         </span>
       </header>
@@ -274,21 +322,42 @@ function bindShell() {
 
 function painelHTML() {
   return `
+  <section class="hero">
+    <div class="hero-content">
+      <p class="eyebrow">Visão geral</p>
+      <h2>${greeting()}, ${esc(displayName(state.user))}</h2>
+      <p class="muted">Seu hub de trabalho da NB Professional. Organize o dia e conecte suas ferramentas de IA.</p>
+    </div>
+    <div class="hero-glow" aria-hidden="true"></div>
+  </section>
+
   <div class="cards">
     <article class="card">
-      <div class="card-head"><h2>Integrações</h2></div>
+      <div class="card-head">
+        <span class="card-icon">${icon('integracoes')}</span>
+        <span class="badge ${state.groqKey ? 'ok' : 'off'}">${state.groqKey ? '1 ativa' : 'Pendente'}</span>
+      </div>
+      <h2>Integrações</h2>
       <p class="muted">Conecte as ferramentas de IA que apoiam o dia a dia.</p>
       <ul class="integration-list">
-        <li><span class="badge ${state.groqKey ? 'ok' : 'off'}">${state.groqKey ? 'Conectada' : 'Pendente'}</span> Groq</li>
-        <li><span class="badge off">Em breve</span> Meta Muse</li>
-        <li><span class="badge off">Em breve</span> Notion</li>
+        <li><span class="dot ${state.groqKey ? 'ok' : 'off'}"></span> Groq <span class="list-meta">${state.groqKey ? 'Conectada' : 'Pendente'}</span></li>
+        <li><span class="dot off"></span> Meta Muse <span class="list-meta">Em breve</span></li>
+        <li><span class="dot off"></span> Notion <span class="list-meta">Em breve</span></li>
       </ul>
-      <button class="btn secondary" data-goto="integracoes">Gerenciar integrações</button>
+      <button class="btn secondary" data-goto="integracoes">
+        Gerenciar integrações ${icon('arrow')}
+      </button>
     </article>
     <article class="card">
-      <div class="card-head"><h2>Atividades do dia</h2></div>
-      <p class="muted">Organize as tarefas com apoio da IA Groq.</p>
-      <button class="btn secondary" data-goto="atividades">Abrir atividades</button>
+      <div class="card-head">
+        <span class="card-icon">${icon('atividades')}</span>
+        <span class="badge neutral">Diário</span>
+      </div>
+      <h2>Atividades do dia</h2>
+      <p class="muted">Liste suas tarefas e deixe a IA Groq separar e priorizar.</p>
+      <button class="btn secondary" data-goto="atividades">
+        Abrir atividades ${icon('arrow')}
+      </button>
     </article>
   </div>`
 }
@@ -296,14 +365,19 @@ function painelHTML() {
 function atividadesHTML() {
   return `
   <div class="panel">
-    <h2>Separação de atividades diárias</h2>
-    <p class="muted">Liste suas atividades, uma por linha. A IA Groq vai separar e priorizar.</p>
+    <div class="panel-head">
+      <div>
+        <h2>Separação de atividades diárias</h2>
+        <p class="muted">Liste suas atividades, uma por linha. A IA Groq vai separar e priorizar.</p>
+      </div>
+      <span class="status ${state.groqKey ? 'ok' : 'off'}"><span class="status-dot"></span>${state.groqKey ? 'Groq pronta' : 'Groq pendente'}</span>
+    </div>
     <label class="field">Atividades
       <textarea id="activities" rows="8" placeholder="Ex.: Revisar proposta do cliente&#10;Enviar relatório semanal&#10;Reunião com o time às 14h"></textarea>
     </label>
     <div class="actions">
-      <button class="btn primary" id="separate">Separar com Groq</button>
-      <span class="status ${state.groqKey ? 'ok' : 'off'}">${state.groqKey ? 'Groq conectada' : 'Groq não conectada'}</span>
+      <button class="btn primary" id="separate">${icon('sparkle')}<span>Separar com Groq</span></button>
+      <span class="hint">Nada é enviado sem sua chave.</span>
     </div>
     <p class="form-error" id="ativ-error" role="alert" hidden></p>
     <div id="ativ-result"></div>
@@ -315,36 +389,39 @@ function integracoesHTML() {
   <div class="cards">
     <article class="card">
       <div class="card-head">
-        <h2>Groq</h2>
+        <span class="card-icon accent">${icon('bolt')}</span>
         <span class="badge ${state.groqKey ? 'ok' : 'off'}">${state.groqKey ? 'Conectada' : 'Não conectada'}</span>
       </div>
+      <h2>Groq</h2>
       <p class="muted">Cole sua chave de API da Groq para ativar a separação de atividades.</p>
       <label class="field">Chave da API Groq
         <input id="groq-key" type="password" placeholder="gsk_..." value="${esc(state.groqKey)}" autocomplete="off" />
       </label>
       <div class="actions">
         <button class="btn primary" id="groq-save">Salvar</button>
-        ${state.groqKey ? '<button class="btn ghost light" id="groq-remove">Remover</button>' : ''}
+        ${state.groqKey ? '<button class="btn ghost" id="groq-remove">Remover</button>' : ''}
       </div>
       <p class="hint">Crie uma chave em <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. A chave fica salva só neste navegador.</p>
     </article>
 
-    <article class="card">
+    <article class="card muted-card">
       <div class="card-head">
-        <h2>Meta Muse</h2>
+        <span class="card-icon">${icon('sparkle')}</span>
         <span class="badge off">Em breve</span>
       </div>
+      <h2>Meta Muse</h2>
       <p class="muted">Espaço reservado para a futura integração com a IA da Meta.</p>
-      <button class="btn secondary" disabled>Conectar (em breve)</button>
+      <button class="btn secondary" disabled>Conectar</button>
     </article>
 
-    <article class="card">
+    <article class="card muted-card">
       <div class="card-head">
-        <h2>Notion</h2>
+        <span class="card-icon">${icon('notion')}</span>
         <span class="badge off">Em breve</span>
       </div>
+      <h2>Notion</h2>
       <p class="muted">Espaço reservado para sincronizar tarefas e páginas do Notion.</p>
-      <button class="btn secondary" disabled>Conectar (em breve)</button>
+      <button class="btn secondary" disabled>Conectar</button>
     </article>
   </div>`
 }
