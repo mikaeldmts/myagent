@@ -12,6 +12,7 @@
     "vite": "^6.0.0"
   },
   "dependencies": {
-    "@neondatabase/neon-js": "^0.9.0-beta"
+    "@neondatabase/neon-js": "^0.9.0-beta",
+    "@neondatabase/serverless": "^1.2.2"
   }
 }

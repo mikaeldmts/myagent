@@ -1,26 +1,33 @@
 import './style.css'
 import { authClient, authConfigured } from './auth.js'
+import { health, callApi } from './api.js'
 
 const STORAGE = {
   groq: 'nb:groqKey',
 }
 
+const ADMIN_EMAIL = 'mikaelmatos.adm@gmail.com'
+
 const VIEWS = {
   painel: 'Painel',
   atividades: 'Atividades',
   integracoes: 'Integrações',
+  admin: 'Admin',
 }
 
 const ICONS = {
   painel: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
   atividades: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 6l1.2 1.2L7.5 4.5M4 12l1.2 1.2L7.5 10.5M4 18l1.2 1.2L7.5 16.5"/>',
   integracoes: '<path d="M12 3l8 4.5-8 4.5-8-4.5L12 3z"/><path d="M4 12l8 4.5 8-4.5"/><path d="M4 16.5L12 21l8-4.5"/>',
+  admin: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>',
   logout: '<path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
   bolt: '<path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12l1-8z"/>',
   sparkle: '<path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3z"/>',
   notion: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 16.5V7.5l6 9V7.5"/>',
+  code: '<path d="M8 8l-4 4 4 4"/><path d="M16 8l4 4-4 4"/>',
   arrow: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l2 2M15 8l2 2"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
 }
 
 function icon(name) {
@@ -29,10 +36,15 @@ function icon(name) {
 
 const state = {
   user: null,
+  token: '',
   ready: false,
-  mode: 'signin',
   groqKey: localStorage.getItem(STORAGE.groq) || '',
   view: 'painel',
+  health: null,
+  notice: '',
+  adminUsers: null,
+  adminKeys: null,
+  adminError: '',
 }
 
 function esc(value) {
@@ -44,6 +56,10 @@ function displayName(user) {
   if (!user) return ''
   if (user.name) return user.name
   return user.email.split('@')[0]
+}
+
+function isAdmin() {
+  return Boolean(state.user && state.user.email.toLowerCase() === ADMIN_EMAIL)
 }
 
 function greeting() {
@@ -61,13 +77,17 @@ function dateLabel() {
   }).format(new Date())
 }
 
+function apiBase() {
+  return `${location.origin}/api/v1`
+}
+
 function friendlyError(message) {
   const text = String(message || '').toLowerCase()
   if (text.includes('invalid email or password') || text.includes('invalid credentials')) {
     return 'E-mail ou senha inválidos.'
   }
   if (text.includes('already exists') || text.includes('user already')) {
-    return 'Este e-mail já tem uma conta. Faça login.'
+    return 'Este e-mail já tem uma conta.'
   }
   if (text.includes('password') && text.includes('least')) {
     return 'A senha é muito curta.'
@@ -81,6 +101,18 @@ function friendlyError(message) {
   return message || 'Não foi possível concluir. Tente de novo.'
 }
 
+async function sessionToken() {
+  if (state.token) return state.token
+  try {
+    const session = await authClient.getSession()
+    const token = session?.data?.session?.token
+    if (token) state.token = token
+    return token || ''
+  } catch {
+    return ''
+  }
+}
+
 const app = document.querySelector('#app')
 
 function render() {
@@ -89,6 +121,11 @@ function render() {
     return
   }
   if (!state.user) {
+    if (state.health && state.health.adminExists === false) {
+      app.innerHTML = setupHTML()
+      bindSetup()
+      return
+    }
     app.innerHTML = loginHTML()
     bindLogin()
   } else {
@@ -97,30 +134,106 @@ function render() {
   }
 }
 
-/* ---------- Auth boot ---------- */
+/* ---------- Boot ---------- */
 
 async function init() {
   render()
-  if (!authConfigured) {
-    state.ready = true
-    render()
-    return
+  state.health = await health()
+
+  if (authConfigured) {
+    try {
+      const session = await authClient.getSession()
+      const user = session?.data?.user
+      if (user) {
+        state.user = { email: user.email, name: user.name }
+        state.token = session?.data?.session?.token || ''
+      }
+    } catch (error) {
+      console.error('Falha ao ler a sessão do Neon.', error)
+    }
   }
-  try {
-    const session = await authClient.getSession()
-    const user = session?.data?.user
-    if (user) state.user = { email: user.email, name: user.name }
-  } catch (error) {
-    console.error('Falha ao ler a sessão do Neon.', error)
-  }
+
   state.ready = true
   render()
+}
+
+/* ---------- Setup (one-time admin) ---------- */
+
+function setupHTML() {
+  return `
+  <div class="login-screen">
+    <div class="aurora" aria-hidden="true">
+      <span class="aurora-blob a"></span>
+      <span class="aurora-blob b"></span>
+      <span class="aurora-blob c"></span>
+    </div>
+    <form class="login-card" id="setup-form" novalidate>
+      <div class="brand">
+        <span class="brand-mark">NB</span>
+        <span class="brand-text"><strong>NB Professional</strong><small>Configuração inicial</small></span>
+      </div>
+      <div class="login-head">
+        <h1>Criar conta admin</h1>
+        <p class="muted">Apenas uma vez. Depois, só você cria novos acessos pelo painel.</p>
+      </div>
+      <p class="setup-email">${esc(ADMIN_EMAIL)}</p>
+      <label class="field">Código de configuração
+        <input id="setup-code" type="password" placeholder="ADMIN_SETUP_CODE" autocomplete="off" />
+      </label>
+      <label class="field">Nome
+        <input id="setup-name" type="text" value="Mikael Matos" autocomplete="name" />
+      </label>
+      <label class="field">Senha do admin
+        <input id="setup-password" type="password" placeholder="Mínimo de 8 caracteres" autocomplete="new-password" />
+      </label>
+      <p class="form-error" id="setup-error" role="alert" hidden></p>
+      <button class="btn primary block" type="submit" id="setup-submit">
+        <span>Criar conta admin</span>${icon('arrow')}
+      </button>
+      <p class="hint">Precisa do valor de ADMIN_SETUP_CODE no Vercel. Ele não fica no código.</p>
+    </form>
+  </div>`
+}
+
+function bindSetup() {
+  const form = document.querySelector('#setup-form')
+  const error = document.querySelector('#setup-error')
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const code = form.querySelector('#setup-code').value.trim()
+    const name = form.querySelector('#setup-name').value.trim()
+    const password = form.querySelector('#setup-password').value
+    const button = form.querySelector('#setup-submit')
+
+    if (password.length < 8) {
+      showError(error, 'A senha precisa de pelo menos 8 caracteres.')
+      return
+    }
+
+    button.disabled = true
+    button.querySelector('span').textContent = 'Criando...'
+    error.hidden = true
+
+    try {
+      await callApi('/api/setup', '', {
+        method: 'POST',
+        body: JSON.stringify({ code, password, name }),
+      })
+      state.health = { ...(state.health || {}), adminExists: true }
+      state.notice = 'Conta admin criada. Entre com seu e-mail e a senha.'
+      render()
+    } catch (err) {
+      showError(error, err.message)
+      button.disabled = false
+      button.querySelector('span').textContent = 'Criar conta admin'
+    }
+  })
 }
 
 /* ---------- Login ---------- */
 
 function loginHTML() {
-  const isSignup = state.mode === 'signup'
   return `
   <div class="login-screen">
     <div class="aurora" aria-hidden="true">
@@ -134,30 +247,22 @@ function loginHTML() {
         <span class="brand-text"><strong>NB Professional</strong><small>Hub de trabalho</small></span>
       </div>
       <div class="login-head">
-        <h1>${isSignup ? 'Criar conta' : 'Bem-vindo de volta'}</h1>
-        <p class="muted">${isSignup ? 'Crie seu acesso ao hub da equipe.' : 'Entre para acessar o seu hub.'}</p>
+        <h1>Bem-vindo de volta</h1>
+        <p class="muted">Entre para acessar o seu hub.</p>
       </div>
+      ${state.notice ? `<p class="form-success">${esc(state.notice)}</p>` : ''}
       ${!authConfigured ? '<p class="form-error">Banco Neon não configurado: falta a variável VITE_NEON_AUTH_URL no deploy.</p>' : ''}
-      ${isSignup
-        ? `<label class="field">Nome
-             <input id="name" type="text" placeholder="Seu nome" autocomplete="name" />
-           </label>`
-        : ''}
       <label class="field">E-mail
         <input id="email" type="email" placeholder="voce@nb.com" autocomplete="email" />
       </label>
       <label class="field">Senha
-        <input id="password" type="password" placeholder="Sua senha" autocomplete="${isSignup ? 'new-password' : 'current-password'}" />
+        <input id="password" type="password" placeholder="Sua senha" autocomplete="current-password" />
       </label>
       <p class="form-error" id="login-error" role="alert" hidden></p>
       <button class="btn primary block" type="submit" id="login-submit" ${!authConfigured ? 'disabled' : ''}>
-        <span>${isSignup ? 'Criar conta' : 'Entrar'}</span>
-        ${icon('arrow')}
+        <span>Entrar</span>${icon('arrow')}
       </button>
-      <p class="hint">
-        ${isSignup ? 'Já tem conta?' : 'Ainda não tem conta?'}
-        <a href="#" id="switch-mode">${isSignup ? 'Entrar' : 'Criar conta'}</a>
-      </p>
+      <p class="hint">Novos acessos são criados pelo administrador dentro do hub.</p>
     </form>
   </div>`
 }
@@ -166,18 +271,10 @@ function bindLogin() {
   const form = document.querySelector('#login-form')
   const error = document.querySelector('#login-error')
 
-  document.querySelector('#switch-mode').addEventListener('click', (event) => {
-    event.preventDefault()
-    state.mode = state.mode === 'signup' ? 'signin' : 'signup'
-    render()
-  })
-
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
     const email = form.querySelector('#email').value.trim()
     const password = form.querySelector('#password').value
-    const nameInput = form.querySelector('#name')
-    const name = nameInput ? nameInput.value.trim() : ''
     const button = form.querySelector('#login-submit')
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -192,40 +289,26 @@ function bindLogin() {
     error.hidden = true
     button.disabled = true
     button.classList.add('loading')
-    button.querySelector('span').textContent = state.mode === 'signup' ? 'Criando...' : 'Entrando...'
+    button.querySelector('span').textContent = 'Entrando...'
 
     try {
-      if (state.mode === 'signup') {
-        const result = await authClient.signUp.email({
-          email,
-          password,
-          name: name || email.split('@')[0],
-        })
-        if (result?.error) throw new Error(result.error.message)
-      } else {
-        const result = await authClient.signIn.email({ email, password })
-        if (result?.error) throw new Error(result.error.message)
-      }
+      const result = await authClient.signIn.email({ email, password })
+      if (result?.error) throw new Error(result.error.message)
 
       const session = await authClient.getSession()
       const user = session?.data?.user
+      if (!user) throw new Error('Sessão não encontrada após o login.')
 
-      if (user) {
-        state.user = { email: user.email, name: user.name }
-        state.view = 'painel'
-        render()
-        return
-      }
-
-      if (state.mode === 'signup') {
-        throw new Error('Conta criada. Confirme seu e-mail para entrar.')
-      }
-      throw new Error('Sessão não encontrada após o login.')
+      state.user = { email: user.email, name: user.name }
+      state.token = session?.data?.session?.token || ''
+      state.view = 'painel'
+      state.notice = ''
+      render()
     } catch (err) {
       showError(error, friendlyError(err.message))
       button.disabled = false
       button.classList.remove('loading')
-      button.querySelector('span').textContent = state.mode === 'signup' ? 'Criar conta' : 'Entrar'
+      button.querySelector('span').textContent = 'Entrar'
     }
   })
 }
@@ -249,6 +332,7 @@ function shellHTML() {
       </div>
       <nav class="nav">
         ${Object.entries(VIEWS)
+          .filter(([key]) => key !== 'admin' || isAdmin())
           .map(
             ([key, label]) =>
               `<button class="nav-item${state.view === key ? ' active' : ''}" data-view="${key}">
@@ -270,7 +354,7 @@ function shellHTML() {
       <header class="topbar">
         <div class="topbar-title">
           <p class="eyebrow">${esc(dateLabel())}</p>
-          <h1>${VIEWS[state.view]}</h1>
+          <h1>${VIEWS[state.view] || 'Painel'}</h1>
         </div>
         <span class="status ${state.groqKey ? 'ok' : 'off'}">
           <span class="status-dot"></span>
@@ -285,6 +369,7 @@ function shellHTML() {
 function viewHTML() {
   if (state.view === 'atividades') return atividadesHTML()
   if (state.view === 'integracoes') return integracoesHTML()
+  if (state.view === 'admin' && isAdmin()) return adminHTML()
   return painelHTML()
 }
 
@@ -296,6 +381,7 @@ function bindShell() {
       console.error('Falha ao sair.', error)
     }
     state.user = null
+    state.token = ''
     state.view = 'painel'
     render()
   })
@@ -316,6 +402,7 @@ function bindShell() {
 
   if (state.view === 'integracoes') bindIntegracoes()
   if (state.view === 'atividades') bindAtividades()
+  if (state.view === 'admin' && isAdmin()) bindAdmin()
 }
 
 /* ---------- Views ---------- */
@@ -341,6 +428,7 @@ function painelHTML() {
       <p class="muted">Conecte as ferramentas de IA que apoiam o dia a dia.</p>
       <ul class="integration-list">
         <li><span class="dot ${state.groqKey ? 'ok' : 'off'}"></span> Groq <span class="list-meta">${state.groqKey ? 'Conectada' : 'Pendente'}</span></li>
+        <li><span class="dot ok"></span> API da NB <span class="list-meta">Ativa</span></li>
         <li><span class="dot off"></span> Meta Muse <span class="list-meta">Em breve</span></li>
         <li><span class="dot off"></span> Notion <span class="list-meta">Em breve</span></li>
       </ul>
@@ -404,6 +492,23 @@ function integracoesHTML() {
       <p class="hint">Crie uma chave em <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. A chave fica salva só neste navegador.</p>
     </article>
 
+    <article class="card">
+      <div class="card-head">
+        <span class="card-icon accent">${icon('code')}</span>
+        <span class="badge ok">Ativa</span>
+      </div>
+      <h2>API da NB</h2>
+      <p class="muted">Use a API própria para ligar apps externos ao seu hub.</p>
+      <div class="endpoint">
+        <span class="method">GET</span>
+        <code>${esc(apiBase())}/activities</code>
+      </div>
+      <p class="hint">Envie o cabeçalho <code>Authorization: Bearer &lt;chave&gt;</code>.</p>
+      ${isAdmin()
+        ? `<button class="btn secondary" data-goto="admin">Gerenciar chaves ${icon('arrow')}</button>`
+        : '<p class="hint">Peça uma chave ao administrador.</p>'}
+    </article>
+
     <article class="card muted-card">
       <div class="card-head">
         <span class="card-icon">${icon('sparkle')}</span>
@@ -424,6 +529,189 @@ function integracoesHTML() {
       <button class="btn secondary" disabled>Conectar</button>
     </article>
   </div>`
+}
+
+/* ---------- Admin ---------- */
+
+function adminHTML() {
+  return `
+  <div class="admin-grid">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Membros</h2>
+          <p class="muted">Crie acessos para a sua equipe. Só você pode criar contas.</p>
+        </div>
+      </div>
+      <form id="member-form" class="form-grid" novalidate>
+        <label class="field">Nome
+          <input id="member-name" type="text" placeholder="Nome da pessoa" autocomplete="off" />
+        </label>
+        <label class="field">E-mail
+          <input id="member-email" type="email" placeholder="pessoa@nb.com" autocomplete="off" />
+        </label>
+        <label class="field">Senha inicial
+          <input id="member-password" type="text" placeholder="Mínimo de 8 caracteres" autocomplete="off" />
+        </label>
+        <p class="form-error" id="member-error" role="alert" hidden></p>
+        <p class="form-success" id="member-success" hidden></p>
+        <button class="btn primary" type="submit" id="member-submit">Criar acesso</button>
+      </form>
+      <div id="member-list" class="admin-list"><p class="hint">Carregando...</p></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Chaves de API</h2>
+          <p class="muted">Cada app externo recebe uma chave própria.</p>
+        </div>
+      </div>
+      <form id="key-form" class="form-grid" novalidate>
+        <label class="field">Nome do app
+          <input id="key-name" type="text" placeholder="Ex.: Meta Muse" autocomplete="off" />
+        </label>
+        <p class="form-error" id="key-error" role="alert" hidden></p>
+        <button class="btn primary" type="submit" id="key-submit">Gerar chave</button>
+      </form>
+      <div id="key-reveal"></div>
+      <div id="key-list" class="admin-list"><p class="hint">Carregando...</p></div>
+    </div>
+
+    <div class="panel span-2">
+      <div class="panel-head">
+        <div>
+          <h2>Documentação da API</h2>
+          <p class="muted">Base: <code>${esc(apiBase())}</code></p>
+        </div>
+        <span class="badge neutral">v1</span>
+      </div>
+      <div class="endpoint"><span class="method">GET</span><code>/me</code><span class="endpoint-note">Confere a chave.</span></div>
+      <div class="endpoint"><span class="method">GET</span><code>/activities</code><span class="endpoint-note">Lista as atividades.</span></div>
+      <div class="endpoint"><span class="method">POST</span><code>/activities</code><span class="endpoint-note">Cria uma atividade.</span></div>
+      <pre class="code-block"><code>curl -X POST ${esc(apiBase())}/activities \\
+  -H "Authorization: Bearer SUA_CHAVE" \\
+  -H "Content-Type: application/json" \\
+  -d '{"title":"Revisar proposta","priority":"alta"}'</code></pre>
+      <p class="hint">Prioridades: alta, media, baixa. No Meta Muse, use este endereço e a chave como credencial HTTP.</p>
+    </div>
+  </div>`
+}
+
+async function bindAdmin() {
+  const token = await sessionToken()
+  loadMembers(token)
+  loadKeys(token)
+
+  const memberForm = document.querySelector('#member-form')
+  memberForm.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const error = document.querySelector('#member-error')
+    const success = document.querySelector('#member-success')
+    const name = document.querySelector('#member-name').value.trim()
+    const email = document.querySelector('#member-email').value.trim()
+    const password = document.querySelector('#member-password').value
+
+    error.hidden = true
+    success.hidden = true
+
+    try {
+      await callApi('/api/admin/users', token, {
+        method: 'POST',
+        body: JSON.stringify({ name, email, password }),
+      })
+      success.textContent = `Acesso criado para ${email}.`
+      success.hidden = false
+      memberForm.reset()
+      loadMembers(token)
+    } catch (err) {
+      showError(error, err.message)
+    }
+  })
+
+  const keyForm = document.querySelector('#key-form')
+  keyForm.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const error = document.querySelector('#key-error')
+    const name = document.querySelector('#key-name').value.trim() || 'Nova chave'
+    error.hidden = true
+
+    try {
+      const data = await callApi('/api/admin/keys', token, {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+      })
+      document.querySelector('#key-reveal').innerHTML = `
+        <div class="result">
+          <h3>Chave criada: ${esc(name)}</h3>
+          <p class="muted">Copie agora. Ela não aparece de novo.</p>
+          <div class="key-line"><code>${esc(data.secret)}</code></div>
+        </div>`
+      keyForm.reset()
+      loadKeys(token)
+    } catch (err) {
+      showError(error, err.message)
+    }
+  })
+}
+
+async function loadMembers(token) {
+  const target = document.querySelector('#member-list')
+  if (!target) return
+  try {
+    const data = await callApi('/api/admin/users', token)
+    const users = data.users || []
+    target.innerHTML = users.length
+      ? `<ul class="admin-items">${users
+          .map(
+            (user) => `<li>
+              <span class="avatar sm">${esc((user.name || user.email)[0].toUpperCase())}</span>
+              <span class="item-meta"><strong>${esc(user.name || 'Sem nome')}</strong><small>${esc(user.email)}</small></span>
+              ${user.email.toLowerCase() === ADMIN_EMAIL ? '<span class="badge neutral">Admin</span>' : ''}
+            </li>`
+          )
+          .join('')}</ul>`
+      : '<p class="hint">Nenhum membro ainda.</p>'
+  } catch (err) {
+    target.innerHTML = `<p class="form-error">${esc(err.message)}</p>`
+  }
+}
+
+async function loadKeys(token) {
+  const target = document.querySelector('#key-list')
+  if (!target) return
+  try {
+    const data = await callApi('/api/admin/keys', token)
+    const keys = data.keys || []
+    target.innerHTML = keys.length
+      ? `<ul class="admin-items">${keys
+          .map(
+            (key) => `<li>
+              <span class="card-icon sm">${icon('key')}</span>
+              <span class="item-meta"><strong>${esc(key.name)}</strong><small>${esc(key.prefix)}… ${key.revoked_at ? '· revogada' : key.last_used_at ? '· usada' : '· nunca usada'}</small></span>
+              ${key.revoked_at ? '' : `<button class="btn ghost sm" data-revoke="${esc(key.id)}">Revogar</button>`}
+            </li>`
+          )
+          .join('')}</ul>`
+      : '<p class="hint">Nenhuma chave ainda.</p>'
+
+    target.querySelectorAll('[data-revoke]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        button.disabled = true
+        try {
+          await callApi(`/api/admin/keys?id=${encodeURIComponent(button.dataset.revoke)}`, token, {
+            method: 'DELETE',
+          })
+          loadKeys(token)
+        } catch (err) {
+          button.disabled = false
+          target.insertAdjacentHTML('beforeend', `<p class="form-error">${esc(err.message)}</p>`)
+        }
+      })
+    })
+  } catch (err) {
+    target.innerHTML = `<p class="form-error">${esc(err.message)}</p>`
+  }
 }
 
 /* ---------- Bindings ---------- */

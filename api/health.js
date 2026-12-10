@@ -1,0 +1,22 @@
+import { db } from './_lib/db.js'
+import { ADMIN_EMAIL } from './_lib/auth.js'
+import { json } from './_lib/http.js'
+
+export default async function handler(req, res) {
+  let adminExists = null
+
+  try {
+    const sql = db()
+    const rows = await sql`SELECT 1 AS ok FROM neon_auth."user" WHERE lower(email) = ${ADMIN_EMAIL} LIMIT 1`
+    adminExists = rows.length > 0
+  } catch {
+    adminExists = null
+  }
+
+  json(res, 200, {
+    ok: true,
+    service: 'nb-professional',
+    api: 'v1',
+    adminExists,
+  })
+}
