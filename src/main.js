@@ -7,6 +7,7 @@ const ADMIN_EMAIL = 'mikaelmatos.adm@gmail.com'
 const VIEWS = {
   painel: 'Painel',
   atividades: 'Atividades',
+  notas: 'Anotações',
   integracoes: 'Integrações',
   admin: 'Admin',
 }
@@ -14,6 +15,7 @@ const VIEWS = {
 const ICONS = {
   painel: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
   atividades: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 6l1.2 1.2L7.5 4.5M4 12l1.2 1.2L7.5 10.5M4 18l1.2 1.2L7.5 16.5"/>',
+  notas: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h5"/>',
   integracoes: '<path d="M12 3l8 4.5-8 4.5-8-4.5L12 3z"/><path d="M4 12l8 4.5 8-4.5"/><path d="M4 16.5L12 21l8-4.5"/>',
   admin: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>',
   logout: '<path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
@@ -42,6 +44,8 @@ const state = {
   adminError: '',
   activities: [],
   selected: '',
+  notes: [],
+  noteSelected: '',
   attachments: [],
   aiMessages: [],
   aiBusy: false,
@@ -409,6 +413,7 @@ function shellHTML() {
 
 function viewHTML() {
   if (state.view === 'atividades') return atividadesHTML()
+  if (state.view === 'notas') return notasHTML()
   if (state.view === 'integracoes') return integracoesHTML()
   if (state.view === 'admin' && isAdmin()) return adminHTML()
   return painelHTML()
@@ -444,6 +449,7 @@ function bindShell() {
   
   if (state.view === 'painel') bindDashboard()
   if (state.view === 'atividades') bindAtividades()
+  if (state.view === 'notas') bindNotas()
   if (state.view === 'admin' && isAdmin()) bindAdmin()
 }
 
@@ -1175,6 +1181,58 @@ function apiDocsHTML() {
       ],
     },
     {
+      title: 'Anotações',
+      items: [
+        {
+          method: 'GET',
+          path: '/notes',
+          note: 'Lista as anotações. Não mistura com atividades.',
+          params: [['—', '', 'Sem parâmetro. Devolve até 100 anotações, as mais novas primeiro.']],
+          examples: [`curl ${base}/notes ${auth}`],
+        },
+        {
+          method: 'GET',
+          path: '/notes?id=ID',
+          note: 'Detalhe de uma anotação.',
+          params: [['id', 'uuid', 'Id da anotação, na URL.']],
+          examples: [`curl "${base}/notes?id=ID" ${auth}`],
+        },
+        {
+          method: 'POST',
+          path: '/notes',
+          note: 'Cria uma anotação.',
+          params: [
+            ['title', 'texto', 'Obrigatório. Título da anotação. Até 200 caracteres.'],
+            ['body', 'texto', 'Opcional. Texto da anotação. Até 10000 caracteres. Também aceita content ou text.'],
+            ['source', 'texto', 'Opcional. Nome do app. O padrão é o nome da chave.'],
+          ],
+          examples: [
+            `curl -X POST ${base}/notes \\\n  ${auth} \\\n  -H "Content-Type: application/json" \\\n  -d '{"title":"Ideias para a reunião","body":"Falar sobre o prazo do cliente X."}'`,
+          ],
+        },
+        {
+          method: 'PATCH',
+          path: '/notes?id=ID',
+          note: 'Atualiza o título ou o texto da anotação.',
+          params: [
+            ['id', 'uuid', 'Id da anotação, na URL.'],
+            ['title', 'texto', 'Novo título. Não pode ficar vazio.'],
+            ['body', 'texto', 'Novo texto. Envie null para limpar.'],
+          ],
+          examples: [
+            `curl -X PATCH "${base}/notes?id=ID" \\\n  ${auth} \\\n  -H "Content-Type: application/json" \\\n  -d '{"body":"Texto atualizado da anotação."}'`,
+          ],
+        },
+        {
+          method: 'DELETE',
+          path: '/notes?id=ID',
+          note: 'Apaga uma anotação.',
+          params: [['id', 'uuid', 'Id da anotação, na URL. A ação não tem volta.']],
+          examples: [`curl -X DELETE "${base}/notes?id=ID" ${auth}`],
+        },
+      ],
+    },
+    {
       title: 'Anexos',
       items: [
         {
@@ -1304,7 +1362,7 @@ function adminHTML() {
         <span class="badge neutral">v1</span>
       </div>
 ${apiDocsHTML()}
-      <p class="hint">Status: <code>aberta</code>, <code>andamento</code>, <code>feita</code>. Prioridades: alta, media, baixa. Limite de anexo: 2 MB. No Meta Muse, use este endereço e a chave como credencial HTTP.</p>
+      <p class="hint">Status: <code>aberta</code>, <code>andamento</code>, <code>feita</code>. Prioridades: alta, media, baixa. Anotações ficam em <code>/notes</code> e não têm status nem prazo. Limite de anexo: 2 MB. No Meta Muse, use este endereço e a chave como credencial HTTP.</p>
     </div>
   </div>`
 }
@@ -1631,6 +1689,215 @@ function bindAtividades() {
   })
 
   sessionToken().then((token) => loadActivities(token))
+}
+
+/* ---------- Notes ---------- */
+
+function notasHTML() {
+  if (!isAdmin()) {
+    return '<div class="panel"><h2>Anotações</h2><p class="muted">Apenas o administrador vê as anotações do hub.</p></div>'
+  }
+
+  return `
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Anotações do hub</h2>
+        <p class="muted">Textos livres, separados das atividades. Sem status e sem prazo.</p>
+      </div>
+      <button class="btn ghost sm" id="note-reload">${icon('bolt')}<span>Atualizar</span></button>
+    </div>
+    <div id="note-list" class="admin-list"><p class="hint">Carregando...</p></div>
+  </div>
+
+  <div class="panel" id="note-detail" hidden></div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Nova anotação</h2>
+        <p class="muted">Um título e o texto. Fica somente em Anotações.</p>
+      </div>
+    </div>
+    <label class="field">Título
+      <input id="note-title" type="text" placeholder="Ex.: Ideias para a reunião" autocomplete="off" />
+    </label>
+    <label class="field">Texto
+      <textarea id="note-body" rows="5" placeholder="Escreva a anotação..."></textarea>
+    </label>
+    <div class="actions">
+      <button class="btn primary" id="note-add">${icon('sparkle')}<span>Adicionar anotação</span></button>
+      <span class="hint">A mesma que os apps externos leem em <code>/api/v1/notes</code>.</span>
+    </div>
+    <p class="form-error" id="note-error" role="alert" hidden></p>
+  </div>`
+}
+
+function noteItemHTML(note) {
+  const stamp = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(new Date(note.updated_at || note.created_at))
+  const full = String(note.body || '').replace(/\s+/g, ' ').trim()
+  const preview = full.slice(0, 90)
+  const more = full.length > 90 ? '…' : ''
+  return `<li>
+    <button class="item-meta item-open" data-open-note="${esc(note.id)}">
+      <strong>${esc(note.title)}</strong>
+      <small>${esc(stamp)}${preview ? ` · ${esc(preview)}${more}` : ''}</small>
+    </button>
+  </li>`
+}
+
+async function loadNotes(token) {
+  const target = document.querySelector('#note-list')
+  try {
+    const data = await callApi('/api/notes', token || (await sessionToken()))
+    state.notes = data.notes || []
+    if (target) {
+      target.innerHTML = state.notes.length
+        ? `<ul class="admin-items">${state.notes.map(noteItemHTML).join('')}</ul>`
+        : '<p class="hint">Nenhuma anotação ainda. Escreva a primeira abaixo.</p>'
+    }
+    if (state.noteSelected) renderNoteDetail()
+  } catch (err) {
+    if (target) target.innerHTML = apiErrorHTML(err)
+  }
+}
+
+function noteDetailHTML(note) {
+  const stamp = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(note.updated_at || note.created_at))
+  return `
+  <div class="panel-head">
+    <div>
+      <h2>${esc(note.title)}</h2>
+      <p class="muted">Atualizada em ${esc(stamp)}${note.source ? ` · origem ${esc(note.source)}` : ''}</p>
+    </div>
+    <button class="btn ghost sm" id="note-detail-close">Fechar</button>
+  </div>
+
+  <label class="field">Título
+    <input id="note-detail-title" type="text" value="${esc(note.title)}" />
+  </label>
+  <label class="field">Texto
+    <textarea id="note-detail-body" rows="8" placeholder="Escreva a anotação...">${esc(note.body || '')}</textarea>
+  </label>
+  <div class="actions">
+    <button class="btn primary" id="note-detail-save">Salvar mudanças</button>
+    <button class="btn ghost" id="note-detail-delete">Apagar</button>
+  </div>
+  <p class="form-error" id="note-detail-error" role="alert" hidden></p>`
+}
+
+function renderNoteDetail() {
+  const box = document.querySelector('#note-detail')
+  if (!box) return
+  const note = (state.notes || []).find((item) => item.id === state.noteSelected)
+  if (!note) {
+    box.hidden = true
+    box.innerHTML = ''
+    return
+  }
+  box.hidden = false
+  box.innerHTML = noteDetailHTML(note)
+}
+
+function bindNotas() {
+  if (!isAdmin()) return
+
+  const error = document.querySelector('#note-error')
+  const addButton = document.querySelector('#note-add')
+  const reload = document.querySelector('#note-reload')
+  const list = document.querySelector('#note-list')
+  const detail = document.querySelector('#note-detail')
+
+  reload.addEventListener('click', async () => {
+    reload.disabled = true
+    await loadNotes(await sessionToken())
+    reload.disabled = false
+  })
+
+  addButton.addEventListener('click', async () => {
+    const titleInput = document.querySelector('#note-title')
+    const bodyInput = document.querySelector('#note-body')
+    const title = titleInput.value.trim()
+
+    if (!title) {
+      showError(error, 'Informe o título da anotação.')
+      return
+    }
+
+    error.hidden = true
+    addButton.disabled = true
+    try {
+      const token = await sessionToken()
+      await callApi('/api/notes', token, {
+        method: 'POST',
+        body: JSON.stringify({ title, body: bodyInput.value }),
+      })
+      titleInput.value = ''
+      bodyInput.value = ''
+      await loadNotes(token)
+    } catch (err) {
+      showError(error, err.message)
+    } finally {
+      addButton.disabled = false
+    }
+  })
+
+  list.addEventListener('click', (event) => {
+    const open = event.target.closest('[data-open-note]')
+    if (!open) return
+    state.noteSelected = open.dataset.openNote
+    renderNoteDetail()
+    if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+
+  detail.addEventListener('click', async (event) => {
+    const errorBox = () => document.querySelector('#note-detail-error')
+    const close = event.target.closest('#note-detail-close')
+    const save = event.target.closest('#note-detail-save')
+    const remove = event.target.closest('#note-detail-delete')
+
+    if (close) {
+      state.noteSelected = ''
+      renderNoteDetail()
+      return
+    }
+
+    if (save) {
+      save.disabled = true
+      const title = document.querySelector('#note-detail-title').value.trim()
+      const body = document.querySelector('#note-detail-body').value
+      try {
+        const token = await sessionToken()
+        await callApi(`/api/notes?id=${encodeURIComponent(state.noteSelected)}`, token, {
+          method: 'PATCH',
+          body: JSON.stringify({ title, body }),
+        })
+        await loadNotes(token)
+      } catch (err) {
+        showError(errorBox(), err.message)
+      } finally {
+        save.disabled = false
+      }
+      return
+    }
+
+    if (remove) {
+      if (!confirm('Apagar esta anotação?')) return
+      remove.disabled = true
+      try {
+        const token = await sessionToken()
+        await callApi(`/api/notes?id=${encodeURIComponent(state.noteSelected)}`, token, { method: 'DELETE' })
+        state.noteSelected = ''
+        await loadNotes(token)
+        renderNoteDetail()
+      } catch (err) {
+        showError(errorBox(), err.message)
+        remove.disabled = false
+      }
+    }
+  })
+
+  sessionToken().then((token) => loadNotes(token))
 }
 
 /* ---------- Zoom lock ---------- */

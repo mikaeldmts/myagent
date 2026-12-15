@@ -57,5 +57,15 @@ export async function ensureSchema() {
     CREATE INDEX IF NOT EXISTS nb_attachments_activity_idx
     ON public.nb_attachments (activity_id, created_at DESC)`
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS public.nb_notes (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      title text NOT NULL,
+      body text,
+      source text NOT NULL DEFAULT 'hub',
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    )`
+
   schemaReady = true
 }
