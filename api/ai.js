@@ -15,6 +15,12 @@ function activityLine(row) {
   return parts.join(' · ')
 }
 
+function noteLine(row) {
+  const stamp = new Date(row.updated_at || row.created_at).toISOString().slice(0, 10)
+  const body = String(row.body || '').replace(/\s+/g, ' ').trim().slice(0, 400)
+  return `- "${row.title}" (${stamp}${row.source ? `, origem ${row.source}` : ''})${body ? `: ${body}` : ''}`
+}
+
 function contextFrom(rows) {
   const counts = { aberta: 0, andamento: 0, feita: 0 }
   const byPriority = { alta: 0, media: 0, baixa: 0 }
@@ -31,7 +37,7 @@ function contextFrom(rows) {
     }
   }
 
-  const lines = [
+  return [
     `Total: ${rows.length} atividades.`,
     `Abertas: ${counts.aberta}. Em andamento: ${counts.andamento}. Concluídas: ${counts.feita}.`,
     `Prioridade: alta ${byPriority.alta}, media ${byPriority.media}, baixa ${byPriority.baixa}.`,
@@ -40,11 +46,99 @@ function contextFrom(rows) {
     '',
     'Lista (mais recentes primeiro):',
     ...rows.slice(0, 60).map((row) => `- ${activityLine(row)}`),
-  ]
-  return lines.join('\n')
+  ].join('\n')
 }
 
-/** Groq assistant that reads the hub activities and answers about them. */
+function notesFrom(rows) {
+  if (!rows.length) return 'Nenhuma anotação ainda.'
+  return [
+    `Total: ${rows.length} anotações.`,
+    '',
+    'Anotações (mais recentes primeiro):',
+    ...rows.slice(0, 60).map(noteLine),
+  ].join('\n')
+}
+
+const TOOLS = [
+  {
+    type: 'function',
+    function: {
+      name: 'criar_atividade',
+      description: 'Cria uma nova atividade no hub. Use somente quando o usuário pedir para criar ou adicionar uma atividade ou tarefa.',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Título curto da atividade, até 200 caracteres.' },
+          description: { type: 'string', description: 'Detalhe opcional da atividade.' },
+          priority: { type: 'string', enum: ['alta', 'media', 'baixa'], description: 'Prioridade. Padrão: media.' },
+          due_at: {
+            type: 'string',
+            description: 'Prazo opcional em ISO 8601, por exemplo 2026-12-20T12:00:00-03:00. Interprete datas relativas a partir de hoje.',
+          },
+        },
+        required: ['title'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'criar_anotacao',
+      description: 'Cria uma nova anotação no hub, separada das atividades. Use somente quando o usuário pedir para criar, anotar ou guardar uma anotação ou nota.',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Título curto da anotação, até 200 caracteres.' },
+          body: { type: 'string', description: 'Texto da anotação, até 10000 caracteres.' },
+        },
+        required: ['title'],
+      },
+    },
+  },
+]
+
+function cleanText(value, max) {
+  return String(value ?? '').trim().slice(0, max)
+}
+
+function parseDue(value) {
+  if (!value) return null
+  const date = new Date(String(value))
+  if (Number.isNaN(date.getTime())) return null
+  return date.toISOString()
+}
+
+async function runTool(sql, name, args) {
+  if (name === 'criar_atividade') {
+    const title = cleanText(args.title, 200)
+    if (!title) return { ok: false, error: 'Informe o título da atividade.' }
+    const priority = ['alta', 'media', 'baixa'].includes(args.priority) ? args.priority : 'media'
+    const description = cleanText(args.description, 2000) || null
+    const due = parseDue(args.due_at)
+    const rows = await sql`
+      INSERT INTO public.nb_activities (title, description, priority, source, due_at)
+      VALUES (${title}, ${description}, ${priority}, ${'assistente'}, ${due})
+      RETURNING id, title, description, priority, due_at, status, created_at`
+    const row = rows[0]
+    return { ok: true, type: 'atividade', id: row.id, title: row.title, priority: row.priority, due_at: row.due_at }
+  }
+
+  if (name === 'criar_anotacao') {
+    const title = cleanText(args.title, 200)
+    if (!title) return { ok: false, error: 'Informe o título da anotação.' }
+    const body = cleanText(args.body, 10000) || null
+    const rows = await sql`
+      INSERT INTO public.nb_notes (title, body, source)
+      VALUES (${title}, ${body}, ${'assistente'})
+      RETURNING id, title, body, created_at, updated_at`
+    const row = rows[0]
+    return { ok: true, type: 'anotacao', id: row.id, title: row.title }
+  }
+
+  return { ok: false, error: `Ferramenta desconhecida: ${name}` }
+}
+
+/** Groq assistant that reads activities and notes, and can create both. */
 export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
 
@@ -74,16 +168,23 @@ export default async function handler(req, res) {
   if (!clean.length) return json(res, 400, { error: 'Envie uma pergunta.' })
 
   let rows = []
+  let notes = []
+  let sql = null
   try {
     await ensureSchema()
-    const sql = db()
+    sql = db()
     rows = await sql`
       SELECT title, description, status, priority, source, due_at, done_at, created_at
       FROM public.nb_activities
       ORDER BY (status = 'feita'), created_at DESC
       LIMIT 120`
+    notes = await sql`
+      SELECT title, body, source, created_at, updated_at
+      FROM public.nb_notes
+      ORDER BY updated_at DESC
+      LIMIT 80`
   } catch (error) {
-    return json(res, 500, { error: `Não li as atividades: ${error.message}` })
+    return json(res, 500, { error: `Não li os dados do hub: ${error.message}` })
   }
 
   const today = new Date().toLocaleDateString('pt-BR', {
@@ -93,49 +194,100 @@ export default async function handler(req, res) {
     month: 'long',
     year: 'numeric',
   })
+  const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
 
   const system = [
     'Você é o assistente do hub NB Professional, usado por Mikael Matos.',
     'Fale em português do Brasil. Seja curto, direto e prático.',
     'Use apenas os dados do hub abaixo. Se faltar dado, diga o que falta em vez de inventar.',
     'Você pode sugerir prioridade, prazo e a próxima ação de cada atividade.',
-    `Hoje é ${today}.`,
+    'Você tem acesso às atividades e às anotações do hub. As anotações ficam separadas das atividades: não têm status nem prazo.',
+    'Você pode criar atividades e anotações quando o usuário pedir. Use as ferramentas criar_atividade e criar_anotacao. Não crie nada sem o pedido do usuário.',
+    'Ao criar, informe o título criado e confirme o que foi salvo. Se o usuário pedir vários itens, chame a ferramenta uma vez para cada item.',
+    `Hoje é ${today} (${todayIso}).`,
     '',
-    'Dados do hub:',
+    'Dados do hub — Atividades:',
     contextFrom(rows),
+    '',
+    'Dados do hub — Anotações:',
+    notesFrom(notes),
   ].join('\n')
 
-  try {
-    const response = await fetch(GROQ_URL, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${key}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        temperature: 0.4,
-        max_tokens: 900,
-        messages: [{ role: 'system', content: system }, ...clean],
-      }),
-    })
+  const created = []
+  const convo = [{ role: 'system', content: system }, ...clean]
+  let reply = ''
+  let model = MODEL
 
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok) {
-      const detail = data?.error?.message || `HTTP ${response.status}`
-      const hint =
-        response.status === 401
-          ? ' Confira a variável GROQ_API_KEY no servidor.'
-          : response.status === 429
-            ? ' Limite do plano free da Groq atingido. Tente mais tarde.'
-            : ''
-      return json(res, response.status === 401 ? 400 : 502, { error: `Groq: ${detail}.${hint}` })
+  try {
+    for (let round = 0; round < 5; round += 1) {
+      const response = await fetch(GROQ_URL, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${key}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: MODEL,
+          temperature: 0.4,
+          max_tokens: 900,
+          messages: convo,
+          tools: TOOLS,
+          tool_choice: 'auto',
+        }),
+      })
+
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        const detail = data?.error?.message || `HTTP ${response.status}`
+        const hint =
+          response.status === 401
+            ? ' Confira a variável GROQ_API_KEY no servidor.'
+            : response.status === 429
+              ? ' Limite do plano free da Groq atingido. Tente mais tarde.'
+              : ''
+        return json(res, response.status === 401 ? 400 : 502, { error: `Groq: ${detail}.${hint}` })
+      }
+
+      model = data.model || MODEL
+      const message = data?.choices?.[0]?.message || {}
+      const calls = Array.isArray(message.tool_calls) ? message.tool_calls : []
+
+      if (!calls.length) {
+        reply = String(message.content || '').trim()
+        break
+      }
+
+      convo.push({ role: 'assistant', content: message.content || '', tool_calls: calls })
+
+      for (const call of calls) {
+        const name = call?.function?.name || ''
+        let args = {}
+        try {
+          args = JSON.parse(call?.function?.arguments || '{}')
+        } catch {
+          args = {}
+        }
+        let result
+        try {
+          result = await runTool(sql, name, args)
+        } catch (error) {
+          result = { ok: false, error: error.message || 'Falha ao salvar.' }
+        }
+        if (result.ok) created.push(result)
+        convo.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) })
+      }
     }
 
-    const reply = data?.choices?.[0]?.message?.content?.trim()
-    if (!reply) return json(res, 502, { error: 'A Groq respondeu vazio. Tente de novo.' })
+    if (!reply) {
+      if (created.length) {
+        const labels = created.map((item) => `${item.type === 'atividade' ? 'Atividade' : 'Anotação'} "${item.title}"`)
+        reply = `Pronto. Criei: ${labels.join(', ')}.`
+      } else {
+        return json(res, 502, { error: 'A Groq respondeu vazio. Tente de novo.' })
+      }
+    }
 
-    return json(res, 200, { reply, model: data.model || MODEL, activities: rows.length })
+    return json(res, 200, { reply, model, activities: rows.length, notes: notes.length, created })
   } catch (error) {
     return json(res, 502, { error: `Falha ao falar com a Groq: ${error.message}` })
   }

@@ -49,6 +49,7 @@ const state = {
   attachments: [],
   aiMessages: [],
   aiBusy: false,
+  aiOpen: false,
 }
 
 function esc(value) {
@@ -408,6 +409,7 @@ function shellHTML() {
       </header>
       <section class="view">${viewHTML()}</section>
     </main>
+    ${isAdmin() ? mascotHTML() : ''}
   </div>`
 }
 
@@ -451,6 +453,7 @@ function bindShell() {
   if (state.view === 'atividades') bindAtividades()
   if (state.view === 'notas') bindNotas()
   if (state.view === 'admin' && isAdmin()) bindAdmin()
+  bindAssistant()
 }
 
 /* ---------- Views ---------- */
@@ -526,26 +529,7 @@ function painelHTML() {
       <div id="dash-recent"><p class="hint">Carregando...</p></div>
     </div>
   </div>
-
-  <div class="panel ai-panel">
-    <div class="panel-head">
-      <div>
-        <h2 class="ai-title">${icon('sparkle')}<span>Assistente Groq</span></h2>
-        <p class="muted">A IA lê as atividades do hub e responde sobre prioridade, prazos e próximas ações.</p>
-      </div>
-      <span class="badge ok">Groq</span>
-    </div>
-    <div class="ai-log" id="ai-log"></div>
-    <div class="chips">
-      <button class="chip" data-ask="Analise meu dia e diga o que fazer primeiro.">Analise meu dia</button>
-      <button class="chip" data-ask="O que está atrasado e o que vence hoje?">Atrasadas e de hoje</button>
-      <button class="chip" data-ask="Resuma o hub em 5 linhas.">Resumo do hub</button>
-    </div>
-    <form class="ai-form" id="ai-form">
-      <input id="ai-input" type="text" placeholder="Pergunte algo sobre as atividades..." autocomplete="off" />
-      <button class="btn primary" type="submit" id="ai-send">Enviar</button>
-    </form>
-  </div>`
+  <p class="hint ai-mascot-hint">O assistente Groq agora é o mascote no canto da tela. Ele lê atividades e anotações, e cria as duas quando você pedir.</p>`
 }
 
 async function loadDashboard() {
@@ -725,7 +709,7 @@ function mdHTML(source) {
 
 function aiLogHTML() {
   if (!state.aiMessages.length) {
-    return '<p class="hint">Pergunte algo para começar. A IA usa só as atividades do hub.</p>'
+    return '<p class="hint">Pergunte sobre atividades e anotações, ou peça para criar alguma. A IA usa só os dados do hub.</p>'
   }
   return state.aiMessages
     .map((message) =>
@@ -748,6 +732,8 @@ async function sendAi(question) {
   if (input) input.value = ''
   state.aiBusy = true
   if (button) button.disabled = true
+  const busyMascot = document.querySelector('#mascot-btn')
+  if (busyMascot) busyMascot.classList.add('busy')
   if (log) {
     log.innerHTML = `${aiLogHTML()}<div class="ai-msg bot pending"><span class="spinner"></span></div>`
     log.scrollTop = log.scrollHeight
@@ -760,6 +746,7 @@ async function sendAi(question) {
       body: JSON.stringify({ messages: state.aiMessages.slice(-10) }),
     })
     state.aiMessages.push({ role: 'assistant', content: data.reply })
+    if (Array.isArray(data.created) && data.created.length) await refreshAfterAi(token)
   } catch (err) {
     state.aiMessages.push({ role: 'assistant', content: `Não consegui falar com a Groq. ${err.message}` })
   } finally {
@@ -771,11 +758,85 @@ async function sendAi(question) {
     }
     const liveButton = document.querySelector('#ai-send')
     if (liveButton) liveButton.disabled = false
+    const liveMascot = document.querySelector('#mascot-btn')
+    if (liveMascot) liveMascot.classList.remove('busy')
   }
 }
 
-function bindDashboard() {
+/* Redraw the list of the current view after the assistant creates something. */
+async function refreshAfterAi(token) {
+  if (state.view === 'atividades') await loadActivities(token)
+  else if (state.view === 'notas') await loadNotes(token)
+  else if (state.view === 'painel') await loadDashboard()
+}
+
+/* ---------- Mascot assistant ---------- */
+
+function lobsterSVG() {
+  return `<svg class="mascot-svg" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M26 17C22 11 18 9 13 8"/>
+    <path d="M38 17C42 11 46 9 51 8"/>
+    <path class="claw claw-l" d="M19 28C12 28 7 24 6 18C11 16 17 18 20 22"/>
+    <path class="claw claw-l" d="M12 22C12 16 16 12 21 12C22 16 20 20 17 23"/>
+    <path class="claw claw-r" d="M45 28C52 28 57 24 58 18C53 16 47 18 44 22"/>
+    <path class="claw claw-r" d="M52 22C52 16 48 12 43 12C42 16 44 20 47 23"/>
+    <path d="M24 25C24 20 40 20 40 25L42 40C42 46 37 50 32 50C27 50 22 46 22 40Z" fill="var(--paper)"/>
+    <path d="M25 48L21 56L26 54L28 59L32 55L36 59L38 54L43 56L39 48" fill="var(--paper)"/>
+    <path d="M22 33L15 36M22 39L16 43M42 33L49 36M42 39L48 43"/>
+    <circle cx="28" cy="29" r="2.2" fill="currentColor" stroke="none"/>
+    <circle cx="36" cy="29" r="2.2" fill="currentColor" stroke="none"/>
+    <path d="M29 36Q32 39 35 36"/>
+  </svg>`
+}
+
+function mascotHTML() {
+  const chat = state.aiOpen
+    ? `<section class="mascot-chat" id="ai-chat" aria-label="Assistente Groq">
+        <header class="mascot-head">
+          <span class="mascot-avatar">${lobsterSVG()}</span>
+          <div class="mascot-title"><strong>Groq</strong><small>Lê atividades e anotações · cria quando você pedir</small></div>
+          <button class="mascot-close" id="ai-close" type="button" aria-label="Fechar assistente">×</button>
+        </header>
+        <div class="ai-log" id="ai-log"></div>
+        <div class="chips">
+          <button class="chip" data-ask="Analise meu dia e diga o que fazer primeiro.">Analise meu dia</button>
+          <button class="chip" data-ask="O que está atrasado e o que vence hoje?">Atrasadas e de hoje</button>
+          <button class="chip" data-ask="Resuma o hub em 5 linhas, com atividades e anotações.">Resumo do hub</button>
+          <button class="chip" data-fill="Crie uma atividade: ">Criar atividade</button>
+          <button class="chip" data-fill="Crie uma anotação: ">Criar anotação</button>
+        </div>
+        <form class="ai-form" id="ai-form">
+          <input id="ai-input" type="text" placeholder="Pergunte ou peça para criar..." autocomplete="off" />
+          <button class="btn primary" type="submit" id="ai-send">Enviar</button>
+        </form>
+      </section>`
+    : ''
+  return `
+  <div class="mascot-wrap${state.aiOpen ? ' open' : ''}" id="mascot">
+    ${chat}
+    <button class="mascot-btn${state.aiBusy ? ' busy' : ''}" id="mascot-btn" type="button" aria-label="${state.aiOpen ? 'Fechar assistente Groq' : 'Abrir assistente Groq'}" aria-expanded="${state.aiOpen}">
+      ${lobsterSVG()}
+    </button>
+  </div>`
+}
+
+function bindAssistant() {
   if (!isAdmin()) return
+  const toggle = document.querySelector('#mascot-btn')
+  if (toggle) {
+    toggle.addEventListener('click', () => {
+      state.aiOpen = !state.aiOpen
+      render()
+    })
+  }
+  const close = document.querySelector('#ai-close')
+  if (close) {
+    close.addEventListener('click', () => {
+      state.aiOpen = false
+      render()
+    })
+  }
+  if (!state.aiOpen) return
 
   const log = document.querySelector('#ai-log')
   if (log) {
@@ -783,8 +844,17 @@ function bindDashboard() {
     log.scrollTop = log.scrollHeight
   }
 
-  document.querySelectorAll('[data-ask]').forEach((chip) => {
+  document.querySelectorAll('#mascot [data-ask]').forEach((chip) => {
     chip.addEventListener('click', () => sendAi(chip.dataset.ask))
+  })
+
+  document.querySelectorAll('#mascot [data-fill]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const input = document.querySelector('#ai-input')
+      if (!input) return
+      input.value = chip.dataset.fill
+      input.focus()
+    })
   })
 
   const form = document.querySelector('#ai-form')
@@ -794,6 +864,13 @@ function bindDashboard() {
       sendAi(document.querySelector('#ai-input').value)
     })
   }
+
+  const input = document.querySelector('#ai-input')
+  if (input) input.focus()
+}
+
+function bindDashboard() {
+  if (!isAdmin()) return
 
   const recent = document.querySelector('#dash-recent')
   if (recent) {
