@@ -4,9 +4,7 @@ import users from '../_lib/admin/users.js'
 
 const ROUTES = { keys, users }
 
-function slugParts(req) {
-  const raw = req.query && req.query.slug
-  const list = Array.isArray(raw) ? raw : String(raw || '').split('/')
+function decodeParts(list) {
   return list
     .map((part) => {
       try {
@@ -16,6 +14,25 @@ function slugParts(req) {
       }
     })
     .filter(Boolean)
+}
+
+/** Vercel Node functions do not fill req.query.slug, so read the path first. */
+function slugParts(req) {
+  let pathname = ''
+  try {
+    pathname = new URL(req.url || '/', 'http://localhost').pathname
+  } catch {
+    pathname = ''
+  }
+  const prefix = '/api/admin/'
+  const fromPath = decodeParts(
+    pathname.startsWith(prefix) ? pathname.slice(prefix.length).split('/') : []
+  )
+  if (fromPath.length) return fromPath
+
+  const raw = req.query && req.query.slug
+  const list = Array.isArray(raw) ? raw : String(raw || '').split('/')
+  return decodeParts(list)
 }
 
 /** Single function for /api/admin/*. Routes by slug. */
