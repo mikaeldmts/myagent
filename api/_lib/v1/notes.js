@@ -1,6 +1,6 @@
-import { db, ensureSchema } from '../_lib/db.js'
-import { requireApiKey } from '../_lib/auth.js'
-import { json, readBody, methodNotAllowed } from '../_lib/http.js'
+import { db, ensureSchema } from '../db.js'
+import { requireApiKey } from '../auth.js'
+import { json, readBody, methodNotAllowed } from '../http.js'
 
 function text(value, max = 200) {
   return String(value ?? '').trim().slice(0, max)

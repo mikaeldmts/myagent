@@ -1,6 +1,6 @@
-import { requireApiKey } from '../../_lib/auth.js'
-import { sendAttachment } from '../../_lib/files.js'
-import { json } from '../../_lib/http.js'
+import { requireApiKey } from '../auth.js'
+import { sendAttachment } from '../files.js'
+import { json } from '../http.js'
 
 /** Download an attachment with an API key. */
 export default async function handler(req, res) {

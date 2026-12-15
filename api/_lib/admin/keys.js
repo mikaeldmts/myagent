@@ -1,6 +1,6 @@
-import { db, ensureSchema } from '../_lib/db.js'
-import { requireAdmin, newApiKey } from '../_lib/auth.js'
-import { json, readBody, methodNotAllowed } from '../_lib/http.js'
+import { db, ensureSchema } from '../db.js'
+import { requireAdmin, newApiKey } from '../auth.js'
+import { json, readBody, methodNotAllowed } from '../http.js'
 
 export default async function handler(req, res) {
   const auth = await requireAdmin(req)

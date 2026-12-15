@@ -1,5 +1,5 @@
-import { requireApiKey } from '../_lib/auth.js'
-import { json, methodNotAllowed } from '../_lib/http.js'
+import { requireApiKey } from '../auth.js'
+import { json, methodNotAllowed } from '../http.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return methodNotAllowed(res, ['GET'])

@@ -1,7 +1,7 @@
-import { db } from '../_lib/db.js'
-import { requireAdmin } from '../_lib/auth.js'
-import { signUpEmail } from '../_lib/neonAuth.js'
-import { json, readBody, requestOrigin, methodNotAllowed } from '../_lib/http.js'
+import { db } from '../db.js'
+import { requireAdmin } from '../auth.js'
+import { signUpEmail } from '../neonAuth.js'
+import { json, readBody, requestOrigin, methodNotAllowed } from '../http.js'
 
 export default async function handler(req, res) {
   const auth = await requireAdmin(req)
