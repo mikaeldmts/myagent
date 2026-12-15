@@ -20,6 +20,9 @@ export async function callApi(path, token, options = {}) {
 
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
+    if (response.status === 401) {
+      window.dispatchEvent(new CustomEvent('nb:unauthorized'))
+    }
     const error = new Error(data.error || 'Falha na API.')
     error.status = response.status
     error.diag = data.diag || null

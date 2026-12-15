@@ -32,6 +32,34 @@ function icon(name) {
   return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`
 }
 
+const FMT_SHORT = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' })
+const FMT_NUM = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' })
+const FMT_FULL = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+const FMT_WEEK = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' })
+const FMT_TODAY = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+const AI_STORE = 'nb_ai_messages'
+
+function loadAiMessages() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(AI_STORE) || '[]')
+    if (!Array.isArray(raw)) return []
+    return raw
+      .filter((item) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
+      .slice(-30)
+  } catch {
+    return []
+  }
+}
+
+function saveAiMessages() {
+  try {
+    sessionStorage.setItem(AI_STORE, JSON.stringify(state.aiMessages.slice(-30)))
+  } catch {
+    // Storage can be full or blocked; the chat still works in memory.
+  }
+}
+
 const state = {
   user: null,
   token: '',
@@ -47,9 +75,11 @@ const state = {
   notes: [],
   noteSelected: '',
   attachments: [],
-  aiMessages: [],
+  aiMessages: loadAiMessages(),
   aiBusy: false,
   aiOpen: false,
+  detailDirty: false,
+  noteDirty: false,
 }
 
 function esc(value) {
@@ -75,12 +105,16 @@ function greeting() {
 }
 
 function dateLabel() {
-  return new Intl.DateTimeFormat('pt-BR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(new Date())
+  return FMT_TODAY.format(new Date())
 }
+
+function viewFromHash() {
+  const name = location.hash.replace(/^#\/?/, '').split('?')[0]
+  if (!VIEWS[name]) return 'painel'
+  if (name === 'admin' && !isAdmin()) return 'painel'
+  return name
+}
+
 
 function apiBase() {
   return `${location.origin}/api/v1`
@@ -129,6 +163,7 @@ function render() {
     return
   }
   if (!state.user) {
+    document.title = 'NB Professional — Hub'
     if (state.health && state.health.adminExists === false) {
       app.innerHTML = setupHTML()
       bindSetup()
@@ -137,9 +172,46 @@ function render() {
     app.innerHTML = loginHTML()
     bindLogin()
   } else {
+    document.title = `${VIEWS[state.view] || 'Painel'} — NB Professional`
     app.innerHTML = shellHTML()
     bindShell()
   }
+}
+
+/* Redraw only the content area, so the mascot chat keeps its state. */
+function renderView() {
+  const title = document.querySelector('#view-title')
+  if (title) title.textContent = VIEWS[state.view] || 'Painel'
+  document.querySelectorAll('.nav-item').forEach((button) => {
+    const active = button.dataset.view === state.view
+    button.classList.toggle('active', active)
+    if (active) button.setAttribute('aria-current', 'page')
+    else button.removeAttribute('aria-current')
+  })
+  const section = document.querySelector('.view')
+  if (section) section.innerHTML = viewHTML()
+  document.title = `${VIEWS[state.view] || 'Painel'} — NB Professional`
+  bindView()
+}
+
+function bindView() {
+  if (state.view === 'painel') bindDashboard()
+  if (state.view === 'atividades') bindAtividades()
+  if (state.view === 'notas') bindNotas()
+  if (state.view === 'admin' && isAdmin()) bindAdmin()
+}
+
+function goView(view) {
+  if (!VIEWS[view]) return
+  if (view === 'admin' && !isAdmin()) return
+  if (state.view !== view) {
+    state.view = view
+    renderView()
+  }
+  const target = `#/${view}`
+  if (location.hash !== target) location.hash = target
+  const nav = document.querySelector(`.nav-item[data-view="${view}"]`)
+  if (nav) nav.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
 /* ---------- Boot ---------- */
@@ -161,6 +233,7 @@ async function init() {
     }
   }
 
+  if (state.user) state.view = viewFromHash()
   state.ready = true
   render()
 }
@@ -341,7 +414,7 @@ function bindLogin() {
 
       state.user = { email: user.email, name: user.name }
       state.token = token || ''
-      state.view = 'painel'
+      state.view = viewFromHash()
       state.notice = ''
       render()
     } catch (err) {
@@ -360,8 +433,49 @@ function showError(node, message) {
 
 /** Error block for API calls. Shows the server diagnostic, when it sends one. */
 function apiErrorHTML(error) {
-  const diag = error?.diag ? `<small class="diag">${esc(JSON.stringify(error.diag))}</small>` : ''
+  const diag = error?.diag && isAdmin() ? `<small class="diag">${esc(JSON.stringify(error.diag))}</small>` : ''
   return `<p class="form-error">${esc(error?.message || 'Falha na API.')}${diag}</p>`
+}
+
+/* Modal confirm dialog in the app theme, instead of the browser confirm(). */
+function confirmDialog(message, confirmLabel = 'Apagar') {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div')
+    wrap.className = 'modal-backdrop'
+    wrap.innerHTML = `<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-text">
+      <p id="modal-text">${esc(message)}</p>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" data-modal="cancel">Cancelar</button>
+        <button type="button" class="btn primary" data-modal="ok">${esc(confirmLabel)}</button>
+      </div>
+    </div>`
+    const previous = document.activeElement
+    const close = (value) => {
+      document.removeEventListener('keydown', onKey, true)
+      wrap.remove()
+      if (previous && typeof previous.focus === 'function') previous.focus()
+      resolve(value === true)
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        close(false)
+      }
+    }
+    wrap.addEventListener('click', (event) => {
+      if (event.target === wrap) {
+        close(false)
+        return
+      }
+      const button = event.target.closest('[data-modal]')
+      if (button) close(button.dataset.modal === 'ok')
+    })
+    document.addEventListener('keydown', onKey, true)
+    document.body.append(wrap)
+    const ok = wrap.querySelector('[data-modal="ok"]')
+    if (ok) ok.focus()
+  })
 }
 
 /* ---------- Shell ---------- */
@@ -381,7 +495,7 @@ function shellHTML() {
           .filter(([key]) => key !== 'admin' || isAdmin())
           .map(
             ([key, label]) =>
-              `<button class="nav-item${state.view === key ? ' active' : ''}" data-view="${key}">
+              `<button type="button" class="nav-item${state.view === key ? ' active' : ''}" data-view="${key}"${state.view === key ? ' aria-current="page"' : ''}>
                  ${icon(key)}
                  <span>${label}</span>
                </button>`
@@ -400,11 +514,11 @@ function shellHTML() {
       <header class="topbar">
         <div class="topbar-title">
           <p class="eyebrow">${esc(dateLabel())}</p>
-          <h1>${VIEWS[state.view] || 'Painel'}</h1>
+          <h1 id="view-title">${VIEWS[state.view] || 'Painel'}</h1>
         </div>
-        <span class="status ok">
+        <span class="status ${state.health?.ok ? 'ok' : 'off'}">
           <span class="status-dot"></span>
-          IA gpt-oss
+          ${state.health?.ok ? 'API online' : 'API offline'}
         </span>
       </header>
       <section class="view">${viewHTML()}</section>
@@ -431,28 +545,24 @@ function bindShell() {
     state.user = null
     state.token = ''
     state.view = 'painel'
+    state.aiOpen = false
+    if (location.hash) history.replaceState(null, '', location.pathname)
     render()
   })
 
   document.querySelectorAll('.nav-item').forEach((button) => {
-    button.addEventListener('click', () => {
-      state.view = button.dataset.view
-      render()
-    })
+    button.addEventListener('click', () => goView(button.dataset.view))
   })
 
-  document.querySelectorAll('[data-goto]').forEach((button) => {
-    button.addEventListener('click', () => {
-      state.view = button.dataset.goto
-      render()
+  const viewSection = document.querySelector('.view')
+  if (viewSection) {
+    viewSection.addEventListener('click', (event) => {
+      const go = event.target.closest('[data-goto]')
+      if (go) goView(go.dataset.goto)
     })
-  })
+  }
 
-  
-  if (state.view === 'painel') bindDashboard()
-  if (state.view === 'atividades') bindAtividades()
-  if (state.view === 'notas') bindNotas()
-  if (state.view === 'admin' && isAdmin()) bindAdmin()
+  bindView()
   bindAssistant()
 }
 
@@ -477,7 +587,8 @@ function barRow(label, value, max) {
 }
 
 function dayKey(date) {
-  return new Date(date).toISOString().slice(0, 10)
+  const d = new Date(date)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 function painelHTML() {
@@ -510,6 +621,7 @@ function painelHTML() {
   <div class="stat-grid" id="dash-stats">
     ${statCard('Abertas', '–')}${statCard('Em andamento', '–')}${statCard('Concluídas', '–')}${statCard('Atrasadas', '–')}
   </div>
+  <p class="hint" id="dash-limit" hidden>O resumo usa as 100 atividades mais recentes que a API devolve.</p>
 
   <div class="dash-grid">
     <div class="panel">
@@ -548,6 +660,8 @@ async function loadDashboard() {
 
 function renderDashboard() {
   const activities = state.activities || []
+  const limitNote = document.querySelector('#dash-limit')
+  if (limitNote) limitNote.hidden = activities.length < 100
   const open = activities.filter((item) => item.status !== 'feita')
   const now = Date.now()
   const late = open.filter((item) => item.due_at && new Date(item.due_at).getTime() < now)
@@ -568,7 +682,7 @@ function renderDashboard() {
     for (let index = 6; index >= 0; index -= 1) {
       const date = new Date()
       date.setDate(date.getDate() - index)
-      days.push({ label: new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(date), key: dayKey(date) })
+      days.push({ label: FMT_WEEK.format(date), key: dayKey(date) })
     }
     const counts = days.map((day) => activities.filter((item) => dayKey(item.created_at) === day.key).length)
     const max = Math.max(...counts, 1)
@@ -707,6 +821,13 @@ function mdHTML(source) {
   return blocks.join('')
 }
 
+function paintAiLog() {
+  const log = document.querySelector('#ai-log')
+  if (!log) return
+  log.innerHTML = `${aiLogHTML()}${state.aiBusy ? '<div class="ai-msg bot pending"><span class="spinner"></span></div>' : ''}`
+  log.scrollTop = log.scrollHeight
+}
+
 function aiLogHTML() {
   if (!state.aiMessages.length) {
     return '<p class="hint">Pergunte sobre atividades e anotações, ou peça para criar alguma. A IA usa só os dados do hub.</p>'
@@ -729,15 +850,13 @@ async function sendAi(question) {
   const button = document.querySelector('#ai-send')
 
   state.aiMessages.push({ role: 'user', content: text })
+  saveAiMessages()
   if (input) input.value = ''
   state.aiBusy = true
   if (button) button.disabled = true
   const busyMascot = document.querySelector('#mascot-btn')
   if (busyMascot) busyMascot.classList.add('busy')
-  if (log) {
-    log.innerHTML = `${aiLogHTML()}<div class="ai-msg bot pending"><span class="spinner"></span></div>`
-    log.scrollTop = log.scrollHeight
-  }
+  paintAiLog()
 
   try {
     const token = await sessionToken()
@@ -746,16 +865,14 @@ async function sendAi(question) {
       body: JSON.stringify({ messages: state.aiMessages.slice(-10) }),
     })
     state.aiMessages.push({ role: 'assistant', content: data.reply })
+    saveAiMessages()
     if (Array.isArray(data.created) && data.created.length) await refreshAfterAi(token)
   } catch (err) {
     state.aiMessages.push({ role: 'assistant', content: `Não consegui falar com a Groq. ${err.message}` })
+    saveAiMessages()
   } finally {
     state.aiBusy = false
-    const liveLog = document.querySelector('#ai-log')
-    if (liveLog) {
-      liveLog.innerHTML = aiLogHTML()
-      liveLog.scrollTop = liveLog.scrollHeight
-    }
+    paintAiLog()
     const liveButton = document.querySelector('#ai-send')
     if (liveButton) liveButton.disabled = false
     const liveMascot = document.querySelector('#mascot-btn')
@@ -820,28 +937,44 @@ function mascotHTML() {
   </div>`
 }
 
+function refreshMascot() {
+  const current = document.querySelector('#mascot')
+  if (!current) return
+  current.outerHTML = mascotHTML()
+  bindAssistant()
+}
+
+function closeMascot(returnFocus) {
+  if (!state.aiOpen) return
+  state.aiOpen = false
+  refreshMascot()
+  if (returnFocus) {
+    const toggle = document.querySelector('#mascot-btn')
+    if (toggle) toggle.focus()
+  }
+}
+
 function bindAssistant() {
   if (!isAdmin()) return
   const toggle = document.querySelector('#mascot-btn')
   if (toggle) {
     toggle.addEventListener('click', () => {
       state.aiOpen = !state.aiOpen
-      render()
+      refreshMascot()
+      if (state.aiOpen) {
+        const input = document.querySelector('#ai-input')
+        if (input) input.focus()
+      }
     })
   }
   const close = document.querySelector('#ai-close')
-  if (close) {
-    close.addEventListener('click', () => {
-      state.aiOpen = false
-      render()
-    })
-  }
+  if (close) close.addEventListener('click', () => closeMascot(true))
   if (!state.aiOpen) return
 
   const log = document.querySelector('#ai-log')
   if (log) {
-    log.innerHTML = aiLogHTML()
-    log.scrollTop = log.scrollHeight
+    log.setAttribute('aria-live', 'polite')
+    paintAiLog()
   }
 
   document.querySelectorAll('#mascot [data-ask]').forEach((chip) => {
@@ -929,26 +1062,28 @@ function atividadesHTML() {
         <p class="muted">Uma por linha. A prioridade e o prazo valem para todas.</p>
       </div>
     </div>
-    <label class="field">Atividades
-      <textarea id="activities" rows="4" placeholder="Ex.: Revisar proposta do cliente&#10;Enviar relatório semanal"></textarea>
-    </label>
-    <div class="form-grid two">
-      <label class="field">Prioridade
-        <select id="ativ-priority">
-          <option value="media">Média</option>
-          <option value="alta">Alta</option>
-          <option value="baixa">Baixa</option>
-        </select>
+    <form id="ativ-form" class="form-grid" novalidate>
+      <label class="field">Atividades
+        <textarea id="activities" rows="4" placeholder="Ex.: Revisar proposta do cliente&#10;Enviar relatório semanal"></textarea>
       </label>
-      <label class="field">Prazo (opcional)
-        <input id="ativ-due" type="date" />
-      </label>
-    </div>
-    <div class="actions">
-      <button class="btn primary" id="ativ-add">${icon('sparkle')}<span>Adicionar ao hub</span></button>
-      <span class="hint">A mesma lista que o app externo lê pela API.</span>
-    </div>
-    <p class="form-error" id="ativ-error" role="alert" hidden></p>
+      <div class="form-grid two">
+        <label class="field">Prioridade
+          <select id="ativ-priority">
+            <option value="media">Média</option>
+            <option value="alta">Alta</option>
+            <option value="baixa">Baixa</option>
+          </select>
+        </label>
+        <label class="field">Prazo (opcional)
+          <input id="ativ-due" type="date" />
+        </label>
+      </div>
+      <div class="actions">
+        <button class="btn primary" type="submit" id="ativ-add">${icon('sparkle')}<span>Adicionar ao hub</span></button>
+        <span class="hint">A mesma lista que o app externo lê pela API.</span>
+      </div>
+      <p class="form-error" id="ativ-error" role="alert" hidden></p>
+    </form>
   </div>`
 }
 
@@ -961,10 +1096,8 @@ function formatSize(bytes) {
 
 function activityItemHTML(activity) {
   const done = activity.status === 'feita'
-  const stamp = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(new Date(activity.created_at))
-  const due = activity.due_at
-    ? ` · prazo ${new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }).format(new Date(activity.due_at))}`
-    : ''
+  const stamp = FMT_SHORT.format(new Date(activity.created_at))
+  const due = activity.due_at ? ` · prazo ${FMT_NUM.format(new Date(activity.due_at))}` : ''
   const files = activity.attachments ? ` · ${activity.attachments} anexo(s)` : ''
 
   return `<li class="${done ? 'done' : ''}">
@@ -987,7 +1120,7 @@ async function loadActivities(token) {
         ? `<ul class="admin-items">${state.activities.map(activityItemHTML).join('')}</ul>`
         : '<p class="hint">Nenhuma atividade ainda. O que o Meta Muse enviar vai aparecer aqui.</p>'
     }
-    if (state.selected) renderDetail()
+    if (state.selected && !state.detailDirty) renderDetail()
   } catch (err) {
     if (target) target.innerHTML = apiErrorHTML(err)
   }
@@ -995,7 +1128,7 @@ async function loadActivities(token) {
 
 function detailHTML(activity) {
   const dueValue = activity.due_at ? new Date(activity.due_at).toISOString().slice(0, 10) : ''
-  const created = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(activity.created_at))
+  const created = FMT_FULL.format(new Date(activity.created_at))
 
   return `
   <div class="panel-head">
@@ -1063,6 +1196,7 @@ function renderDetail() {
     return
   }
   box.hidden = false
+  state.detailDirty = false
   box.innerHTML = detailHTML(activity)
   loadAttachments(activity.id)
 }
@@ -1104,7 +1238,7 @@ function fileToBase64(file) {
 
 async function openAttachment(id, filename) {
   const token = await sessionToken()
-  const response = await fetch(`/api/files/${encodeURIComponent(id)}`, {
+  const response = await fetch(`/api/v1/files/${encodeURIComponent(id)}`, {
     headers: { authorization: `Bearer ${token}` },
   })
   if (!response.ok) throw new Error('Não abri o arquivo.')
@@ -1406,7 +1540,7 @@ function adminHTML() {
           <input id="member-password" type="text" placeholder="Mínimo de 8 caracteres" autocomplete="off" />
         </label>
         <p class="form-error" id="member-error" role="alert" hidden></p>
-        <p class="form-success" id="member-success" hidden></p>
+        <p class="form-success" id="member-success" role="status" aria-live="polite" hidden></p>
         <button class="btn primary" type="submit" id="member-submit">Criar acesso</button>
       </form>
       <div id="member-list" class="admin-list"><p class="hint">Carregando...</p></div>
@@ -1577,7 +1711,8 @@ function bindAtividades() {
     reload.disabled = false
   })
 
-  addButton.addEventListener('click', async () => {
+  document.querySelector('#ativ-form').addEventListener('submit', async (event) => {
+    event.preventDefault()
     const textarea = document.querySelector('#activities')
     const priority = document.querySelector('#ativ-priority').value
     const dueInput = document.querySelector('#ativ-due')
@@ -1636,6 +1771,10 @@ function bindAtividades() {
     }
   })
 
+  detail.addEventListener('input', (event) => {
+    if (event.target.closest('#detail-title, #detail-desc, #detail-priority, #detail-due')) state.detailDirty = true
+  })
+
   detail.addEventListener('click', async (event) => {
     const errorBox = () => document.querySelector('#detail-error')
     const close = event.target.closest('#detail-close')
@@ -1648,6 +1787,7 @@ function bindAtividades() {
 
     if (close) {
       state.selected = ''
+      state.detailDirty = false
       renderDetail()
       return
     }
@@ -1658,6 +1798,9 @@ function bindAtividades() {
         await callApi(`/api/activities?id=${encodeURIComponent(state.selected)}`, token, {
           method: 'PATCH',
           body: JSON.stringify({ status: status.dataset.status }),
+        })
+        detail.querySelectorAll('.seg [data-status]').forEach((button) => {
+          button.classList.toggle('active', button.dataset.status === status.dataset.status)
         })
         await loadActivities(token)
       } catch (err) {
@@ -1683,6 +1826,7 @@ function bindAtividades() {
             due_at: dueValue ? new Date(`${dueValue}T12:00:00`).toISOString() : null,
           }),
         })
+        state.detailDirty = false
         await loadActivities(token)
       } catch (err) {
         showError(errorBox(), err.message)
@@ -1693,12 +1837,13 @@ function bindAtividades() {
     }
 
     if (remove) {
-      if (!confirm('Apagar esta atividade e os anexos dela?')) return
+      if (!(await confirmDialog('Apagar esta atividade e os anexos dela?'))) return
       remove.disabled = true
       try {
         const token = await sessionToken()
         await callApi(`/api/activities?id=${encodeURIComponent(state.selected)}`, token, { method: 'DELETE' })
         state.selected = ''
+        state.detailDirty = false
         await loadActivities(token)
       } catch (err) {
         showError(errorBox(), err.message)
@@ -1796,22 +1941,24 @@ function notasHTML() {
         <p class="muted">Um título e o texto. Fica somente em Anotações.</p>
       </div>
     </div>
-    <label class="field">Título
-      <input id="note-title" type="text" placeholder="Ex.: Ideias para a reunião" autocomplete="off" />
-    </label>
-    <label class="field">Texto
-      <textarea id="note-body" rows="5" placeholder="Escreva a anotação..."></textarea>
-    </label>
-    <div class="actions">
-      <button class="btn primary" id="note-add">${icon('sparkle')}<span>Adicionar anotação</span></button>
-      <span class="hint">A mesma que os apps externos leem em <code>/api/v1/notes</code>.</span>
-    </div>
-    <p class="form-error" id="note-error" role="alert" hidden></p>
+    <form id="note-form" class="form-grid" novalidate>
+      <label class="field">Título
+        <input id="note-title" type="text" placeholder="Ex.: Ideias para a reunião" autocomplete="off" />
+      </label>
+      <label class="field">Texto
+        <textarea id="note-body" rows="5" placeholder="Escreva a anotação..."></textarea>
+      </label>
+      <div class="actions">
+        <button class="btn primary" type="submit" id="note-add">${icon('sparkle')}<span>Adicionar anotação</span></button>
+        <span class="hint">A mesma que os apps externos leem em <code>/api/v1/notes</code>.</span>
+      </div>
+      <p class="form-error" id="note-error" role="alert" hidden></p>
+    </form>
   </div>`
 }
 
 function noteItemHTML(note) {
-  const stamp = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(new Date(note.updated_at || note.created_at))
+  const stamp = FMT_SHORT.format(new Date(note.updated_at || note.created_at))
   const full = String(note.body || '').replace(/\s+/g, ' ').trim()
   const preview = full.slice(0, 90)
   const more = full.length > 90 ? '…' : ''
@@ -1833,14 +1980,14 @@ async function loadNotes(token) {
         ? `<ul class="admin-items">${state.notes.map(noteItemHTML).join('')}</ul>`
         : '<p class="hint">Nenhuma anotação ainda. Escreva a primeira abaixo.</p>'
     }
-    if (state.noteSelected) renderNoteDetail()
+    if (state.noteSelected && !state.noteDirty) renderNoteDetail()
   } catch (err) {
     if (target) target.innerHTML = apiErrorHTML(err)
   }
 }
 
 function noteDetailHTML(note) {
-  const stamp = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(note.updated_at || note.created_at))
+  const stamp = FMT_FULL.format(new Date(note.updated_at || note.created_at))
   return `
   <div class="panel-head">
     <div>
@@ -1873,6 +2020,7 @@ function renderNoteDetail() {
     return
   }
   box.hidden = false
+  state.noteDirty = false
   box.innerHTML = noteDetailHTML(note)
 }
 
@@ -1891,7 +2039,8 @@ function bindNotas() {
     reload.disabled = false
   })
 
-  addButton.addEventListener('click', async () => {
+  document.querySelector('#note-form').addEventListener('submit', async (event) => {
+    event.preventDefault()
     const titleInput = document.querySelector('#note-title')
     const bodyInput = document.querySelector('#note-body')
     const title = titleInput.value.trim()
@@ -1927,6 +2076,10 @@ function bindNotas() {
     if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'start' })
   })
 
+  detail.addEventListener('input', (event) => {
+    if (event.target.closest('#note-detail-title, #note-detail-body')) state.noteDirty = true
+  })
+
   detail.addEventListener('click', async (event) => {
     const errorBox = () => document.querySelector('#note-detail-error')
     const close = event.target.closest('#note-detail-close')
@@ -1935,6 +2088,7 @@ function bindNotas() {
 
     if (close) {
       state.noteSelected = ''
+      state.noteDirty = false
       renderNoteDetail()
       return
     }
@@ -1949,6 +2103,7 @@ function bindNotas() {
           method: 'PATCH',
           body: JSON.stringify({ title, body }),
         })
+        state.noteDirty = false
         await loadNotes(token)
       } catch (err) {
         showError(errorBox(), err.message)
@@ -1959,12 +2114,13 @@ function bindNotas() {
     }
 
     if (remove) {
-      if (!confirm('Apagar esta anotação?')) return
+      if (!(await confirmDialog('Apagar esta anotação?'))) return
       remove.disabled = true
       try {
         const token = await sessionToken()
         await callApi(`/api/notes?id=${encodeURIComponent(state.noteSelected)}`, token, { method: 'DELETE' })
         state.noteSelected = ''
+        state.noteDirty = false
         await loadNotes(token)
         renderNoteDetail()
       } catch (err) {
@@ -2027,6 +2183,32 @@ function blockZoom() {
     if (['+', '-', '=', '_', '0', 'Add', 'Subtract'].includes(key)) stop(event)
   })
 }
+
+window.addEventListener('hashchange', () => {
+  if (!state.user) return
+  const next = viewFromHash()
+  if (next === state.view) return
+  state.view = next
+  renderView()
+})
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && state.aiOpen) {
+    event.preventDefault()
+    closeMascot(true)
+  }
+})
+
+window.addEventListener('nb:unauthorized', () => {
+  if (!state.user) return
+  state.user = null
+  state.token = ''
+  state.view = 'painel'
+  state.aiOpen = false
+  state.notice = 'Sua sessão expirou. Entre de novo.'
+  if (location.hash) history.replaceState(null, '', location.pathname)
+  render()
+})
 
 blockZoom()
 init()
