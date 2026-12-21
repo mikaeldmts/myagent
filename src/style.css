@@ -2547,6 +2547,44 @@ details.endpoint {
   background: rgba(52, 211, 153, 0.18);
 }
 
+/* Seletor de idioma PT/EN ----------------------------------------- */
+
+.ot-lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  flex-shrink: 0;
+}
+
+.ot-lang-switch button {
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: color 180ms ease, background 180ms ease, border-color 180ms ease;
+}
+
+.ot-lang-switch button:hover {
+  color: var(--text);
+}
+
+.ot-lang-switch button.active {
+  color: #f0f0f0;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
 .ot-notice {
   margin: 0;
 }
@@ -3199,7 +3237,9 @@ details.endpoint {
 }
 
 @media (max-width: 520px) {
+  .ot-rail-right { gap: 6px; }
   .ot-portfolio-link { padding: 5px 9px; font-size: 0.56rem; }
+  .ot-lang-switch button { padding: 4px 7px; font-size: 0.56rem; }
   .ot-rail-text small { display: none; }
   .overthinker-input-bar textarea { font-size: 16px; }
   .overthinker-hero-orb { width: 64px; height: 64px; border-radius: 8px; }

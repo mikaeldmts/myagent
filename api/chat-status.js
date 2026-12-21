@@ -8,7 +8,8 @@ export default async function handler(req, res) {
 
   try {
     await ensureSchema()
-    const state = await getChatState(db())
+    const lang = String(req.query?.lang || '') === 'en' ? 'en' : 'pt'
+    const state = await getChatState(db(), lang)
     return json(res, 200, {
       enabled: state.enabled,
       reason: state.reason,
