@@ -2505,10 +2505,10 @@ details.endpoint {
 
 .ot-rail-text small {
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: 0.62rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: #c2c2c2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2612,8 +2612,8 @@ details.endpoint {
   padding: 7px 12px;
   background: linear-gradient(180deg, rgba(32, 32, 32, 0.96), rgba(12, 12, 12, 0.97));
   border-bottom: 1px solid rgba(52, 211, 153, 0.18);
-  font-size: 0.6rem;
-  color: rgba(200, 200, 200, 0.66);
+  font-size: 0.62rem;
+  color: rgba(226, 226, 226, 0.86);
   letter-spacing: 0.02em;
 }
 
@@ -2704,8 +2704,8 @@ details.endpoint {
 .overthinker-title-wrap p {
   margin: 2px 0 0;
   font-family: var(--font-mono);
-  font-size: 0.64rem;
-  color: var(--muted);
+  font-size: 0.68rem;
+  color: #cfcfcf;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2718,10 +2718,10 @@ details.endpoint {
   padding: 2px 7px;
   border-radius: 4px;
   background: rgba(52, 211, 153, 0.08);
-  border: 1px solid rgba(52, 211, 153, 0.26);
-  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: #6ee7b7;
   font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: 0.64rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2827,24 +2827,24 @@ details.endpoint {
 }
 
 .overthinker-msg.assistant {
-  border-left-color: rgba(240, 240, 240, 0.34);
-  background: rgba(240, 240, 240, 0.025);
-  color: #cfcfcf;
+  border-left-color: rgba(240, 240, 240, 0.5);
+  background: rgba(240, 240, 240, 0.04);
+  color: #ededed;
 }
 
 .overthinker-msg.user {
-  border-color: rgba(52, 211, 153, 0.18);
+  border-color: rgba(52, 211, 153, 0.28);
   border-left: 2px solid #34d399;
-  background: rgba(52, 211, 153, 0.05);
-  color: #e6e6e6;
+  background: rgba(52, 211, 153, 0.07);
+  color: #ffffff;
 }
 
 .ot-msg-prompt {
   display: block;
   font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: 0.64rem;
   letter-spacing: 0.01em;
-  color: rgba(240, 240, 240, 0.44);
+  color: rgba(255, 255, 255, 0.64);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2988,16 +2988,17 @@ details.endpoint {
   font-size: clamp(1.2rem, 2.4vw, 1.7rem);
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--text);
+  color: #ffffff;
+  text-shadow: 0 0 22px rgba(255, 255, 255, 0.16);
 }
 
 .overthinker-hero-sub {
   margin: 0;
-  max-width: 560px;
+  max-width: 580px;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   line-height: 1.6;
-  color: var(--muted);
+  color: #e6e6e6;
 }
 
 .overthinker-suggestions {
@@ -3016,11 +3017,11 @@ details.endpoint {
   text-align: left;
   padding: 7px 11px;
   border-radius: 4px;
-  border: 1px solid rgba(240, 240, 240, 0.13);
-  background: rgba(240, 240, 240, 0.03);
-  color: #bdbdbd;
+  border: 1px solid rgba(240, 240, 240, 0.24);
+  background: rgba(240, 240, 240, 0.05);
+  color: #e8e8e8;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   line-height: 1.35;
   cursor: pointer;
   transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
@@ -3038,7 +3039,7 @@ details.endpoint {
 }
 
 .ot-chip-key {
-  color: rgba(240, 240, 240, 0.3);
+  color: rgba(240, 240, 240, 0.55);
   font-size: 0.58rem;
   letter-spacing: 0.05em;
 }
@@ -3113,8 +3114,8 @@ details.endpoint {
 .ot-input-prompt {
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 0.64rem;
-  color: rgba(240, 240, 240, 0.46);
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.68);
   white-space: nowrap;
 }
 
@@ -3129,9 +3130,9 @@ details.endpoint {
   border-radius: 4px;
   border: 1px solid rgba(240, 240, 240, 0.14);
   background: rgba(0, 0, 0, 0.55);
-  color: var(--text);
+  color: #ffffff;
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   line-height: 1.4;
   caret-color: #34d399;
   resize: none;
@@ -3139,7 +3140,7 @@ details.endpoint {
 }
 
 .overthinker-input-bar textarea::placeholder {
-  color: rgba(255, 255, 255, 0.34);
+  color: rgba(255, 255, 255, 0.55);
   font-family: var(--font-mono);
 }
 
@@ -3187,8 +3188,8 @@ details.endpoint {
 .ot-info-card {
   padding: 16px 18px;
   border-radius: 12px;
-  background: rgba(19, 19, 19, 0.72);
-  border: 1px solid var(--line);
+  background: rgba(24, 24, 24, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(16px) saturate(1.1);
   -webkit-backdrop-filter: blur(16px) saturate(1.1);
 }
@@ -3197,34 +3198,34 @@ details.endpoint {
   display: inline-block;
   margin-bottom: 8px;
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: 0.64rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(52, 211, 153, 0.85);
+  color: #6ee7b7;
 }
 
 .ot-info-card h2 {
   margin: 0 0 6px;
-  font-size: 0.98rem;
+  font-size: 1.04rem;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: var(--text);
+  color: #ffffff;
 }
 
 .ot-info-card p {
   margin: 0;
-  font-size: 0.84rem;
-  line-height: 1.55;
-  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: #dcdcdc;
 }
 
 .ot-info-hint {
   margin: -4px 0 0;
   text-align: center;
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-size: 0.68rem;
   letter-spacing: 0.02em;
-  color: var(--faint);
+  color: #b0b0b0;
 }
 
 .ot-info-hint code {
@@ -3247,7 +3248,7 @@ details.endpoint {
   padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid transparent;
-  color: rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.45);
   font-family: var(--font-mono);
   font-size: 0.64rem;
   font-weight: 500;
@@ -3259,7 +3260,7 @@ details.endpoint {
 
 .admin-access-link:hover,
 .admin-access-link:focus-visible {
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.9);
   border-color: rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.04);
 }
@@ -3273,6 +3274,7 @@ details.endpoint {
 
 @media (max-width: 520px) {
   .ot-portfolio-link { padding: 5px 9px; font-size: 0.56rem; }
+  .ot-rail-text small { display: none; }
   .overthinker-input-bar { flex-wrap: wrap; }
   .ot-input-prompt { width: 100%; }
   .overthinker-input-bar textarea { font-size: 16px; }
