@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { db, ensureSchema } from './_lib/db.js'
 import { requireAdmin } from './_lib/auth.js'
+import { getChatState, setChatState } from './_lib/chatState.js'
 import { json, readBody, methodNotAllowed } from './_lib/http.js'
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
@@ -449,10 +450,16 @@ export default async function handler(req, res) {
     await ensureSchema()
     sql = db()
     if (visitor) {
+      // Security lock: while paused, no visitor can talk to the agent.
+      const chat = await getChatState(sql)
+      if (!chat.enabled) {
+        return json(res, 423, { error: chat.message, paused: true, reason: chat.reason })
+      }
+      // Too many messages from one visitor: stop the attack and pause the chat for everyone.
       if (!(await visitorRateOk(sql, req))) {
-        return json(res, 429, {
-          error: 'Muitas mensagens em pouco tempo. Espere alguns minutos e tente de novo.',
-        })
+        const paused = await setChatState(sql, false, 'rate_limit')
+        console.warn('[ai] chat pausado automaticamente por excesso de mensagens')
+        return json(res, 423, { error: paused.message, paused: true, reason: 'rate_limit' })
       }
       system = visitorSystem(today, todayIso, nowSp)
     } else {

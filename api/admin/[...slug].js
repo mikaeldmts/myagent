@@ -1,8 +1,9 @@
 import { json } from '../_lib/http.js'
 import keys from '../_lib/admin/keys.js'
 import users from '../_lib/admin/users.js'
+import chat from '../_lib/admin/chat.js'
 
-const ROUTES = { keys, users }
+const ROUTES = { keys, users, chat }
 
 function decodeParts(list) {
   return list

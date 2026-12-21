@@ -82,5 +82,13 @@ export async function ensureSchema() {
     CREATE INDEX IF NOT EXISTS nb_visitor_hits_ip_idx
     ON public.nb_visitor_hits (ip_hash, created_at DESC)`
 
+  // Simple key/value settings, such as the public chat security lock.
+  await sql`
+    CREATE TABLE IF NOT EXISTS public.nb_settings (
+      key text PRIMARY KEY,
+      value text NOT NULL,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    )`
+
   schemaReady = true
 }

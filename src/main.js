@@ -28,6 +28,7 @@ const ICONS = {
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   up: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 }
 
 function icon(name) {
@@ -175,6 +176,9 @@ const state = {
   chatBusy: false,
   chatError: '',
   chatTyping: null,
+  chatEnabled: true,
+  chatPausedMessage: '',
+  chatPauseReason: '',
 }
 
 function esc(value) {
@@ -342,9 +346,26 @@ async function init() {
     }
   }
 
+  if (!state.user) await loadChatStatus()
+
   if (state.user) state.view = viewFromHash()
   state.ready = true
   render()
+}
+
+/** Reads the public chat lock. A failed read keeps the chat open. */
+async function loadChatStatus() {
+  try {
+    const data = await callApi('/api/chat-status', '')
+    const enabled = data.enabled !== false
+    const changed = enabled !== state.chatEnabled
+    state.chatEnabled = enabled
+    state.chatPausedMessage = data.message || ''
+    state.chatPauseReason = data.reason || ''
+    return changed
+  } catch {
+    return false
+  }
 }
 
 /* ---------- Setup (one-time admin) ---------- */
@@ -1633,6 +1654,17 @@ function apiDocsHTML() {
 function adminHTML() {
   return `
   <div class="admin-grid">
+    <div class="panel span-2">
+      <div class="panel-head">
+        <div>
+          <h2>Segurança do chat público</h2>
+          <p class="muted">Pause ou reative o chat com o Overthinker na página pública. Se o chat pausar sozinho por excesso de mensagens, só você pode reativar aqui.</p>
+        </div>
+        <span class="badge neutral" id="chat-badge">...</span>
+      </div>
+      <div id="chat-control" class="admin-list"><p class="hint">Carregando...</p></div>
+    </div>
+
     <div class="panel">
       <div class="panel-head">
         <div>
@@ -1691,6 +1723,7 @@ ${apiDocsHTML()}
 
 async function bindAdmin() {
   const token = await sessionToken()
+  loadChatControl(token)
   loadMembers(token)
   loadKeys(token)
 
@@ -1742,6 +1775,60 @@ async function bindAdmin() {
       loadKeys(token)
     } catch (err) {
       showError(error, err.message)
+    }
+  })
+}
+
+async function loadChatControl(token) {
+  const target = document.querySelector('#chat-control')
+  const badge = document.querySelector('#chat-badge')
+  if (!target) return
+  try {
+    const data = await callApi('/api/admin/chat', token)
+    paintChatControl(target, badge, token, data)
+  } catch (err) {
+    target.innerHTML = apiErrorHTML(err)
+  }
+}
+
+function paintChatControl(target, badge, token, data) {
+  const enabled = data.enabled !== false
+  if (badge) {
+    badge.textContent = enabled ? 'Ativo' : 'Pausado'
+    badge.className = `badge ${enabled ? 'ok' : 'off'}`
+  }
+  const rawDate = data.pausedAt ? new Date(data.pausedAt) : null
+  const pauseInfo = rawDate && !Number.isNaN(rawDate.getTime()) ? ` desde ${FMT_FULL.format(rawDate)}` : ''
+  const reasonText =
+    data.reason === 'rate_limit'
+      ? `Pausado automaticamente por segurança após excesso de mensagens de um visitante${pauseInfo}.`
+      : data.reason === 'manual'
+        ? `Pausado por você${pauseInfo}.`
+        : 'Visitantes veem o aviso de chat pausado.'
+  target.innerHTML = `<ul class="admin-items">
+      <li>
+        <span class="card-icon sm">${icon('admin')}</span>
+        <span class="item-meta">
+          <strong>${enabled ? 'Chat ativo' : 'Chat pausado'}</strong>
+          <small>${enabled ? 'Visitantes podem falar com o Overthinker na página pública.' : esc(reasonText)}</small>
+        </span>
+        <button type="button" class="btn ${enabled ? 'ghost' : 'primary'} sm" data-chat-toggle="${enabled ? 'off' : 'on'}">${enabled ? 'Pausar chat' : 'Reativar chat'}</button>
+      </li>
+    </ul>`
+
+  const button = target.querySelector('[data-chat-toggle]')
+  if (!button) return
+  button.addEventListener('click', async () => {
+    button.disabled = true
+    try {
+      const next = await callApi('/api/admin/chat', token, {
+        method: 'POST',
+        body: JSON.stringify({ enabled: button.dataset.chatToggle === 'on' }),
+      })
+      paintChatControl(target, badge, token, next)
+    } catch (err) {
+      button.disabled = false
+      target.insertAdjacentHTML('beforeend', apiErrorHTML(err))
     }
   })
 }
@@ -2421,6 +2508,15 @@ async function sendVisitor(question) {
     startTyping(state.chatMessages.length - 1)
   } catch (err) {
     state.chatBusy = false
+    if (err && err.status === 423 && err.data && err.data.paused) {
+      // The chat is locked (by the admin or by the security system): show the warning.
+      state.chatEnabled = false
+      state.chatPausedMessage = err.data.error || ''
+      state.chatPauseReason = err.data.reason || ''
+      state.chatError = ''
+      render()
+      return
+    }
     state.chatError = err && err.message ? err.message : 'Não consegui falar com o Overthinker agora. Tente de novo.'
     paintChat()
     announce(state.chatError)
@@ -2464,12 +2560,18 @@ function chatPageHTML() {
               <button type="button" class="overthinker-icon-btn" id="ot-reset" title="Reiniciar conversa" aria-label="Reiniciar conversa" hidden>${icon('refresh')}</button>
             </div>
           </header>
-          <div class="overthinker-messages" id="ot-messages"></div>
+          ${state.chatEnabled
+            ? `<div class="overthinker-messages" id="ot-messages"></div>
           <p class="ot-sr" id="ot-status" role="status" aria-live="polite"></p>
           <form class="overthinker-input-bar" id="ot-form">
             <textarea id="ot-input" rows="1" maxlength="800" placeholder="Escreva sua mensagem" aria-label="Mensagem para o Overthinker"></textarea>
             <button type="submit" class="overthinker-send-btn" id="ot-send" aria-label="Enviar mensagem">${icon('up')}</button>
-          </form>
+          </form>`
+            : `<div class="overthinker-paused" role="alert">
+            <span class="overthinker-paused-icon">${icon('lock')}</span>
+            <h2>Chat pausado</h2>
+            <p>${esc(state.chatPausedMessage || 'O chat com o Overthinker está pausado no momento. Volte mais tarde.')}</p>
+          </div>`}
         </div>
       </section>
       ${aboutHTML()}
@@ -2523,6 +2625,16 @@ function bindChatPage() {
 
   if (input && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches) {
     input.focus({ preventScroll: true })
+  }
+
+  // The admin can pause the chat while the page is open. Check again when the visitor arrives.
+  if (state.chatEnabled) {
+    loadChatStatus().then((changed) => {
+      if (changed && !state.chatEnabled && !state.user) {
+        stopTyping()
+        render()
+      }
+    })
   }
 }
 

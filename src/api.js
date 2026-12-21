@@ -26,6 +26,7 @@ export async function callApi(path, token, options = {}) {
     const error = new Error(data.error || 'Falha na API.')
     error.status = response.status
     error.diag = data.diag || null
+    error.data = data
     throw error
   }
   return data
