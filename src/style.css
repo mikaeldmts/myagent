@@ -712,8 +712,15 @@ select option {
   color: var(--muted);
   font-size: 0.88rem;
   font-weight: 500;
+  text-decoration: none;
   cursor: pointer;
   transition: background var(--transition), color var(--transition), border-color var(--transition);
+}
+
+.nav-link .nav-ext {
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: var(--faint);
 }
 
 .nav-item:hover {
@@ -2770,6 +2777,15 @@ details.endpoint {
   color: #ffffff;
 }
 
+.overthinker-msg.mikael {
+  border-left-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.06);
+}
+
+.overthinker-msg.mikael .ot-msg-prompt b {
+  color: #fbbf24;
+}
+
 .ot-msg-prompt {
   display: block;
   font-family: var(--font-mono);
@@ -2865,6 +2881,10 @@ details.endpoint {
   border: 1px solid var(--line);
   background: rgba(0, 0, 0, 0.55);
   overflow-x: auto;
+}
+
+.overthinker-tool-badge[hidden] {
+  display: none;
 }
 
 .overthinker-tool-badge {
@@ -3126,11 +3146,196 @@ details.endpoint {
   background: rgba(255, 255, 255, 0.04);
 }
 
+/* Chat urgente no painel (página inteira, nova aba) ---------------- */
+
+.urg-page {
+  height: 100vh;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px 22px;
+}
+
+.urg-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 0 2px;
+}
+
+.urg-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.urg-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 14px;
+}
+
+.urg-list-panel,
+.urg-chat-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 16px;
+  background: rgba(9, 9, 9, 0.92);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px -32px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+}
+
+.urg-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.urg-list-head h2 {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.urg-threads {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.urg-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+.urg-thread:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.urg-thread.active {
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.urg-thread-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.urg-thread p {
+  margin: 0;
+  color: #cfcfcf;
+  font-size: 0.68rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.urg-thread small {
+  color: var(--muted);
+  font-size: 0.6rem;
+}
+
+.urg-unread {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--amber);
+  color: #111;
+  font-size: 0.58rem;
+  font-weight: 700;
+}
+
+.urg-chat-panel [hidden] {
+  display: none !important;
+}
+
+.urg-empty {
+  margin: auto;
+  padding: 28px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}
+
+.urg-empty p { margin: 0; }
+
+#urg-chat-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.urg-context {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--line-hover);
+  background: rgba(255, 255, 255, 0.02);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  line-height: 1.6;
+  color: var(--muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.urg-msg-time {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 0.58rem;
+  margin-left: 6px;
+}
+
 @media (max-width: 860px) {
   .ot-page { padding: 14px 12px 22px; }
   .ot-shell { gap: 14px; }
   .ot-panel { height: calc(100dvh - 200px); min-height: 440px; }
   .overthinker-header { padding: 12px 14px; }
+  .urg-page { height: auto; padding: 12px; }
+  .urg-main { grid-template-columns: 1fr; }
+  .urg-list-panel { max-height: 220px; }
+  .urg-chat-panel { min-height: 420px; }
 }
 
 @media (max-width: 520px) {

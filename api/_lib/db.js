@@ -90,5 +90,43 @@ export async function ensureSchema() {
       updated_at timestamptz NOT NULL DEFAULT now()
     )`
 
+  // Safety word ("scrr") activations, hashed by IP: at most 2 per hour.
+  await sql`
+    CREATE TABLE IF NOT EXISTS public.nb_urgent_hits (
+      id bigserial PRIMARY KEY,
+      ip_hash text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`
+
+  await sql`
+    CREATE INDEX IF NOT EXISTS nb_urgent_hits_ip_idx
+    ON public.nb_urgent_hits (ip_hash, created_at DESC)`
+
+  // Urgent conversations opened from the public chat with the safety word.
+  await sql`
+    CREATE TABLE IF NOT EXISTS public.nb_urgent_threads (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      conversation_id text NOT NULL UNIQUE,
+      lang text NOT NULL DEFAULT 'pt',
+      status text NOT NULL DEFAULT 'open',
+      context text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      admin_seen_at timestamptz
+    )`
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS public.nb_urgent_messages (
+      id bigserial PRIMARY KEY,
+      thread_id uuid NOT NULL REFERENCES public.nb_urgent_threads(id) ON DELETE CASCADE,
+      role text NOT NULL,
+      content text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`
+
+  await sql`
+    CREATE INDEX IF NOT EXISTS nb_urgent_messages_thread_idx
+    ON public.nb_urgent_messages (thread_id, id)`
+
   schemaReady = true
 }

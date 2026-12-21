@@ -30,6 +30,7 @@ const ICONS = {
   up: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5z"/><path d="M8 9h8M8 12h5"/>',
 }
 
 function icon(name) {
@@ -69,12 +70,15 @@ const I18N = {
       'Olá! Eu sou o **Overthinker**, o agente pessoal e social do Mikael.\n\nCuido da agenda, dos contatos e dos recados dele, sempre com atenção. Pode me contar o que você precisa: anoto o seu pedido de agendamento, entrevista ou recado, e o Mikael mesmo responde pelo contato que você informar.\n\nFique à vontade para começar.',
     helloTitle: 'Olá, eu sou o Overthinker',
     heroSub:
-      'Oi! Sou o agente pessoal e social do Mikael. Cuido da agenda, dos contatos e dos recados dele. Quer marcar uma conversa, propor uma entrevista ou deixar uma mensagem? Fique à vontade para falar comigo.',
+      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Você pode deixar um recado, tirar alguma dúvida ou, se for MUITO URGENTE, usar a palavra de segurança (scrr) que eu venho te responder aqui.',
     badgeScheduled: 'Meu agente anotou o seu horário na agenda; eu respondo para confirmar',
     badgeRegistered: 'Meu agente registrou a sua mensagem; eu respondo pelo contato informado',
     thinking: 'processando sua mensagem',
     fallbackReply: 'Sem resposta agora. Tente de novo.',
     errorDefault: 'Não consegui falar com o Overthinker agora. Tente de novo.',
+    urgentPill: 'urgente · Mikael',
+    urgentWaiting: 'aguardando o Mikael responder',
+    urgentClosed: 'O Mikael encerrou o atendimento urgente. Pode continuar falando com o Overthinker.',
     adminLink: 'acesso admin',
     langAria: 'Idioma da página',
   },
@@ -99,12 +103,15 @@ const I18N = {
       "Hi! I am the **Overthinker**, Mikael's personal and social agent.\n\nI take care of his schedule, contacts and messages, always with care. Tell me what you need: I note your request for a meeting, an interview or a message, and Mikael himself replies through the contact you give.\n\nFeel free to start.",
     helloTitle: 'Hi, I am the Overthinker',
     heroSub:
-      "Hi! I am Mikael's personal and social agent. I take care of his schedule, contacts and messages. Want to schedule a talk, propose an interview or leave a message? Feel free to talk to me.",
+      "Hi! This is my personal agent. It helps me keep the house in order day to day. You can leave a message, ask a question, or, if it is VERY URGENT, use the safety word (scrr) and I will come reply to you here.",
     badgeScheduled: 'My agent noted your time in the schedule; I will reply to confirm',
     badgeRegistered: 'My agent saved your message; I will reply through the contact you gave',
     thinking: 'processing your message',
     fallbackReply: 'No reply right now. Try again.',
     errorDefault: 'I could not talk to the Overthinker now. Try again.',
+    urgentPill: 'urgent · Mikael',
+    urgentWaiting: 'waiting for Mikael to reply',
+    urgentClosed: 'Mikael closed the urgent chat. You can keep talking to Overthinker.',
     adminLink: 'admin access',
     langAria: 'Page language',
   },
@@ -142,6 +149,10 @@ function initialMessage() {
 }
 
 let chatTimer = null
+let urgentTimer = null
+let urgListTimer = null
+let urgMsgTimer = null
+let fallbackConvoId = ''
 let orbUid = 0
 
 /* Animated orb of the Overthinker (two orbits and a pulsing core). */
@@ -188,23 +199,29 @@ function saveChatMessages() {
   }
 }
 
+function makeConversationId() {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `ot-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
 function loadConversationId() {
   try {
     let id = sessionStorage.getItem(convoStoreKey()) || ''
     if (!/^[a-zA-Z0-9_-]{8,64}$/.test(id)) {
-      id =
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : `ot-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+      id = makeConversationId()
       sessionStorage.setItem(convoStoreKey(), id)
     }
     return id
   } catch {
-    return ''
+    // Storage can be blocked; keep the id in memory so the urgent chat still works.
+    if (!fallbackConvoId) fallbackConvoId = makeConversationId()
+    return fallbackConvoId
   }
 }
 
 function newConversationId() {
+  fallbackConvoId = ''
   try {
     sessionStorage.removeItem(convoStoreKey())
   } catch {
@@ -261,6 +278,14 @@ const state = {
   chatEnabled: true,
   chatPausedMessage: '',
   chatPauseReason: '',
+  urgentActive: false,
+  urgentSeen: 0,
+  urgThreads: [],
+  urgSelected: '',
+  urgThread: null,
+  urgMessages: [],
+  urgMsgSig: '',
+  urgError: '',
 }
 
 function esc(value) {
@@ -337,13 +362,19 @@ async function sessionToken() {
 }
 
 function onLoginRoute() {
-  return /^#\/(entrar|login|admin)\b/.test(location.hash)
+  return /^#\/(entrar|login|admin|urgente)\b/.test(location.hash)
+}
+
+function onUrgentRoute() {
+  return /^#\/urgente\b/.test(location.hash)
 }
 
 const app = document.querySelector('#app')
 
 function render() {
   stopTyping()
+  stopUrgentPolling()
+  stopUrgentAdminPolling()
   if (!state.ready) {
     app.innerHTML = `<div class="boot"><span class="spinner"></span></div>`
     return
@@ -367,6 +398,11 @@ function render() {
     setPublicMeta()
     app.innerHTML = chatPageHTML()
     bindChatPage()
+  } else if (onUrgentRoute() && isAdmin()) {
+    document.documentElement.lang = 'pt-BR'
+    document.title = 'Chat urgente — Overthinker'
+    app.innerHTML = urgentPageHTML()
+    bindUrgentPage()
   } else {
     document.documentElement.lang = 'pt-BR'
     document.title = `${VIEWS[state.view] || 'Painel'} — Overthinker`
@@ -647,7 +683,8 @@ function bindLogin() {
       state.token = token || ''
       state.view = viewFromHash()
       state.notice = ''
-      if (location.hash !== `#/${state.view}`) history.replaceState(null, '', `#/${state.view}`)
+      const keepHash = onUrgentRoute() && isAdmin()
+      if (!keepHash && location.hash !== `#/${state.view}`) history.replaceState(null, '', `#/${state.view}`)
       render()
     } catch (err) {
       showError(error, friendlyError(err.message))
@@ -733,6 +770,9 @@ function shellHTML() {
                </button>`
           )
           .join('')}
+        ${isAdmin()
+          ? `<a class="nav-item nav-link" href="#/urgente" target="_blank" rel="noopener noreferrer" title="Abrir o chat urgente em uma nova aba">${icon('chat')}<span>Urgente</span><span class="nav-ext" aria-hidden="true">↗</span></a>`
+          : ''}
       </nav>
       <div class="sidebar-foot">
         <div class="user-chip">
@@ -2462,6 +2502,8 @@ function setLang(next) {
   }
   state.chatMessages = loadChatMessages()
   state.chatError = ''
+  state.urgentActive = false
+  state.urgentSeen = 0
   render()
   if (!state.chatEnabled) {
     loadChatStatus().then((changed) => {
@@ -2481,7 +2523,8 @@ function chatHeroHTML() {
 
 function chatMsgHTML(message, index) {
   const isBot = message.role === 'assistant'
-  const prompt = `<span class="ot-msg-prompt" aria-hidden="true"><b>${isBot ? 'overthinker' : 'visitor'}</b>@nb:~$</span>`
+  const who = message.fromMikael ? 'mikael' : isBot ? 'overthinker' : 'visitor'
+  const prompt = `<span class="ot-msg-prompt" aria-hidden="true"><b>${who}</b>@nb:~$</span>`
   let body
   if (isBot && state.chatTyping && state.chatTyping.index === index) {
     body = `<p class="ot-type-line"><span data-type="1">${esc(state.chatTyping.shown)}</span><span class="ot-type-caret" aria-hidden="true"></span></p>`
@@ -2493,7 +2536,7 @@ function chatMsgHTML(message, index) {
   const badge = isBot && message.registered
     ? `      <span class="overthinker-tool-badge">${esc(message.scheduled ? t('badgeScheduled') : t('badgeRegistered'))}</span>`
     : ''
-  return `<div class="overthinker-msg ${isBot ? 'assistant' : 'user'}">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
+  return `<div class="overthinker-msg ${isBot ? 'assistant' : 'user'}${message.fromMikael ? ' mikael' : ''}">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
 }
 
 function chatHistoryHTML() {
@@ -2507,6 +2550,16 @@ function chatHistoryHTML() {
           <span class="overthinker-thinking-line">
             <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
             <span>${esc(t('thinking'))}</span>
+            <span class="ot-type-caret" aria-hidden="true"></span>
+          </span>
+        </div>`
+      : '',
+    state.urgentActive && !state.chatBusy && !state.chatMessages[state.chatMessages.length - 1]?.fromMikael
+      ? `<div class="overthinker-thinking">
+          <span class="ot-msg-prompt" aria-hidden="true"><b>mikael</b>@nb:~$</span>
+          <span class="overthinker-thinking-line">
+            <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>${esc(t('urgentWaiting'))}</span>
             <span class="ot-type-caret" aria-hidden="true"></span>
           </span>
         </div>`
@@ -2527,6 +2580,8 @@ function paintChat() {
   const hasUser = state.chatMessages.some((item) => item.role === 'user')
   const reset = document.querySelector('#ot-reset')
   if (reset) reset.hidden = !hasUser
+  const pill = document.querySelector('#ot-urgent-pill')
+  if (pill) pill.hidden = !state.urgentActive
   list.scrollTop = hasUser ? list.scrollHeight : 0
 }
 
@@ -2595,18 +2650,29 @@ async function sendVisitor(question) {
       method: 'POST',
       body: JSON.stringify({ visitor: true, lang, conversation_id: loadConversationId(), messages: history }),
     })
-    state.chatMessages.push({
-      role: 'assistant',
-      content: String(data.reply || t('fallbackReply')),
-      registered: Boolean(data.registered),
-      scheduled: Boolean(data.scheduled),
-    })
+    const reply = String(data.reply || '')
+    if (data.urgent) state.urgentActive = true
+    if (reply) {
+      state.chatMessages.push({
+        role: 'assistant',
+        content: reply,
+        registered: Boolean(data.registered),
+        scheduled: Boolean(data.scheduled),
+      })
+    } else if (!data.urgent) {
+      state.chatMessages.push({ role: 'assistant', content: t('fallbackReply') })
+    }
     saveChatMessages()
     state.chatBusy = false
     const liveButton = document.querySelector('#ot-send')
     if (liveButton) liveButton.disabled = false
-    announce(data.reply || '')
-    startTyping(state.chatMessages.length - 1)
+    announce(reply || '')
+    if (reply) {
+      startTyping(state.chatMessages.length - 1)
+    } else {
+      paintChat()
+    }
+    if (data.urgent) pollUrgentOnce()
   } catch (err) {
     state.chatBusy = false
     if (err && err.status === 423 && err.data && err.data.paused) {
@@ -2659,6 +2725,7 @@ function chatPageHTML() {
               </div>
             </div>
             <div class="overthinker-header-actions">
+              <span class="overthinker-tool-badge ot-urgent-pill" id="ot-urgent-pill"${state.urgentActive ? '' : ' hidden'}>${esc(t('urgentPill'))}</span>
               <button type="button" class="overthinker-icon-btn" id="ot-reset" title="${esc(t('reset'))}" aria-label="${esc(t('reset'))}" hidden>${icon('refresh')}</button>
             </div>
           </header>
@@ -2714,6 +2781,8 @@ function bindChatPage() {
       state.chatMessages = [initialMessage()]
       state.chatError = ''
       state.chatBusy = false
+      state.urgentActive = false
+      state.urgentSeen = 0
       newConversationId()
       saveChatMessages()
       render()
@@ -2736,6 +2805,387 @@ function bindChatPage() {
         render()
       }
     })
+  }
+
+  // Mikael's replies from the urgent chat arrive here while the page is open.
+  stopUrgentPolling()
+  pollUrgentOnce()
+  urgentTimer = setInterval(pollUrgentOnce, 3000)
+}
+
+/* ---------- Visitor urgent chat (safety word) ---------- */
+
+function stopUrgentPolling() {
+  if (urgentTimer) {
+    clearInterval(urgentTimer)
+    urgentTimer = null
+  }
+}
+
+async function pollUrgentOnce() {
+  if (state.user) return
+  const convoId = loadConversationId()
+  if (!convoId) return
+  try {
+    const data = await callApi(
+      `/api/chat-status?lang=${lang}&urgent=${encodeURIComponent(convoId)}&after=${state.urgentSeen}`,
+      '',
+    )
+    const urgent = data && data.urgent
+    if (!urgent) return
+    const wasActive = state.urgentActive
+    if (urgent.active) state.urgentActive = true
+    let added = false
+    let lastText = ''
+    for (const msg of urgent.messages || []) {
+      const id = Number(msg.id) || 0
+      if (id > state.urgentSeen) state.urgentSeen = id
+      if (msg.role === 'mikael' && id && !state.chatMessages.some((item) => item.urgentId === id)) {
+        lastText = String(msg.content || '')
+        state.chatMessages.push({ role: 'assistant', content: lastText, fromMikael: true, urgentId: id })
+        added = true
+      }
+    }
+    if (!urgent.active && urgent.status === 'closed' && wasActive) {
+      state.urgentActive = false
+      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), urgentNotice: true })
+      added = true
+    }
+    if (urgent.status === 'none' && wasActive) state.urgentActive = false
+    if (added) {
+      saveChatMessages()
+      if (lastText) announce(lastText)
+      paintChat()
+      const list = document.querySelector('#ot-messages')
+      if (list) list.scrollTop = list.scrollHeight
+    } else if (state.urgentActive !== wasActive) {
+      paintChat()
+    }
+  } catch {
+    // A failed poll keeps the last known state.
+  }
+}
+
+/* ---------- Admin: urgent chat (dedicated page) ---------- */
+
+function stopUrgentAdminPolling() {
+  if (urgListTimer) {
+    clearInterval(urgListTimer)
+    urgListTimer = null
+  }
+  if (urgMsgTimer) {
+    clearInterval(urgMsgTimer)
+    urgMsgTimer = null
+  }
+}
+
+function urgTime(value) {
+  const date = value ? new Date(value) : null
+  return date && !Number.isNaN(date.getTime()) ? FMT_FULL.format(date) : ''
+}
+
+function urgentPageHTML() {
+  return `
+  <div class="urg-page">
+    <header class="urg-top">
+      <div class="ot-rail-brand">
+        <span class="ot-rail-mark">${orbSVG(22)}</span>
+        <span class="ot-rail-text"><strong>Overthinker</strong><small>chat urgente · palavra de segurança</small></span>
+      </div>
+      <div class="urg-top-right">
+        <span class="badge neutral" id="urg-count">…</span>
+        <a class="btn ghost sm" href="#/painel">Painel</a>
+        <button type="button" class="btn ghost sm" id="urg-logout">Sair</button>
+      </div>
+    </header>
+    <main class="urg-main">
+      <aside class="urg-list-panel">
+        <div class="urg-list-head">
+          <h2>Conversas urgentes</h2>
+          <button type="button" class="overthinker-icon-btn" id="urg-refresh" title="Atualizar" aria-label="Atualizar">${icon('refresh')}</button>
+        </div>
+        <div class="urg-threads" id="urg-threads"><p class="hint">Carregando...</p></div>
+      </aside>
+      <section class="urg-chat-panel">
+        <div class="urg-empty" id="urg-empty">
+          <span class="card-icon accent">${icon('chat')}</span>
+          <p>Selecione uma conversa urgente para responder ao visitante.</p>
+        </div>
+        <div id="urg-chat-body" hidden>
+          <header class="overthinker-header" id="urg-chat-head"></header>
+          <div class="overthinker-messages" id="urg-messages"></div>
+          <form class="overthinker-input-bar" id="urg-form">
+            <textarea id="urg-input" rows="1" maxlength="2000" placeholder="Escreva a resposta ao visitante"></textarea>
+            <button type="submit" class="overthinker-send-btn" id="urg-send" aria-label="Enviar resposta">${icon('up')}</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>`
+}
+
+function bindUrgentPage() {
+  const logout = document.querySelector('#urg-logout')
+  if (logout) {
+    logout.addEventListener('click', async () => {
+      try {
+        if (authClient) await authClient.signOut()
+      } catch (error) {
+        console.error('Falha ao sair.', error)
+      }
+      state.user = null
+      state.token = ''
+      state.view = 'painel'
+      state.urgSelected = ''
+      history.replaceState(null, '', `${location.pathname}#/entrar`)
+      state.onLogin = true
+      render()
+    })
+  }
+
+  const refresh = document.querySelector('#urg-refresh')
+  if (refresh) {
+    refresh.addEventListener('click', () => {
+      loadUrgThreads()
+      loadUrgMessages()
+    })
+  }
+
+  const threads = document.querySelector('#urg-threads')
+  if (threads) {
+    threads.addEventListener('click', (event) => {
+      const item = event.target.closest('[data-urg-thread]')
+      if (!item) return
+      selectUrgThread(item.dataset.urgThread)
+    })
+  }
+
+  const form = document.querySelector('#urg-form')
+  const input = document.querySelector('#urg-input')
+  if (form) {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      sendUrgReply()
+    })
+  }
+  if (input) {
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault()
+        sendUrgReply()
+      }
+    })
+    input.addEventListener('input', () => {
+      input.style.height = 'auto'
+      input.style.height = `${Math.min(120, input.scrollHeight)}px`
+    })
+  }
+
+  const head = document.querySelector('#urg-chat-head')
+  if (head) {
+    head.addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-urg-action]')
+      if (!button || !state.urgSelected) return
+      button.disabled = true
+      state.urgError = ''
+      try {
+        const token = await sessionToken()
+        await callApi('/api/admin/urgent', token, {
+          method: 'POST',
+          body: JSON.stringify({ id: state.urgSelected, action: button.dataset.urgAction }),
+        })
+        await loadUrgMessages()
+        await loadUrgThreads()
+      } catch (err) {
+        state.urgError = err && err.message ? err.message : 'Falha ao atualizar a conversa.'
+        paintUrgChat()
+      }
+    })
+  }
+
+  state.urgError = ''
+  paintUrgThreads()
+  paintUrgChat()
+  loadUrgThreads()
+  urgListTimer = setInterval(() => {
+    if (!document.hidden) loadUrgThreads()
+  }, 4000)
+  loadUrgMessages()
+  urgMsgTimer = setInterval(() => {
+    if (!document.hidden) loadUrgMessages()
+  }, 2500)
+}
+
+async function loadUrgThreads() {
+  if (!onUrgentRoute() || !isAdmin()) return
+  const box = document.querySelector('#urg-threads')
+  if (!box) return
+  try {
+    const token = await sessionToken()
+    const data = await callApi('/api/admin/urgent', token)
+    state.urgThreads = Array.isArray(data.threads) ? data.threads : []
+    if (!state.urgSelected) {
+      const first = state.urgThreads.find((item) => item.status === 'open') || state.urgThreads[0]
+      if (first) {
+        selectUrgThread(first.id)
+        return
+      }
+    }
+    paintUrgThreads()
+  } catch (err) {
+    if (!state.urgThreads.length) box.innerHTML = apiErrorHTML(err)
+  }
+}
+
+function paintUrgThreads() {
+  const box = document.querySelector('#urg-threads')
+  const badge = document.querySelector('#urg-count')
+  const threads = state.urgThreads || []
+  const openCount = threads.filter((item) => item.status === 'open').length
+  if (badge) badge.textContent = `${openCount} aberta${openCount === 1 ? '' : 's'}`
+  if (!box) return
+  if (!threads.length) {
+    box.innerHTML = '<p class="hint">Nenhuma conversa urgente ainda. Quando um visitante usar a palavra de segurança, ela aparece aqui.</p>'
+    return
+  }
+  box.innerHTML = threads
+    .map((thread) => {
+      const active = thread.id === state.urgSelected
+      const preview = String(thread.last_content || '').replace(/\s+/g, ' ').slice(0, 90)
+      const unread = thread.unread ? ` <span class="urg-unread">${thread.unread}</span>` : ''
+      return `<button type="button" class="urg-thread${active ? ' active' : ''}" data-urg-thread="${esc(thread.id)}"${active ? ' aria-current="true"' : ''}>
+        <span class="urg-thread-top">
+          <strong>${thread.lang === 'en' ? 'Inglês' : 'Português'}${unread}</strong>
+          <span class="badge ${thread.status === 'open' ? 'ok' : 'neutral'}">${thread.status === 'open' ? 'Aberta' : 'Encerrada'}</span>
+        </span>
+        <p>${esc(preview || 'Sem mensagens')}</p>
+        <small>${esc(urgTime(thread.updated_at))}</small>
+      </button>`
+    })
+    .join('')
+}
+
+function selectUrgThread(id) {
+  if (!id) return
+  if (state.urgSelected !== id) {
+    state.urgSelected = id
+    state.urgMessages = []
+    state.urgThread = null
+    state.urgMsgSig = ''
+    state.urgError = ''
+  }
+  paintUrgThreads()
+  loadUrgMessages()
+}
+
+async function loadUrgMessages() {
+  const id = state.urgSelected
+  if (!id || !onUrgentRoute() || !isAdmin()) {
+    paintUrgChat()
+    return
+  }
+  try {
+    const token = await sessionToken()
+    const data = await callApi(`/api/admin/urgent?id=${encodeURIComponent(id)}`, token)
+    if (state.urgSelected !== id) return
+    const messages = Array.isArray(data.messages) ? data.messages : []
+    const first = !state.urgThread
+    state.urgThread = data.thread || null
+    state.urgMessages = messages
+    const sig = `${state.urgThread ? state.urgThread.status : ''}|${messages.map((item) => item.id).join(',')}|${state.urgError}`
+    if (sig === state.urgMsgSig) return
+    state.urgMsgSig = sig
+    paintUrgChat()
+    const input = document.querySelector('#urg-input')
+    if (first && input && !input.disabled && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches) {
+      input.focus({ preventScroll: true })
+    }
+    const list = document.querySelector('#urg-messages')
+    if (list) list.scrollTop = list.scrollHeight
+  } catch (err) {
+    if (state.urgSelected !== id) return
+    state.urgError = err && err.message ? err.message : 'Falha ao carregar a conversa.'
+    paintUrgChat()
+  }
+}
+
+function paintUrgChat() {
+  const empty = document.querySelector('#urg-empty')
+  const body = document.querySelector('#urg-chat-body')
+  const head = document.querySelector('#urg-chat-head')
+  const list = document.querySelector('#urg-messages')
+  const input = document.querySelector('#urg-input')
+  const send = document.querySelector('#urg-send')
+  if (!empty || !body || !head || !list || !send) return
+  const thread = state.urgThread
+  const show = Boolean(state.urgSelected)
+  empty.hidden = show
+  body.hidden = !show
+  if (!show) return
+  const open = !thread || thread.status === 'open'
+  const title = thread ? `Conversa urgente · ${thread.lang === 'en' ? 'inglês' : 'português'}` : 'Conversa urgente'
+  const meta = thread
+    ? `${urgTime(thread.created_at)} · ${String(thread.conversation_id || '').slice(0, 8)}`
+    : 'carregando...'
+  head.innerHTML = `
+    <div class="overthinker-brand">
+      <div class="overthinker-title-wrap">
+        <h3>${esc(title)}</h3>
+        <p>${esc(meta)}</p>
+      </div>
+    </div>
+    <div class="overthinker-header-actions">
+      <span class="badge ${open ? 'ok' : 'neutral'}">${open ? 'Aberta' : 'Encerrada'}</span>
+      ${thread ? `<button type="button" class="btn ghost sm" data-urg-action="${open ? 'close' : 'reopen'}">${open ? 'Encerrar' : 'Reabrir'}</button>` : ''}
+    </div>`
+  const parts = []
+  if (thread && thread.context) {
+    parts.push(`<div class="urg-context"><span class="ot-msg-prompt" aria-hidden="true"><b>contexto</b>@nb:~$</span>${esc(thread.context)}</div>`)
+  }
+  for (const msg of state.urgMessages) {
+    const isMikael = msg.role === 'mikael'
+    const who = isMikael ? 'mikael' : msg.role === 'visitor' ? 'visitante' : 'sistema'
+    const prompt = `<span class="ot-msg-prompt" aria-hidden="true"><b>${who}</b>@nb:~$ <span class="urg-msg-time">${esc(urgTime(msg.created_at))}</span></span>`
+    const content = isMikael
+      ? mdHTML(String(msg.content || ''))
+      : `<p class="ot-type-line">${esc(String(msg.content || '')).replace(/\n/g, '<br>')}</p>`
+    parts.push(`<div class="overthinker-msg ${isMikael ? 'assistant mikael' : 'user'}">${prompt}<div class="ot-msg-body">${content}</div></div>`)
+  }
+  if (!state.urgMessages.length) parts.push('<p class="hint">Sem mensagens ainda.</p>')
+  if (state.urgError) parts.push(`<p class="form-error" role="alert">${esc(state.urgError)}</p>`)
+  list.innerHTML = parts.join('')
+  input.disabled = !open
+  send.disabled = !open
+  input.placeholder = open ? 'Escreva a resposta ao visitante' : 'Conversa encerrada. Reabra para responder.'
+}
+
+async function sendUrgReply() {
+  const input = document.querySelector('#urg-input')
+  const send = document.querySelector('#urg-send')
+  const id = state.urgSelected
+  if (!input || !id) return
+  const content = input.value.trim()
+  if (!content) return
+  if (send) send.disabled = true
+  state.urgError = ''
+  try {
+    const token = await sessionToken()
+    await callApi('/api/admin/urgent', token, {
+      method: 'POST',
+      body: JSON.stringify({ id, action: 'reply', content }),
+    })
+    input.value = ''
+    input.style.height = ''
+    await loadUrgMessages()
+    await loadUrgThreads()
+    const live = document.querySelector('#urg-input')
+    if (live && !live.disabled) live.focus({ preventScroll: true })
+  } catch (err) {
+    state.urgError = err && err.message ? err.message : 'Falha ao enviar a resposta.'
+    paintUrgChat()
+  } finally {
+    const live = document.querySelector('#urg-send')
+    if (live) live.disabled = Boolean(state.urgSelected && state.urgThread && state.urgThread.status !== 'open')
   }
 }
 
@@ -2798,6 +3248,15 @@ window.addEventListener('hashchange', () => {
       state.notice = ''
       render()
     }
+    return
+  }
+  if (onUrgentRoute() && isAdmin()) {
+    if (!document.querySelector('.urg-page')) render()
+    return
+  }
+  if (document.querySelector('.urg-page')) {
+    state.view = viewFromHash()
+    render()
     return
   }
   const next = viewFromHash()

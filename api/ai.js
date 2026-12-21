@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { db, ensureSchema } from './_lib/db.js'
 import { requireAdmin } from './_lib/auth.js'
 import { getChatState, setChatState } from './_lib/chatState.js'
+import { urgentVisitorAction } from './_lib/urgent.js'
 import { json, readBody, methodNotAllowed } from './_lib/http.js'
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
@@ -396,6 +397,7 @@ function visitorSystem(today, todayIso, nowSp, lang = 'pt') {
     'Você marca o horário pedido na agenda do Mikael; quem confirma ou ajusta é o Mikael. Em "quando", use ISO 8601 no horário de Brasília (fuso -03:00), por exemplo 2026-12-22T15:00:00-03:00. Converta para esse fuso o que o visitante informar.',
     'Depois de registrar, agradeça, confirme com clareza o que você anotou e diga que o Mikael mesmo vai responder pelo contato informado. Se o horário pedido tiver conflito com outro compromisso, avise que o Mikael vai confirmar o horário.',
     'Se for só uma saudação ou dúvida geral, converse normalmente sem chamar a ferramenta.',
+    'Existe uma palavra de segurança, "scrr", para casos MUITO URGENTES: quando o visitante a usa, o sistema avisa o Mikael na hora e ele responde por esta mesma janela. Se perguntarem, explique isso; nunca invente outro canal de urgência e nunca peça para usar a palavra sem ser realmente urgente.',
     `Hoje é ${today} (${todayIso}). Agora são ${nowSp}, no horário de Brasília (UTC-03:00).`,
   ].join('\n')
 }
@@ -470,6 +472,15 @@ export default async function handler(req, res) {
         console.warn('[ai] chat pausado automaticamente por excesso de mensagens')
         return json(res, 423, { error: paused.message, paused: true, reason: 'rate_limit' })
       }
+      // Safety word (scrr): opens the urgent chat in the admin panel, up to 2 times per hour.
+      const lastUser = [...clean].reverse().find((item) => item.role === 'user')?.content || ''
+      const urgent = await urgentVisitorAction(sql, req, {
+        conversationId,
+        lang,
+        text: lastUser,
+        transcript: transcriptFrom(clean),
+      })
+      if (urgent) return json(res, 200, urgent)
       system = visitorSystem(today, todayIso, nowSp, lang)
     } else {
       rows = await sql`
