@@ -48,7 +48,7 @@ const OT_INITIAL = {
   role: 'assistant',
   greeting: true,
   content:
-    'Olá! Eu sou o **Overthinker**, o agente pessoal e social do Mikael.\n\nCuido dos assuntos pessoais e sociais dele: agenda, contatos, recados e compromissos. Posso anotar o seu pedido de agendamento ou entrevista e deixar tudo registrado para o Mikael.\n\nMe conte o que você precisa.',
+    'Olá! Eu sou o **Overthinker**, o agente pessoal e social do Mikael.\n\nCuido da agenda, dos contatos e dos recados dele, sempre com atenção. Pode me contar o que você precisa: anoto o seu pedido de agendamento, entrevista ou recado, e o Mikael mesmo responde pelo contato que você informar.\n\nFique à vontade para começar.',
 }
 
 const OT_SUGGESTIONS = [
@@ -2260,17 +2260,17 @@ function aboutHTML() {
     <article class="ot-info-card">
       <span class="ot-info-tag">01 · O que é</span>
       <h2>Meu agente pessoal e social</h2>
-      <p>Eu sou Mikael Matos. O Overthinker é o meu agente pessoal e social: ele cuida da minha agenda, dos meus contatos, das minhas anotações e dos meus compromissos. Esta página é o canal direto para falar com ele, sem login e sem instalar nada.</p>
+      <p>Eu sou Mikael Matos. O Overthinker é o meu agente pessoal e social: ele me ajuda a cuidar da agenda, dos contatos e dos compromissos do dia a dia, inclusive os sociais. Esta página é o canal direto para falar com ele, sem login e sem instalar nada.</p>
     </article>
     <article class="ot-info-card">
       <span class="ot-info-tag">02 · O que faz</span>
       <h2>Meu agente recebe, anota e organiza</h2>
-      <p>Ele recepciona visitantes e registra cada conversa nas minhas anotações. Pedidos de agendamento e entrevistas viram atividades na minha agenda, com nome, contato, assunto e a data pedida.</p>
+      <p>Ele recepciona quem chega e registra cada conversa nas minhas anotações. Pedidos de agendamento e entrevistas viram atividades na minha agenda, com nome, contato, assunto e o horário que a pessoa preferir.</p>
     </article>
     <article class="ot-info-card">
       <span class="ot-info-tag">03 · Como usar</span>
       <h2>Fale o que você precisa</h2>
-      <p>Para agendar algo, diga o nome, o melhor contato, o assunto e a data ou o horário que prefere. Meu agente registra o horário na minha agenda e eu entro em contato para confirmar.</p>
+      <p>Para marcar algo, conte o nome, o melhor contato, o assunto e a data ou o horário que prefere. Meu agente já anota o horário na minha agenda, e eu mesmo respondo para confirmar os detalhes.</p>
     </article>
   </section>
   <p class="ot-info-hint">Meu agente registra as conversas nas minhas anotações com a origem <code>overthinker</code>. Evite enviar dados sensíveis.</p>`
@@ -2282,7 +2282,7 @@ function chatHeroHTML() {
     <div class="overthinker-hero-orb">${orbSVG(54, state.chatBusy)}</div>
     <span class="ot-hero-path" aria-hidden="true">overthinker@nb:~$ session --start</span>
     <h2>Olá, eu sou o Overthinker</h2>
-    <p class="overthinker-hero-sub">Sou o agente pessoal e social do Mikael. Cuido da agenda, dos contatos e dos recados dele. Quer marcar uma entrevista, pedir um horário ou deixar uma mensagem? Fale comigo.</p>
+    <p class="overthinker-hero-sub">Oi! Sou o agente pessoal e social do Mikael. Cuido da agenda, dos contatos e dos recados dele. Quer marcar uma conversa, propor uma entrevista ou deixar uma mensagem? Fique à vontade para falar comigo.</p>
     <div class="overthinker-suggestions">
       ${OT_SUGGESTIONS.map(
         (prompt, index) =>
@@ -2304,7 +2304,7 @@ function chatMsgHTML(message, index) {
     body = `<p class="ot-type-line">${esc(message.content).replace(/\n/g, '<br>')}</p>`
   }
   const badge = isBot && message.registered
-    ? `<span class="overthinker-tool-badge">${message.scheduled ? 'Meu agente registrou a informação na agenda; eu entrarei em contato' : 'Meu agente registrou a sua informação; eu entrarei em contato'}</span>`
+    ? `      <span class="overthinker-tool-badge">${message.scheduled ? 'Meu agente anotou o seu horário na agenda; eu respondo para confirmar' : 'Meu agente registrou a sua mensagem; eu respondo pelo contato informado'}</span>`
     : ''
   return `<div class="overthinker-msg ${isBot ? 'assistant' : 'user'}">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
 }
