@@ -2622,5 +2622,44 @@ window.addEventListener('nb:unauthorized', () => {
   render()
 })
 
+/* Keeps page scroll and the chat's internal scroll from fighting each other:
+   the chat scrolls on its own, and when it reaches the end the wheel moves the page. */
+function isolateChatScroll() {
+  document.addEventListener(
+    'wheel',
+    (event) => {
+      const messages = document.querySelector('#ot-messages')
+      if (!messages || !messages.contains(event.target)) return
+      const availableDown = messages.scrollHeight - messages.scrollTop - messages.clientHeight
+      const availableUp = messages.scrollTop
+      const scrollingDown = event.deltaY > 0
+      const delta = event.deltaY
+      event.preventDefault()
+      event.stopPropagation()
+      if (scrollingDown) {
+        if (availableDown > 0) {
+          const move = Math.min(delta, availableDown)
+          messages.scrollTop += move
+          const rest = delta - move
+          if (rest > 0) window.scrollBy(0, rest)
+        } else {
+          window.scrollBy(0, delta)
+        }
+      } else {
+        if (availableUp > 0) {
+          const move = Math.max(delta, -availableUp)
+          messages.scrollTop += move
+          const rest = delta - move
+          if (rest < 0) window.scrollBy(0, rest)
+        } else {
+          window.scrollBy(0, delta)
+        }
+      }
+    },
+    { passive: false }
+  )
+}
+
 blockZoom()
+isolateChatScroll()
 init()

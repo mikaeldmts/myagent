@@ -2793,6 +2793,9 @@ details.endpoint {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
   padding: 14px 12px;
   display: flex;
   flex-direction: column;
@@ -3270,6 +3273,14 @@ details.endpoint {
   .ot-panel { height: calc(100dvh - 210px); min-height: 460px; }
   .ot-info { grid-template-columns: 1fr; }
   .ot-rail-meta { display: none; }
+}
+
+@media (min-width: 861px) {
+  .ot-panel {
+    position: sticky;
+    top: 20px;
+    align-self: flex-start;
+  }
 }
 
 @media (max-width: 520px) {
