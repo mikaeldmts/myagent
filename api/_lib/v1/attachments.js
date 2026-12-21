@@ -1,7 +1,7 @@
 import { db, ensureSchema } from '../db.js'
 import { requireApiKey } from '../auth.js'
 import { json, readBody, methodNotAllowed } from '../http.js'
-import { cleanBase64, byteSize, safeName, MAX_BYTES } from '../attach.js'
+import { cleanBase64, byteSize, safeName, cleanType, MAX_BYTES } from '../attach.js'
 
 function paramFrom(req, name) {
   const fromQuery = req.query && req.query[name]
@@ -65,7 +65,7 @@ export default async function handler(req, res) {
         VALUES (
           ${activityId},
           ${safeName(body.filename)},
-          ${String(body.content_type || 'application/octet-stream').slice(0, 120)},
+          ${cleanType(body.content_type)},
           ${size},
           decode(${base64}, 'base64'),
           ${String(auth.key.name || 'api').slice(0, 60)}
@@ -92,6 +92,7 @@ export default async function handler(req, res) {
 
     return methodNotAllowed(res, ['GET', 'POST', 'DELETE'])
   } catch (error) {
-    return json(res, 500, { error: error.message })
+    console.error('[v1/attachments] failed', error)
+    return json(res, 500, { error: 'Falha ao falar com o banco agora. Tente de novo.' })
   }
 }

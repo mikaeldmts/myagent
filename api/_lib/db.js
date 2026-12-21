@@ -37,6 +37,7 @@ export async function ensureSchema() {
   await sql`ALTER TABLE public.nb_activities ADD COLUMN IF NOT EXISTS description text`
   await sql`ALTER TABLE public.nb_activities ADD COLUMN IF NOT EXISTS due_at timestamptz`
   await sql`ALTER TABLE public.nb_activities ADD COLUMN IF NOT EXISTS done_at timestamptz`
+  await sql`ALTER TABLE public.nb_activities ADD COLUMN IF NOT EXISTS conversation_id text`
   await sql`
     ALTER TABLE public.nb_activities
     ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now()`
@@ -66,6 +67,20 @@ export async function ensureSchema() {
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now()
     )`
+
+  await sql`ALTER TABLE public.nb_notes ADD COLUMN IF NOT EXISTS conversation_id text`
+
+  // One row per visitor message, hashed by IP, for the public chat rate limit.
+  await sql`
+    CREATE TABLE IF NOT EXISTS public.nb_visitor_hits (
+      id bigserial PRIMARY KEY,
+      ip_hash text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`
+
+  await sql`
+    CREATE INDEX IF NOT EXISTS nb_visitor_hits_ip_idx
+    ON public.nb_visitor_hits (ip_hash, created_at DESC)`
 
   schemaReady = true
 }

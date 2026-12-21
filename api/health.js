@@ -10,9 +10,9 @@ export default async function handler(req, res) {
     const sql = db()
     const rows = await sql`SELECT 1 AS ok FROM neon_auth."user" WHERE lower(email) = ${ADMIN_EMAIL} LIMIT 1`
     adminExists = rows.length > 0
-  } catch (error) {
+  } catch {
     adminExists = null
-    dbError = error.message || 'Falha ao ler o banco.'
+    dbError = 'Falha ao ler o banco.'
   }
 
   json(res, 200, {

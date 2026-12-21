@@ -2,13 +2,16 @@
 
 Site público: <http://myagent-mikael.vercel.app/>
 
-O Overthinker é o agente pessoal de Mikael Matos. A página inicial é um chat aberto a visitantes: o agente recepciona a pessoa, explica o que faz e registra a conversa nas anotações do hub. Pedidos de agendamento e entrevistas também viram atividades na agenda, com nome, contato, assunto e a data pedida. O Mikael consulta tudo no painel e ajusta a agenda.
+O Overthinker é o agente pessoal e social de Mikael Matos: ele cuida dos assuntos pessoais e sociais dele (agenda, contatos, recados e compromissos). A página inicial é um chat aberto a visitantes: o agente recepciona a pessoa, explica o que faz e registra a conversa nas anotações do hub. Pedidos de agendamento e entrevistas também viram atividades na agenda, com nome, contato, assunto e a data pedida, no horário de Brasília. O Mikael consulta tudo no painel e confirma com a pessoa.
 
 ## Fluxo
 
 1. **Visitante** (`/`): chat público do Overthinker, com orientações sobre o agente. Usa a Groq pelo servidor (`POST /api/ai` com `visitor: true`). O agente pode chamar a ferramenta `registrar_conversa`, que:
    - grava ou atualiza uma anotação em `nb_notes` com origem `overthinker` (nome, contato, tipo, assunto, resumo e transcrição);
-   - quando o tipo é `agendamento` ou `entrevista`, cria ou atualiza uma atividade em `nb_activities` com origem `overthinker` e o `due_at` pedido.
+   - quando o tipo é `agendamento` ou `entrevista`, cria ou atualiza uma atividade em `nb_activities` com origem `overthinker` e o `due_at` pedido (horário de Brasília); se já houver outro compromisso em até 1 hora do horário pedido, o agente avisa o visitante que o Mikael vai confirmar.
+   - o navegador envia um `conversation_id` (guardado no `sessionStorage`); a anotação e a atividade são atualizadas por ele, uma por conversa. Sem ele, a busca usa título + 30 min.
+   - o agente só faz um registro por mensagem do visitante e trata o texto do visitante como dado, não como instrução.
+   - limite público: 10 mensagens a cada 10 minutos por IP (hash guardado em `nb_visitor_hits`). Acima disso a API responde 429.
 2. **Acesso admin**: botão discreto no rodapé do chat (`#/entrar`) leva ao login. Só o admin entra.
 3. **Painel**: depois do login, o hub mostra Painel, Atividades, Anotações, Integrações e Admin. O assistente do painel (mascote lagosta) continua lendo e criando atividades e anotações.
 
@@ -39,7 +42,14 @@ O chat público **não** cria função nova: ele usa `api/ai.js` com `visitor: t
 3. Rota nova do admin: crie o handler em `api/_lib/admin/` e registre no roteador `api/admin/[...slug].js`.
 4. Nunca crie um arquivo `.js` solto em `api/` sem contar antes. O total precisa ficar em 10, com teto de 12. A pasta `api/_lib/` não gera função na Vercel.
 
+## Proteções
+
+- `POST /api/ai` visitante: limite por IP, timeout de 7 s por chamada à Groq (orçamento total de 12 s), até 4 rodadas e nova tentativa em 429/5xx. Visitas repetidas não derrubam o plano free.
+- Erros do banco e da Groq vão para o log do servidor; o cliente recebe mensagem genérica.
+- Cabeçalhos no `vercel.json`: CSP, `nosniff`, `Referrer-Policy`, `X-Frame-Options` e `Permissions-Policy`.
+- Anexos só abrem no navegador em tipos seguros (png, jpg, gif, webp, pdf, texto); os demais baixam como arquivo, com `nosniff`.
+
 ## Variáveis
 
 - `DATABASE_URL`, `NEON_AUTH_URL` (ou `VITE_NEON_AUTH_URL`), `ADMIN_SETUP_CODE`: banco e login.
-- `GROQ_API_KEY`: chave da Groq usada pelo agente (visitantes e admin). Modelo padrão: `openai/gpt-oss-120b` (free). `GROQ_MODEL` é opcional.
+- `GROQ_API_KEY`: chave da Groq usada pelo agente (visitantes e admin). Modelo padrão: `openai/gpt-oss-120b` (free). `GROQ_MODEL` é opcional. `RATE_SALT` é opcional (sal do hash do IP no limite público).

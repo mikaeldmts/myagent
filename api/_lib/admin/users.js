@@ -17,7 +17,8 @@ export default async function handler(req, res) {
         LIMIT 200`
       return json(res, 200, { users: rows })
     } catch (error) {
-      return json(res, 500, { error: error.message })
+      console.error('[admin/users] read failed', error)
+      return json(res, 500, { error: 'Falha ao falar com o banco agora. Tente de novo.' })
     }
   }
 

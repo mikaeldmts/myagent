@@ -21,7 +21,8 @@ export default async function handler(req, res) {
       return json(res, 409, { error: 'A conta admin já existe. Faça login.' })
     }
   } catch (error) {
-    return json(res, 500, { error: error.message || 'Falha ao ler o banco.' })
+    console.error('[setup] admin check failed', error)
+    return json(res, 500, { error: 'Falha ao ler o banco.' })
   }
 
   const expected = process.env.ADMIN_SETUP_CODE
@@ -57,6 +58,7 @@ export default async function handler(req, res) {
 
     return json(res, 201, { ok: true, email: ADMIN_EMAIL })
   } catch (error) {
-    return json(res, 500, { error: error.message || 'Falha ao criar a conta admin.' })
+    console.error('[setup] sign up failed', error)
+    return json(res, 500, { error: 'Falha ao criar a conta admin.' })
   }
 }

@@ -39,6 +39,7 @@ export default async function handler(req, res) {
 
     return methodNotAllowed(res, ['GET', 'POST', 'DELETE'])
   } catch (error) {
-    return json(res, 500, { error: error.message })
+    console.error('[admin/keys] failed', error)
+    return json(res, 500, { error: 'Falha ao falar com o banco agora. Tente de novo.' })
   }
 }

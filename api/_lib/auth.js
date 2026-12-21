@@ -101,9 +101,10 @@ export async function requireAdmin(req) {
     }
     return { user }
   } catch (error) {
+    console.error('[auth] session check failed', error)
     return {
       status: 500,
-      error: error.message || 'Falha ao validar a sessão.',
+      error: 'Falha ao validar a sessão.',
       diag: { step: 'query' },
     }
   }
@@ -128,7 +129,8 @@ export async function requireApiKey(req) {
     await sql`UPDATE public.nb_api_keys SET last_used_at = now() WHERE id = ${record.id}`
     return { key: record }
   } catch (error) {
-    return { error: error.message || 'Falha ao validar a chave.', status: 500 }
+    console.error('[auth] key check failed', error)
+    return { error: 'Falha ao validar a chave.', status: 500 }
   }
 }
 

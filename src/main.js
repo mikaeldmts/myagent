@@ -42,12 +42,13 @@ const FMT_TODAY = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'nume
 
 const AI_STORE = 'nb_ai_messages'
 const CHAT_STORE = 'nb_ot_chat'
+const CONVO_STORE = 'nb_ot_convo'
 
 const OT_INITIAL = {
   role: 'assistant',
   greeting: true,
   content:
-    'Olá! Eu sou o **Overthinker**, o agente pessoal do Mikael.\n\nPosso receber o seu recado, anotar pedidos de agendamento e entrevistas e deixar tudo registrado para o Mikael consultar e ajustar a agenda dele.\n\nMe conte o que você precisa.',
+    'Olá! Eu sou o **Overthinker**, o agente pessoal e social do Mikael.\n\nCuido dos assuntos pessoais e sociais dele: agenda, contatos, recados e compromissos. Posso anotar o seu pedido de agendamento ou entrevista e deixar tudo registrado para o Mikael.\n\nMe conte o que você precisa.',
 }
 
 const OT_SUGGESTIONS = [
@@ -102,6 +103,31 @@ function saveChatMessages() {
   } catch {
     // Storage can be full or blocked; the chat still works in memory.
   }
+}
+
+function loadConversationId() {
+  try {
+    let id = sessionStorage.getItem(CONVO_STORE) || ''
+    if (!/^[a-zA-Z0-9_-]{8,64}$/.test(id)) {
+      id =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `ot-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+      sessionStorage.setItem(CONVO_STORE, id)
+    }
+    return id
+  } catch {
+    return ''
+  }
+}
+
+function newConversationId() {
+  try {
+    sessionStorage.removeItem(CONVO_STORE)
+  } catch {
+    // Storage can be blocked; the server falls back to title matching.
+  }
+  return loadConversationId()
 }
 
 function loadAiMessages() {
@@ -250,7 +276,7 @@ function render() {
       bindLogin()
       return
     }
-    document.title = 'Overthinker — Agente pessoal de Mikael'
+    document.title = 'Overthinker — meu agente pessoal e social'
     app.innerHTML = chatPageHTML()
     bindChatPage()
   } else {
@@ -430,7 +456,7 @@ function loginHTML() {
     <form class="login-card" id="login-form" novalidate>
       <div class="brand">
         <span class="brand-mark">${orbSVG(24)}</span>
-        <span class="brand-text"><strong>Overthinker</strong><small>Agente pessoal de Mikael</small></span>
+        <span class="brand-text"><strong>Overthinker</strong><small>Meu agente pessoal e social</small></span>
       </div>
       <div class="login-head">
         <h1>Acesso administrativo</h1>
@@ -2233,8 +2259,8 @@ function aboutHTML() {
   <section class="ot-info" aria-label="Sobre o Overthinker">
     <article class="ot-info-card">
       <span class="ot-info-tag">01 · O que é</span>
-      <h2>Meu agente pessoal</h2>
-      <p>Eu sou Mikael Matos. O Overthinker é o meu agente pessoal, e esta página é o canal direto para falar com ele, sem login e sem instalar nada.</p>
+      <h2>Meu agente pessoal e social</h2>
+      <p>Eu sou Mikael Matos. O Overthinker é o meu agente pessoal e social: ele cuida da minha agenda, dos meus contatos, das minhas anotações e dos meus compromissos. Esta página é o canal direto para falar com ele, sem login e sem instalar nada.</p>
     </article>
     <article class="ot-info-card">
       <span class="ot-info-tag">02 · O que faz</span>
@@ -2244,10 +2270,10 @@ function aboutHTML() {
     <article class="ot-info-card">
       <span class="ot-info-tag">03 · Como usar</span>
       <h2>Fale o que você precisa</h2>
-      <p>Para agendar algo, diga o nome, o melhor contato, o assunto e a data ou o horário que prefere. O Overthinker marca o horário na minha agenda e eu confirmo com você pelo contato informado.</p>
+      <p>Para agendar algo, diga o nome, o melhor contato, o assunto e a data ou o horário que prefere. Meu agente registra o horário na minha agenda e eu entro em contato para confirmar.</p>
     </article>
   </section>
-  <p class="ot-info-hint">As conversas são registradas nas minhas anotações com a origem <code>overthinker</code>. Evite enviar dados sensíveis.</p>`
+  <p class="ot-info-hint">Meu agente registra as conversas nas minhas anotações com a origem <code>overthinker</code>. Evite enviar dados sensíveis.</p>`
 }
 
 function chatHeroHTML() {
@@ -2256,7 +2282,7 @@ function chatHeroHTML() {
     <div class="overthinker-hero-orb">${orbSVG(54, state.chatBusy)}</div>
     <span class="ot-hero-path" aria-hidden="true">overthinker@nb:~$ session --start</span>
     <h2>Olá, eu sou o Overthinker</h2>
-    <p class="overthinker-hero-sub">Sou o agente pessoal do Mikael. Recebo você, anoto o seu pedido e organizo a agenda dele. Quer marcar uma entrevista, pedir um horário ou deixar um recado? Fale comigo.</p>
+    <p class="overthinker-hero-sub">Sou o agente pessoal e social do Mikael. Cuido da agenda, dos contatos e dos recados dele. Quer marcar uma entrevista, pedir um horário ou deixar uma mensagem? Fale comigo.</p>
     <div class="overthinker-suggestions">
       ${OT_SUGGESTIONS.map(
         (prompt, index) =>
@@ -2278,7 +2304,7 @@ function chatMsgHTML(message, index) {
     body = `<p class="ot-type-line">${esc(message.content).replace(/\n/g, '<br>')}</p>`
   }
   const badge = isBot && message.registered
-    ? '<span class="overthinker-tool-badge">conversa registrada para o Mikael</span>'
+    ? `<span class="overthinker-tool-badge">${message.scheduled ? 'Meu agente registrou a informação na agenda; eu entrarei em contato' : 'Meu agente registrou a sua informação; eu entrarei em contato'}</span>`
     : ''
   return `<div class="overthinker-msg ${isBot ? 'assistant' : 'user'}">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
 }
@@ -2300,6 +2326,11 @@ function chatHistoryHTML() {
       : '',
     state.chatError ? `<div class="overthinker-error" role="alert">${esc(state.chatError)}</div>` : '',
   ].join('')
+}
+
+function announce(text) {
+  const node = document.querySelector('#ot-status')
+  if (node) node.textContent = String(text || '').slice(0, 600)
 }
 
 function paintChat() {
@@ -2373,22 +2404,25 @@ async function sendVisitor(question) {
       .map((item) => ({ role: item.role, content: item.content }))
     const data = await callApi('/api/ai', '', {
       method: 'POST',
-      body: JSON.stringify({ visitor: true, messages: history }),
+      body: JSON.stringify({ visitor: true, conversation_id: loadConversationId(), messages: history }),
     })
     state.chatMessages.push({
       role: 'assistant',
       content: String(data.reply || 'Sem resposta agora. Tente de novo.'),
       registered: Boolean(data.registered),
+      scheduled: Boolean(data.scheduled),
     })
     saveChatMessages()
     state.chatBusy = false
     const liveButton = document.querySelector('#ot-send')
     if (liveButton) liveButton.disabled = false
+    announce(data.reply || '')
     startTyping(state.chatMessages.length - 1)
   } catch (err) {
     state.chatBusy = false
     state.chatError = err && err.message ? err.message : 'Não consegui falar com o Overthinker agora. Tente de novo.'
     paintChat()
+    announce(state.chatError)
   } finally {
     const liveInput = document.querySelector('#ot-input')
     if (liveInput) {
@@ -2409,7 +2443,7 @@ function chatPageHTML() {
       <header class="ot-rail">
         <div class="ot-rail-brand">
           <span class="ot-rail-mark">${orbSVG(22)}</span>
-          <span class="ot-rail-text"><strong>Overthinker</strong><small>agente pessoal · mikael matos</small></span>
+                      <span class="ot-rail-text"><strong>Overthinker</strong><small>agente pessoal e social · mikael matos</small></span>
         </div>
         <div class="ot-rail-right">
           <a class="ot-portfolio-link" href="https://datazeromi.vercel.app/" target="_blank" rel="noopener noreferrer">visite meu portfólio <span aria-hidden="true">↗</span></a>
@@ -2430,16 +2464,17 @@ function chatPageHTML() {
               <div class="overthinker-title-wrap">
                 <div class="overthinker-title-row">
                   <h3>Overthinker</h3>
-                  <span class="overthinker-chip">AI · Agente pessoal</span>
+                  <span class="overthinker-chip">AI · Agente pessoal e social</span>
                 </div>
-                <p>Recepciona visitantes · registra pedidos para o Mikael</p>
+                <p>Meu agente: agenda, contatos e recados</p>
               </div>
             </div>
             <div class="overthinker-header-actions">
               <button type="button" class="overthinker-icon-btn" id="ot-reset" title="Reiniciar conversa" aria-label="Reiniciar conversa" hidden>${icon('refresh')}</button>
             </div>
           </header>
-          <div class="overthinker-messages" id="ot-messages" aria-live="polite"></div>
+          <div class="overthinker-messages" id="ot-messages"></div>
+          <p class="ot-sr" id="ot-status" role="status" aria-live="polite"></p>
           <form class="overthinker-input-bar" id="ot-form">
             <span class="ot-input-prompt" aria-hidden="true"><b>visitor</b>@nb:~$</span>
             <textarea id="ot-input" rows="1" maxlength="800" placeholder="Mensagem para o Overthinker" aria-label="Mensagem para o Overthinker"></textarea>
@@ -2486,6 +2521,7 @@ function bindChatPage() {
       state.chatMessages = [OT_INITIAL]
       state.chatError = ''
       state.chatBusy = false
+      newConversationId()
       saveChatMessages()
       render()
     })

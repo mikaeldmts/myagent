@@ -18,6 +18,7 @@ export default async function handler(req, res) {
   try {
     await sendAttachment(res, id)
   } catch (error) {
-    return json(res, 500, { error: error.message })
+    console.error('[files] failed', error)
+    return json(res, 500, { error: 'Não consegui abrir o anexo agora. Tente de novo.' })
   }
 }
