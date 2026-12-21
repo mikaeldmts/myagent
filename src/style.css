@@ -2925,49 +2925,6 @@ details.endpoint {
   color: #cfcfcf;
 }
 
-.overthinker-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 6px;
-  max-width: 720px;
-}
-
-.overthinker-suggestion-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  text-align: left;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(240, 240, 240, 0.14);
-  background: rgba(240, 240, 240, 0.03);
-  color: #dcdcdc;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  line-height: 1.35;
-  cursor: pointer;
-  transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
-}
-
-.overthinker-suggestion-chip::before {
-  content: ">";
-  color: rgba(52, 211, 153, 0.85);
-}
-
-.overthinker-suggestion-chip:hover {
-  border-color: rgba(52, 211, 153, 0.4);
-  background: rgba(52, 211, 153, 0.09);
-  color: #f0f0f0;
-}
-
-.ot-chip-key {
-  color: rgba(240, 240, 240, 0.55);
-  font-size: 0.58rem;
-  letter-spacing: 0.05em;
-}
-
 /* Processando --------------------------------------------------- */
 
 .overthinker-thinking {
@@ -3137,67 +3094,6 @@ details.endpoint {
   cursor: not-allowed;
 }
 
-/* Orientações --------------------------------------------------- */
-
-.ot-info {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.ot-info-card {
-  padding: 18px 20px;
-  border-radius: 14px;
-  background: rgba(16, 16, 16, 0.72);
-  border: 1px solid var(--line);
-  transition: border-color var(--transition);
-}
-
-.ot-info-card:hover {
-  border-color: var(--line-hover);
-}
-
-.ot-info-tag {
-  display: inline-block;
-  margin-bottom: 10px;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--emerald);
-}
-
-.ot-info-card h2 {
-  margin: 0 0 6px;
-  font-size: 0.98rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--text);
-}
-
-.ot-info-card p {
-  margin: 0;
-  font-size: 0.86rem;
-  line-height: 1.65;
-  color: #c9c9c9;
-}
-
-.ot-info-hint {
-  margin: -4px auto 0;
-  max-width: 640px;
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  line-height: 1.6;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-}
-
-.ot-info-hint code {
-  font-family: var(--font-mono);
-  color: var(--emerald);
-}
-
 /* Rodapé discreto com o acesso admin ---------------------------- */
 
 .ot-foot {
@@ -3234,7 +3130,6 @@ details.endpoint {
   .ot-page { padding: 14px 12px 22px; }
   .ot-shell { gap: 14px; }
   .ot-panel { height: calc(100dvh - 200px); min-height: 440px; }
-  .ot-info { grid-template-columns: 1fr; }
   .overthinker-header { padding: 12px 14px; }
 }
 

@@ -67,12 +67,6 @@ const I18N = {
     pausedDefault: 'O chat com o Overthinker está pausado no momento. Volte mais tarde.',
     greeting:
       'Olá! Eu sou o **Overthinker**, o agente pessoal e social do Mikael.\n\nCuido da agenda, dos contatos e dos recados dele, sempre com atenção. Pode me contar o que você precisa: anoto o seu pedido de agendamento, entrevista ou recado, e o Mikael mesmo responde pelo contato que você informar.\n\nFique à vontade para começar.',
-    suggestions: [
-      'Quero agendar uma conversa com o Mikael',
-      'Quero propor uma entrevista',
-      'Como funciona o Overthinker?',
-      'Quero deixar um recado para o Mikael',
-    ],
     helloTitle: 'Olá, eu sou o Overthinker',
     heroSub:
       'Oi! Sou o agente pessoal e social do Mikael. Cuido da agenda, dos contatos e dos recados dele. Quer marcar uma conversa, propor uma entrevista ou deixar uma mensagem? Fique à vontade para falar comigo.',
@@ -81,26 +75,6 @@ const I18N = {
     thinking: 'processando sua mensagem',
     fallbackReply: 'Sem resposta agora. Tente de novo.',
     errorDefault: 'Não consegui falar com o Overthinker agora. Tente de novo.',
-    aboutAria: 'Sobre o Overthinker',
-    aboutCards: [
-      {
-        tag: '01 · O que é',
-        title: 'Meu agente pessoal e social',
-        body: 'Eu sou Mikael Matos. O Overthinker é o meu agente pessoal e social: ele me ajuda a cuidar da agenda, dos contatos e dos compromissos do dia a dia, inclusive os sociais. Esta página é o canal direto para falar com ele, sem login e sem instalar nada.',
-      },
-      {
-        tag: '02 · O que faz',
-        title: 'Meu agente recebe, anota e organiza',
-        body: 'Ele recepciona quem chega e registra cada conversa nas minhas anotações. Pedidos de agendamento e entrevistas viram atividades na minha agenda, com nome, contato, assunto e o horário que a pessoa preferir.',
-      },
-      {
-        tag: '03 · Como usar',
-        title: 'Fale o que você precisa',
-        body: 'Para marcar algo, conte o nome, o melhor contato, o assunto e a data ou o horário que prefere. Meu agente já anota o horário na minha agenda, e eu mesmo respondo para confirmar os detalhes.',
-      },
-    ],
-    aboutHint:
-      'Meu agente registra as conversas nas minhas anotações com a origem <code>overthinker</code>. Evite enviar dados sensíveis.',
     adminLink: 'acesso admin',
     langAria: 'Idioma da página',
   },
@@ -123,12 +97,6 @@ const I18N = {
     pausedDefault: 'The chat with Overthinker is paused right now. Come back later.',
     greeting:
       "Hi! I am the **Overthinker**, Mikael's personal and social agent.\n\nI take care of his schedule, contacts and messages, always with care. Tell me what you need: I note your request for a meeting, an interview or a message, and Mikael himself replies through the contact you give.\n\nFeel free to start.",
-    suggestions: [
-      'I want to schedule a talk with Mikael',
-      'I want to propose an interview',
-      'How does Overthinker work?',
-      'I want to leave a message for Mikael',
-    ],
     helloTitle: 'Hi, I am the Overthinker',
     heroSub:
       "Hi! I am Mikael's personal and social agent. I take care of his schedule, contacts and messages. Want to schedule a talk, propose an interview or leave a message? Feel free to talk to me.",
@@ -137,26 +105,6 @@ const I18N = {
     thinking: 'processing your message',
     fallbackReply: 'No reply right now. Try again.',
     errorDefault: 'I could not talk to the Overthinker now. Try again.',
-    aboutAria: 'About Overthinker',
-    aboutCards: [
-      {
-        tag: '01 · What it is',
-        title: 'My personal and social agent',
-        body: 'I am Mikael Matos. The Overthinker is my personal and social agent: it helps me take care of my schedule, contacts and day-to-day commitments, including social ones. This page is the direct channel to talk to it, with no login and nothing to install.',
-      },
-      {
-        tag: '02 · What it does',
-        title: 'My agent receives, notes and organizes',
-        body: 'It welcomes visitors and records every conversation in my notes. Meeting requests and interviews become activities in my schedule, with name, contact, subject and the time the person prefers.',
-      },
-      {
-        tag: '03 · How to use',
-        title: 'Tell me what you need',
-        body: 'To book something, give your name, the best contact, the subject and the date or time you prefer. My agent notes the time in my schedule, and I reply myself to confirm the details.',
-      },
-    ],
-    aboutHint:
-      'My agent records conversations in my notes with the source <code>overthinker</code>. Avoid sending sensitive data.',
     adminLink: 'admin access',
     langAria: 'Page language',
   },
@@ -2493,23 +2441,6 @@ function stopTyping() {
   state.chatTyping = null
 }
 
-function aboutHTML() {
-  const cards = (t('aboutCards') || [])
-    .map(
-      (card) => `
-    <article class="ot-info-card">
-      <span class="ot-info-tag">${esc(card.tag)}</span>
-      <h2>${esc(card.title)}</h2>
-      <p>${esc(card.body)}</p>
-    </article>`,
-    )
-    .join('')
-  return `
-  <section class="ot-info" aria-label="${esc(t('aboutAria'))}">${cards}
-  </section>
-  <p class="ot-info-hint">${t('aboutHint')}</p>`
-}
-
 function langSwitchHTML() {
   return `<div class="ot-lang-switch" role="group" aria-label="${esc(t('langAria'))}">
             ${LANGS.map(
@@ -2545,14 +2476,6 @@ function chatHeroHTML() {
     <div class="overthinker-hero-orb">${orbSVG(54, state.chatBusy)}</div>
     <h2>${esc(t('helloTitle'))}</h2>
     <p class="overthinker-hero-sub">${esc(t('heroSub'))}</p>
-    <div class="overthinker-suggestions">
-      ${(t('suggestions') || [])
-        .map(
-          (prompt, index) =>
-            `<button type="button" class="overthinker-suggestion-chip" data-ask="${esc(prompt)}"><span class="ot-chip-key">${String(index + 1).padStart(2, '0')}</span>${esc(prompt)}</button>`,
-        )
-        .join('')}
-    </div>
   </div>`
 }
 
@@ -2753,7 +2676,6 @@ function chatPageHTML() {
           </div>`}
         </div>
       </section>
-      ${aboutHTML()}
       <footer class="ot-foot"><a class="admin-access-link" href="#/entrar">${esc(t('adminLink'))}</a></footer>
     </div>
   </div>`
@@ -2800,10 +2722,6 @@ function bindChatPage() {
 
   document.querySelectorAll('.ot-lang-switch [data-lang]').forEach((button) => {
     button.addEventListener('click', () => setLang(button.dataset.lang))
-  })
-
-  document.querySelectorAll('#ot-messages [data-ask]').forEach((chip) => {
-    chip.addEventListener('click', () => sendVisitor(chip.dataset.ask))
   })
 
   if (input && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches) {
