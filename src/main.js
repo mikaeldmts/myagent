@@ -2468,7 +2468,7 @@ function chatPageHTML() {
           <div class="overthinker-messages" id="ot-messages"></div>
           <p class="ot-sr" id="ot-status" role="status" aria-live="polite"></p>
           <form class="overthinker-input-bar" id="ot-form">
-            <textarea id="ot-input" rows="1" maxlength="800" placeholder="Escreva sua mensagem para o Overthinker" aria-label="Mensagem para o Overthinker"></textarea>
+            <textarea id="ot-input" rows="1" maxlength="800" placeholder="Escreva sua mensagem" aria-label="Mensagem para o Overthinker"></textarea>
             <button type="submit" class="overthinker-send-btn" id="ot-send" aria-label="Enviar mensagem">${icon('up')}</button>
           </form>
         </div>
