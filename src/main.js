@@ -2280,7 +2280,6 @@ function chatHeroHTML() {
   return `
   <div class="overthinker-hero">
     <div class="overthinker-hero-orb">${orbSVG(54, state.chatBusy)}</div>
-    <span class="ot-hero-path" aria-hidden="true">overthinker@nb:~$ session --start</span>
     <h2>Olá, eu sou o Overthinker</h2>
     <p class="overthinker-hero-sub">Oi! Sou o agente pessoal e social do Mikael. Cuido da agenda, dos contatos e dos recados dele. Quer marcar uma conversa, propor uma entrevista ou deixar uma mensagem? Fique à vontade para falar comigo.</p>
     <div class="overthinker-suggestions">
@@ -2370,7 +2369,9 @@ function startTyping(index) {
     }
     state.chatTyping.shown = full.slice(0, pos)
     node.textContent = state.chatTyping.shown
-    if (list) list.scrollTop = list.scrollHeight
+    if (list && list.scrollHeight - list.scrollTop - list.clientHeight < 120) {
+      list.scrollTop = list.scrollHeight
+    }
     if (pos >= full.length) {
       stopTyping()
       paintChat()
@@ -2443,30 +2444,21 @@ function chatPageHTML() {
       <header class="ot-rail">
         <div class="ot-rail-brand">
           <span class="ot-rail-mark">${orbSVG(22)}</span>
-                      <span class="ot-rail-text"><strong>Overthinker</strong><small>agente pessoal e social · mikael matos</small></span>
+          <span class="ot-rail-text"><strong>Overthinker</strong><small>agente pessoal e social · mikael matos</small></span>
         </div>
         <div class="ot-rail-right">
           <a class="ot-portfolio-link" href="https://datazeromi.vercel.app/" target="_blank" rel="noopener noreferrer">visite meu portfólio <span aria-hidden="true">↗</span></a>
-          <span class="ot-rail-meta">${state.health?.ok ? 'online' : 'standby'} · groq</span>
         </div>
       </header>
       ${state.notice ? `<p class="form-success ot-notice">${esc(state.notice)}</p>` : ''}
-      <section class="ot-panel ot-terminal" id="ot-panel" aria-label="Chat com o Overthinker">
+      <section class="ot-panel" id="ot-panel" aria-label="Chat com o Overthinker">
         <div class="ot-body">
-          <div class="ot-term-bar" aria-hidden="true">
-            <span class="ot-term-lights"><i></i><i></i><i></i></span>
-            <span class="ot-term-path">visitor@nb:~$ overthinker --live</span>
-            <span class="ot-term-tty">TTY·01</span>
-          </div>
           <header class="overthinker-header">
             <div class="overthinker-brand">
               <div class="overthinker-header-orb">${orbSVG(26, state.chatBusy)}</div>
               <div class="overthinker-title-wrap">
-                <div class="overthinker-title-row">
-                  <h3>Overthinker</h3>
-                  <span class="overthinker-chip">AI · Agente pessoal e social</span>
-                </div>
-                <p>Meu agente: agenda, contatos e recados</p>
+                <h3>Overthinker</h3>
+                <p>agente pessoal e social do Mikael</p>
               </div>
             </div>
             <div class="overthinker-header-actions">
@@ -2476,8 +2468,7 @@ function chatPageHTML() {
           <div class="overthinker-messages" id="ot-messages"></div>
           <p class="ot-sr" id="ot-status" role="status" aria-live="polite"></p>
           <form class="overthinker-input-bar" id="ot-form">
-            <span class="ot-input-prompt" aria-hidden="true"><b>visitor</b>@nb:~$</span>
-            <textarea id="ot-input" rows="1" maxlength="800" placeholder="Mensagem para o Overthinker" aria-label="Mensagem para o Overthinker"></textarea>
+            <textarea id="ot-input" rows="1" maxlength="800" placeholder="Escreva sua mensagem para o Overthinker" aria-label="Mensagem para o Overthinker"></textarea>
             <button type="submit" class="overthinker-send-btn" id="ot-send" aria-label="Enviar mensagem">${icon('up')}</button>
           </form>
         </div>
@@ -2622,44 +2613,5 @@ window.addEventListener('nb:unauthorized', () => {
   render()
 })
 
-/* Keeps page scroll and the chat's internal scroll from fighting each other:
-   the chat scrolls on its own, and when it reaches the end the wheel moves the page. */
-function isolateChatScroll() {
-  document.addEventListener(
-    'wheel',
-    (event) => {
-      const messages = document.querySelector('#ot-messages')
-      if (!messages || !messages.contains(event.target)) return
-      const availableDown = messages.scrollHeight - messages.scrollTop - messages.clientHeight
-      const availableUp = messages.scrollTop
-      const scrollingDown = event.deltaY > 0
-      const delta = event.deltaY
-      event.preventDefault()
-      event.stopPropagation()
-      if (scrollingDown) {
-        if (availableDown > 0) {
-          const move = Math.min(delta, availableDown)
-          messages.scrollTop += move
-          const rest = delta - move
-          if (rest > 0) window.scrollBy(0, rest)
-        } else {
-          window.scrollBy(0, delta)
-        }
-      } else {
-        if (availableUp > 0) {
-          const move = Math.max(delta, -availableUp)
-          messages.scrollTop += move
-          const rest = delta - move
-          if (rest < 0) window.scrollBy(0, rest)
-        } else {
-          window.scrollBy(0, delta)
-        }
-      }
-    },
-    { passive: false }
-  )
-}
-
 blockZoom()
-isolateChatScroll()
 init()

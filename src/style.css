@@ -2521,15 +2521,6 @@ details.endpoint {
   min-width: 0;
 }
 
-.ot-rail-meta {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(52, 211, 153, 0.85);
-  white-space: nowrap;
-}
-
 .ot-portfolio-link {
   display: inline-flex;
   align-items: center;
@@ -2564,13 +2555,11 @@ details.endpoint {
 
 .ot-panel {
   width: 100%;
-  height: clamp(500px, calc(100dvh - 250px), 760px);
-  border-radius: 12px;
-  background: rgba(8, 8, 8, 0.9);
-  border: 1px solid rgba(52, 211, 153, 0.22);
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.6),
-    0 24px 60px -28px rgba(0, 0, 0, 0.85);
+  height: clamp(480px, calc(100dvh - 240px), 720px);
+  border-radius: 16px;
+  background: rgba(9, 9, 9, 0.92);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px -32px rgba(0, 0, 0, 0.85);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -2584,74 +2573,10 @@ details.endpoint {
   min-height: 0;
 }
 
-.ot-terminal {
-  position: relative;
-  font-family: var(--font-mono);
-  background: rgba(7, 7, 7, 0.94);
-}
-
-.ot-terminal::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.026) 0 1px, transparent 1px 3px);
-  opacity: 0.55;
-}
-
-.ot-terminal > .ot-body {
-  position: relative;
-  z-index: 2;
-}
-
-.ot-term-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  background: linear-gradient(180deg, rgba(32, 32, 32, 0.96), rgba(12, 12, 12, 0.97));
-  border-bottom: 1px solid rgba(52, 211, 153, 0.18);
-  font-size: 0.62rem;
-  color: rgba(226, 226, 226, 0.86);
-  letter-spacing: 0.02em;
-}
-
-.ot-term-lights {
-  display: inline-flex;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.ot-term-lights i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(240, 240, 240, 0.2);
-}
-
-.ot-term-lights i:nth-child(1) { background: #f87171; }
-.ot-term-lights i:nth-child(2) { background: #fbbf24; }
-.ot-term-lights i:nth-child(3) { background: #34d399; }
-
-.ot-term-path {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.ot-term-tty {
-  margin-left: auto;
-  flex-shrink: 0;
-  color: rgba(52, 211, 153, 0.75);
-  letter-spacing: 0.08em;
-}
-
 .overthinker-header {
-  padding: 12px 14px;
-  background: rgba(10, 10, 10, 0.94);
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.12);
+  padding: 12px 16px;
+  background: rgba(11, 11, 11, 0.96);
+  border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2679,52 +2604,29 @@ details.endpoint {
 
 .overthinker-title-wrap { min-width: 0; }
 
-.overthinker-title-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-
-.overthinker-title-row h3 {
+.overthinker-title-wrap h3 {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text);
 }
 
-.overthinker-title-row h3::before {
+.overthinker-title-wrap h3::before {
   content: "$ ";
-  color: #34d399;
+  color: var(--emerald);
 }
 
 .overthinker-title-wrap p {
   margin: 2px 0 0;
   font-family: var(--font-mono);
   font-size: 0.68rem;
-  color: #cfcfcf;
+  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.overthinker-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: rgba(52, 211, 153, 0.08);
-  border: 1px solid rgba(52, 211, 153, 0.4);
-  color: #6ee7b7;
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .overthinker-header-actions {
@@ -2735,9 +2637,9 @@ details.endpoint {
 }
 
 .overthinker-icon-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 4px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.04);
   color: var(--muted);
@@ -2793,16 +2695,15 @@ details.endpoint {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
   touch-action: pan-y;
   scrollbar-gutter: stable;
-  padding: 14px 12px;
+  padding: 16px 14px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
   background:
-    radial-gradient(120% 90% at 50% 0%, rgba(52, 211, 153, 0.05), transparent 60%),
-    rgba(5, 5, 5, 0.76);
+    radial-gradient(120% 90% at 50% 0%, rgba(52, 211, 153, 0.04), transparent 60%),
+    rgba(5, 5, 5, 0.6);
 }
 
 .overthinker-messages::-webkit-scrollbar { width: 4px; }
@@ -2815,8 +2716,8 @@ details.endpoint {
 .overthinker-msg {
   max-width: 100%;
   align-self: stretch;
-  padding: 8px 11px;
-  border-radius: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
   border: 1px solid rgba(240, 240, 240, 0.08);
   border-left: 2px solid rgba(240, 240, 240, 0.3);
   background: rgba(240, 240, 240, 0.022);
@@ -2961,9 +2862,9 @@ details.endpoint {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 10px;
+  gap: 12px;
   margin: auto 0;
-  padding: 16px 4px;
+  padding: 20px 8px;
 }
 
 .overthinker-hero-orb {
@@ -2978,13 +2879,6 @@ details.endpoint {
   box-shadow: 0 18px 40px -20px rgba(240, 240, 240, 0.6);
 }
 
-.ot-hero-path {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.02em;
-  color: rgba(52, 211, 153, 0.82);
-}
-
 .overthinker-hero h2 {
   margin: 0;
   font-family: var(--font-mono);
@@ -2997,11 +2891,11 @@ details.endpoint {
 
 .overthinker-hero-sub {
   margin: 0;
-  max-width: 580px;
+  max-width: 560px;
   font-family: var(--font-mono);
-  font-size: 0.86rem;
-  line-height: 1.6;
-  color: #e6e6e6;
+  font-size: 0.84rem;
+  line-height: 1.65;
+  color: #cfcfcf;
 }
 
 .overthinker-suggestions {
@@ -3018,11 +2912,11 @@ details.endpoint {
   align-items: center;
   gap: 7px;
   text-align: left;
-  padding: 7px 11px;
-  border-radius: 4px;
-  border: 1px solid rgba(240, 240, 240, 0.24);
-  background: rgba(240, 240, 240, 0.05);
-  color: #e8e8e8;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(240, 240, 240, 0.14);
+  background: rgba(240, 240, 240, 0.03);
+  color: #dcdcdc;
   font-family: var(--font-mono);
   font-size: 0.72rem;
   line-height: 1.35;
@@ -3108,29 +3002,19 @@ details.endpoint {
 .overthinker-input-bar {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 10px 12px;
-  background: rgba(6, 6, 6, 0.97);
-  border-top: 1px dashed rgba(52, 211, 153, 0.24);
+  gap: 8px;
+  padding: 12px 14px;
+  background: rgba(8, 8, 8, 0.97);
+  border-top: 1px solid var(--line);
 }
-
-.ot-input-prompt {
-  flex-shrink: 0;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  color: rgba(255, 255, 255, 0.68);
-  white-space: nowrap;
-}
-
-.ot-input-prompt b { font-weight: 600; color: #34d399; }
 
 .overthinker-input-bar textarea {
   flex: 1;
   min-width: 0;
-  min-height: 38px;
+  min-height: 40px;
   max-height: 96px;
-  padding: 9px 12px;
-  border-radius: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
   border: 1px solid rgba(240, 240, 240, 0.14);
   background: rgba(0, 0, 0, 0.55);
   color: #ffffff;
@@ -3157,7 +3041,7 @@ details.endpoint {
 .overthinker-send-btn {
   width: 40px;
   height: 40px;
-  border-radius: 4px;
+  border-radius: 8px;
   border: 1px solid rgba(52, 211, 153, 0.38);
   background: rgba(52, 211, 153, 0.12);
   color: #a7f3d0;
@@ -3185,50 +3069,55 @@ details.endpoint {
 .ot-info {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .ot-info-card {
-  padding: 16px 18px;
-  border-radius: 12px;
-  background: rgba(24, 24, 24, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(16px) saturate(1.1);
-  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: rgba(16, 16, 16, 0.72);
+  border: 1px solid var(--line);
+  transition: border-color var(--transition);
+}
+
+.ot-info-card:hover {
+  border-color: var(--line-hover);
 }
 
 .ot-info-tag {
   display: inline-block;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-size: 0.62rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #6ee7b7;
+  color: var(--emerald);
 }
 
 .ot-info-card h2 {
   margin: 0 0 6px;
-  font-size: 1.04rem;
+  font-size: 0.98rem;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #ffffff;
+  color: var(--text);
 }
 
 .ot-info-card p {
   margin: 0;
-  font-size: 0.88rem;
-  line-height: 1.6;
-  color: #dcdcdc;
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: #c9c9c9;
 }
 
 .ot-info-hint {
-  margin: -4px 0 0;
+  margin: -4px auto 0;
+  max-width: 640px;
   text-align: center;
   font-family: var(--font-mono);
   font-size: 0.68rem;
+  line-height: 1.6;
   letter-spacing: 0.02em;
-  color: #b0b0b0;
+  color: var(--muted);
 }
 
 .ot-info-hint code {
@@ -3270,27 +3159,18 @@ details.endpoint {
 
 @media (max-width: 860px) {
   .ot-page { padding: 14px 12px 22px; }
-  .ot-panel { height: calc(100dvh - 210px); min-height: 460px; }
+  .ot-shell { gap: 14px; }
+  .ot-panel { height: calc(100dvh - 200px); min-height: 440px; }
   .ot-info { grid-template-columns: 1fr; }
-  .ot-rail-meta { display: none; }
-}
-
-@media (min-width: 861px) {
-  .ot-panel {
-    position: sticky;
-    top: 20px;
-    align-self: flex-start;
-  }
+  .overthinker-header { padding: 12px 14px; }
 }
 
 @media (max-width: 520px) {
   .ot-portfolio-link { padding: 5px 9px; font-size: 0.56rem; }
   .ot-rail-text small { display: none; }
-  .overthinker-input-bar { flex-wrap: wrap; }
-  .ot-input-prompt { width: 100%; }
   .overthinker-input-bar textarea { font-size: 16px; }
   .overthinker-hero-orb { width: 64px; height: 64px; border-radius: 8px; }
-  .ot-panel { height: calc(100dvh - 190px); min-height: 420px; }
+  .ot-panel { height: calc(100dvh - 180px); min-height: 420px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
