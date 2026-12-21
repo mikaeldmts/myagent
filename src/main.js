@@ -1,7 +1,6 @@
 import './style.css'
 import { authClient, authConfigured } from './auth.js'
 import { health, callApi } from './api.js'
-import { startParticles } from './particles.js'
 
 const ADMIN_EMAIL = 'mikaelmatos.adm@gmail.com'
 
@@ -2588,5 +2587,4 @@ window.addEventListener('nb:unauthorized', () => {
 })
 
 blockZoom()
-startParticles(document.querySelector('#particles'))
 init()
