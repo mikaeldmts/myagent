@@ -98,8 +98,8 @@ body {
   background-attachment: fixed;
   font-family: inherit;
   line-height: 1.5;
-  overflow-x: hidden;
-  overscroll-behavior-y: none;
+  /* Sem overflow/overscroll aqui: o body não pode virar um contêiner de rolagem,
+     senão o scroll do mouse deixa de rolar a página. O html já cuida disso. */
   touch-action: pan-x pan-y;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
