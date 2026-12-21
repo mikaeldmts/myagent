@@ -27,6 +27,8 @@ const ICONS = {
   arrow: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l2 2M15 8l2 2"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  up: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
 }
 
 function icon(name) {
@@ -40,6 +42,68 @@ const FMT_WEEK = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' })
 const FMT_TODAY = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 
 const AI_STORE = 'nb_ai_messages'
+const CHAT_STORE = 'nb_ot_chat'
+
+const OT_INITIAL = {
+  role: 'assistant',
+  greeting: true,
+  content:
+    'Olá! Eu sou o **Overthinker**, o agente pessoal do Mikael.\n\nPosso receber o seu recado, anotar pedidos de agendamento e entrevistas e deixar tudo registrado para o Mikael consultar e ajustar a agenda dele.\n\nMe conte o que você precisa.',
+}
+
+const OT_SUGGESTIONS = [
+  'Quero agendar uma conversa com o Mikael',
+  'Quero propor uma entrevista',
+  'Como funciona o Overthinker?',
+  'Quero deixar um recado para o Mikael',
+]
+
+let chatTimer = null
+let orbUid = 0
+
+/* Animated orb of the Overthinker (two orbits and a pulsing core). */
+function orbSVG(size = 34, thinking = false) {
+  orbUid += 1
+  const id = `ot${orbUid}`
+  return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" aria-hidden="true" class="overthinker-orb-svg${thinking ? ' thinking' : ''}">
+    <defs>
+      <radialGradient id="core-${id}" cx="38%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="#f0f0f0"/><stop offset="45%" stop-color="#d4d4d4"/><stop offset="100%" stop-color="#10b981"/>
+      </radialGradient>
+      <linearGradient id="ring-a-${id}" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#d4d4d4" stop-opacity="0.95"/><stop offset="50%" stop-color="#f0f0f0" stop-opacity="0.35"/><stop offset="100%" stop-color="#34d399" stop-opacity="0.9"/>
+      </linearGradient>
+      <linearGradient id="ring-b-${id}" x1="100%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#34d399" stop-opacity="0.9"/><stop offset="55%" stop-color="#d4d4d4" stop-opacity="0.25"/><stop offset="100%" stop-color="#b0b0b0" stop-opacity="0.95"/>
+      </linearGradient>
+    </defs>
+    <circle cx="24" cy="24" r="20" stroke="rgba(240,240,240,0.28)" stroke-width="1" stroke-dasharray="3 4" class="ot-halo-ring"/>
+    <g transform="rotate(-32 24 24)"><g class="ot-orbit-cw"><ellipse cx="24" cy="24" rx="17.5" ry="7.5" stroke="url(#ring-a-${id})" stroke-width="1.5"/><circle cx="41.5" cy="24" r="2.3" fill="#cfcfcf"/></g></g>
+    <g transform="rotate(34 24 24)"><g class="ot-orbit-ccw"><ellipse cx="24" cy="24" rx="17.5" ry="7.5" stroke="url(#ring-b-${id})" stroke-width="1.5"/><circle cx="6.5" cy="24" r="2.1" fill="#34d399"/></g></g>
+    <circle cx="24" cy="24" r="8.2" fill="rgba(240,240,240,0.18)" class="ot-core-pulse"/>
+    <circle cx="24" cy="24" r="5.6" fill="url(#core-${id})"/>
+    <circle cx="22.2" cy="22" r="1.5" fill="#ffffff" fill-opacity="0.85"/>
+  </svg>`
+}
+
+function loadChatMessages() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(CHAT_STORE) || '[]')
+    if (!Array.isArray(raw)) return [OT_INITIAL]
+    const list = raw.filter((item) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
+    return list.length ? list.slice(-30) : [OT_INITIAL]
+  } catch {
+    return [OT_INITIAL]
+  }
+}
+
+function saveChatMessages() {
+  try {
+    sessionStorage.setItem(CHAT_STORE, JSON.stringify(state.chatMessages.slice(-30)))
+  } catch {
+    // Storage can be full or blocked; the chat still works in memory.
+  }
+}
 
 function loadAiMessages() {
   try {
@@ -81,6 +145,11 @@ const state = {
   aiOpen: false,
   detailDirty: false,
   noteDirty: false,
+  onLogin: false,
+  chatMessages: loadChatMessages(),
+  chatBusy: false,
+  chatError: '',
+  chatTyping: null,
 }
 
 function esc(value) {
@@ -156,24 +225,37 @@ async function sessionToken() {
   return state.token || ''
 }
 
+function onLoginRoute() {
+  return /^#\/(entrar|login|admin)\b/.test(location.hash)
+}
+
 const app = document.querySelector('#app')
 
 function render() {
+  stopTyping()
   if (!state.ready) {
     app.innerHTML = `<div class="boot"><span class="spinner"></span></div>`
     return
   }
   if (!state.user) {
-    document.title = 'NB Professional — Hub'
+    state.onLogin = onLoginRoute()
     if (state.health && state.health.adminExists === false) {
+      document.title = 'Configuração inicial — Overthinker'
       app.innerHTML = setupHTML()
       bindSetup()
       return
     }
-    app.innerHTML = loginHTML()
-    bindLogin()
+    if (state.onLogin) {
+      document.title = 'Acesso admin — Overthinker'
+      app.innerHTML = loginHTML()
+      bindLogin()
+      return
+    }
+    document.title = 'Overthinker — Agente pessoal de Mikael'
+    app.innerHTML = chatPageHTML()
+    bindChatPage()
   } else {
-    document.title = `${VIEWS[state.view] || 'Painel'} — NB Professional`
+    document.title = `${VIEWS[state.view] || 'Painel'} — Overthinker`
     app.innerHTML = shellHTML()
     bindShell()
   }
@@ -191,7 +273,7 @@ function renderView() {
   })
   const section = document.querySelector('.view')
   if (section) section.innerHTML = viewHTML()
-  document.title = `${VIEWS[state.view] || 'Painel'} — NB Professional`
+  document.title = `${VIEWS[state.view] || 'Painel'} — Overthinker`
   bindView()
 }
 
@@ -220,6 +302,7 @@ function goView(view) {
 async function init() {
   render()
   state.health = await health()
+  state.onLogin = onLoginRoute()
 
   if (authConfigured) {
     try {
@@ -272,8 +355,8 @@ function setupHTML() {
     </div>
     <form class="login-card" id="setup-form" novalidate>
       <div class="brand">
-        <span class="brand-mark">NB</span>
-        <span class="brand-text"><strong>NB Professional</strong><small>Configuração inicial</small></span>
+        <span class="brand-mark">${orbSVG(24)}</span>
+        <span class="brand-text"><strong>Overthinker</strong><small>Configuração inicial</small></span>
       </div>
       <div class="login-head">
         <h1>Criar conta admin</h1>
@@ -347,12 +430,12 @@ function loginHTML() {
     </div>
     <form class="login-card" id="login-form" novalidate>
       <div class="brand">
-        <span class="brand-mark">NB</span>
-        <span class="brand-text"><strong>NB Professional</strong><small>Hub de trabalho</small></span>
+        <span class="brand-mark">${orbSVG(24)}</span>
+        <span class="brand-text"><strong>Overthinker</strong><small>Agente pessoal de Mikael</small></span>
       </div>
       <div class="login-head">
-        <h1>Bem-vindo de volta</h1>
-        <p class="muted">Entre para acessar o seu hub.</p>
+        <h1>Acesso administrativo</h1>
+        <p class="muted">Área do Mikael: painel, atividades, anotações e chaves de API.</p>
       </div>
       ${state.notice ? `<p class="form-success">${esc(state.notice)}</p>` : ''}
       ${!authConfigured ? '<p class="form-error">Banco Neon não configurado: falta a variável VITE_NEON_AUTH_URL no deploy.</p>' : ''}
@@ -366,7 +449,8 @@ function loginHTML() {
       <button class="btn primary block" type="submit" id="login-submit" ${!authConfigured ? 'disabled' : ''}>
         <span>Entrar</span>${icon('arrow')}
       </button>
-      <p class="hint">Novos acessos são criados pelo administrador dentro do hub.</p>
+      <p class="hint">Novos acessos são criados pelo administrador dentro do painel.</p>
+      <a class="back-to-chat" href="#/">← Voltar para o Overthinker</a>
     </form>
   </div>`
 }
@@ -417,6 +501,7 @@ function bindLogin() {
       state.token = token || ''
       state.view = viewFromHash()
       state.notice = ''
+      if (location.hash !== `#/${state.view}`) history.replaceState(null, '', `#/${state.view}`)
       render()
     } catch (err) {
       showError(error, friendlyError(err.message))
@@ -488,8 +573,8 @@ function shellHTML() {
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-mark">NB</span>
-        <span class="brand-text"><strong>NB Professional</strong><small>Hub de trabalho</small></span>
+        <span class="brand-mark">${orbSVG(24)}</span>
+        <span class="brand-text"><strong>Overthinker</strong><small>Painel do Mikael</small></span>
       </div>
       <nav class="nav">
         ${Object.entries(VIEWS)
@@ -599,7 +684,7 @@ function painelHTML() {
     <div class="hero-content">
       <p class="eyebrow">Visão geral</p>
       <h2>${greeting()}, ${esc(displayName(state.user))}</h2>
-      <p class="muted">Seu hub de trabalho da NB Professional.</p>
+      <p class="muted">Seu espaço no Overthinker.</p>
     </div>
     <div class="hero-glow" aria-hidden="true"></div>
   </section>
@@ -1274,7 +1359,7 @@ function integracoesHTML() {
         <span class="card-icon accent">${icon('code')}</span>
         <span class="badge ok">Ativa</span>
       </div>
-      <h2>API da NB</h2>
+      <h2>API do Overthinker</h2>
       <p class="muted">Use a API própria para ligar apps externos ao seu hub.</p>
       <div class="endpoint">
         <span class="method">GET</span>
@@ -1300,7 +1385,7 @@ function integracoesHTML() {
         <span class="badge ok">Conectado</span>
       </div>
       <h2>Meta Muse</h2>
-      <p class="muted">Conectado pela API da NB. As atividades enviadas aparecem em Atividades.</p>
+      <p class="muted">Conectado pela API do Overthinker. As atividades enviadas aparecem em Atividades.</p>
       <button class="btn secondary" data-goto="atividades">
         Ver atividades ${icon('arrow')}
       </button>
@@ -2134,6 +2219,285 @@ function bindNotas() {
   sessionToken().then((token) => loadNotes(token))
 }
 
+/* ---------- Visitor chat: Overthinker page (public) ---------- */
+
+function stopTyping() {
+  if (chatTimer) {
+    clearInterval(chatTimer)
+    chatTimer = null
+  }
+  state.chatTyping = null
+}
+
+function aboutHTML() {
+  return `
+  <section class="ot-info" aria-label="Sobre o Overthinker">
+    <article class="ot-info-card">
+      <span class="ot-info-tag">01 · O que é</span>
+      <h2>O agente pessoal do Mikael</h2>
+      <p>O Overthinker é o agente pessoal de Mikael Matos. Esta página é o canal direto para falar com ele, sem login e sem instalar nada.</p>
+    </article>
+    <article class="ot-info-card">
+      <span class="ot-info-tag">02 · O que faz</span>
+      <h2>Recebe, anota e organiza</h2>
+      <p>Ele recepciona visitantes e registra cada conversa nas anotações do Mikael. Pedidos de agendamento e entrevistas viram atividades na agenda dele, com nome, contato, assunto e a data pedida.</p>
+    </article>
+    <article class="ot-info-card">
+      <span class="ot-info-tag">03 · Como usar</span>
+      <h2>Fale o que você precisa</h2>
+      <p>Para marcar algo, diga o nome, o melhor contato, o assunto e a data ou o horário que prefere. O Overthinker não confirma horários: o Mikael consulta o registro e responde pelo contato informado.</p>
+    </article>
+  </section>
+  <p class="ot-info-hint">As conversas são registradas nas anotações do Mikael com a origem <code>overthinker</code>. Evite enviar dados sensíveis.</p>`
+}
+
+function chatHeroHTML() {
+  return `
+  <div class="overthinker-hero">
+    <div class="overthinker-hero-orb">${orbSVG(54, state.chatBusy)}</div>
+    <span class="ot-hero-path" aria-hidden="true">overthinker@nb:~$ session --start</span>
+    <h2>Olá, eu sou o Overthinker</h2>
+    <p class="overthinker-hero-sub">Sou o agente pessoal do Mikael. Recebo você, anoto o seu pedido e organizo a agenda dele. Quer marcar uma entrevista, pedir um horário ou deixar um recado? Fale comigo.</p>
+    <div class="overthinker-suggestions">
+      ${OT_SUGGESTIONS.map(
+        (prompt, index) =>
+          `<button type="button" class="overthinker-suggestion-chip" data-ask="${esc(prompt)}"><span class="ot-chip-key">${String(index + 1).padStart(2, '0')}</span>${esc(prompt)}</button>`,
+      ).join('')}
+    </div>
+  </div>`
+}
+
+function chatMsgHTML(message, index) {
+  const isBot = message.role === 'assistant'
+  const prompt = `<span class="ot-msg-prompt" aria-hidden="true"><b>${isBot ? 'overthinker' : 'visitor'}</b>@nb:~$</span>`
+  let body
+  if (isBot && state.chatTyping && state.chatTyping.index === index) {
+    body = `<p class="ot-type-line"><span data-type="1">${esc(state.chatTyping.shown)}</span><span class="ot-type-caret" aria-hidden="true"></span></p>`
+  } else if (isBot) {
+    body = mdHTML(message.content)
+  } else {
+    body = `<p class="ot-type-line">${esc(message.content).replace(/\n/g, '<br>')}</p>`
+  }
+  const badge = isBot && message.registered
+    ? '<span class="overthinker-tool-badge">conversa registrada para o Mikael</span>'
+    : ''
+  return `<div class="overthinker-msg ${isBot ? 'assistant' : 'user'}">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
+}
+
+function chatHistoryHTML() {
+  const hasUser = state.chatMessages.some((item) => item.role === 'user')
+  if (!hasUser) return chatHeroHTML()
+  return [
+    ...state.chatMessages.map((message, index) => chatMsgHTML(message, index)),
+    state.chatBusy
+      ? `<div class="overthinker-thinking">
+          <span class="ot-msg-prompt" aria-hidden="true"><b>overthinker</b>@nb:~$</span>
+          <span class="overthinker-thinking-line">
+            <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>processando sua mensagem</span>
+            <span class="ot-type-caret" aria-hidden="true"></span>
+          </span>
+        </div>`
+      : '',
+    state.chatError ? `<div class="overthinker-error" role="alert">${esc(state.chatError)}</div>` : '',
+  ].join('')
+}
+
+function paintChat() {
+  const list = document.querySelector('#ot-messages')
+  if (!list) return
+  list.innerHTML = chatHistoryHTML()
+  const hasUser = state.chatMessages.some((item) => item.role === 'user')
+  const reset = document.querySelector('#ot-reset')
+  if (reset) reset.hidden = !hasUser
+  list.scrollTop = hasUser ? list.scrollHeight : 0
+}
+
+function startTyping(index) {
+  stopTyping()
+  const message = state.chatMessages[index]
+  if (!message) {
+    paintChat()
+    return
+  }
+  const full = String(message.content || '')
+  const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduce || full.length > 1600) {
+    paintChat()
+    return
+  }
+  state.chatTyping = { index, full, shown: '' }
+  paintChat()
+  let pos = 0
+  chatTimer = setInterval(() => {
+    pos = Math.min(full.length, pos + 4)
+    const node = document.querySelector('#ot-messages [data-type]')
+    const list = document.querySelector('#ot-messages')
+    if (!state.chatTyping || !node) {
+      stopTyping()
+      paintChat()
+      return
+    }
+    state.chatTyping.shown = full.slice(0, pos)
+    node.textContent = state.chatTyping.shown
+    if (list) list.scrollTop = list.scrollHeight
+    if (pos >= full.length) {
+      stopTyping()
+      paintChat()
+    }
+  }, 16)
+}
+
+async function sendVisitor(question) {
+  const text = String(question || '').trim()
+  if (!text || state.chatBusy) return
+
+  state.chatBusy = true
+  state.chatError = ''
+  state.chatMessages.push({ role: 'user', content: text.slice(0, 800) })
+  saveChatMessages()
+
+  const input = document.querySelector('#ot-input')
+  const button = document.querySelector('#ot-send')
+  if (input) {
+    input.value = ''
+    input.style.height = ''
+    input.disabled = true
+  }
+  if (button) button.disabled = true
+  paintChat()
+
+  try {
+    const history = state.chatMessages
+      .filter((item) => !item.greeting)
+      .slice(-14)
+      .map((item) => ({ role: item.role, content: item.content }))
+    const data = await callApi('/api/ai', '', {
+      method: 'POST',
+      body: JSON.stringify({ visitor: true, messages: history }),
+    })
+    state.chatMessages.push({
+      role: 'assistant',
+      content: String(data.reply || 'Sem resposta agora. Tente de novo.'),
+      registered: Boolean(data.registered),
+    })
+    saveChatMessages()
+    state.chatBusy = false
+    const liveButton = document.querySelector('#ot-send')
+    if (liveButton) liveButton.disabled = false
+    startTyping(state.chatMessages.length - 1)
+  } catch (err) {
+    state.chatBusy = false
+    state.chatError = err && err.message ? err.message : 'Não consegui falar com o Overthinker agora. Tente de novo.'
+    paintChat()
+  } finally {
+    const liveInput = document.querySelector('#ot-input')
+    if (liveInput) {
+      liveInput.disabled = false
+      if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches) {
+        liveInput.focus({ preventScroll: true })
+      }
+    }
+    const liveButton = document.querySelector('#ot-send')
+    if (liveButton) liveButton.disabled = state.chatBusy
+  }
+}
+
+function chatPageHTML() {
+  return `
+  <div class="ot-page">
+    <div class="ot-shell">
+      <header class="ot-rail">
+        <div class="ot-rail-brand">
+          <span class="ot-rail-mark">${orbSVG(22)}</span>
+          <span class="ot-rail-text"><strong>Overthinker</strong><small>agente pessoal · mikael matos</small></span>
+        </div>
+        <span class="ot-rail-meta">${state.health?.ok ? 'online' : 'standby'} · groq</span>
+      </header>
+      ${state.notice ? `<p class="form-success ot-notice">${esc(state.notice)}</p>` : ''}
+      <section class="ot-panel ot-terminal" id="ot-panel" aria-label="Chat com o Overthinker">
+        <div class="ot-body">
+          <div class="ot-term-bar" aria-hidden="true">
+            <span class="ot-term-lights"><i></i><i></i><i></i></span>
+            <span class="ot-term-path">visitor@nb:~$ overthinker --live</span>
+            <span class="ot-term-tty">TTY·01</span>
+          </div>
+          <header class="overthinker-header">
+            <div class="overthinker-brand">
+              <div class="overthinker-header-orb">${orbSVG(26, state.chatBusy)}</div>
+              <div class="overthinker-title-wrap">
+                <div class="overthinker-title-row">
+                  <h3>Overthinker</h3>
+                  <span class="overthinker-chip">AI · Agente pessoal</span>
+                </div>
+                <p>Recepciona visitantes · registra pedidos para o Mikael</p>
+              </div>
+            </div>
+            <div class="overthinker-header-actions">
+              <button type="button" class="overthinker-icon-btn" id="ot-reset" title="Reiniciar conversa" aria-label="Reiniciar conversa" hidden>${icon('refresh')}</button>
+            </div>
+          </header>
+          <div class="overthinker-messages" id="ot-messages" aria-live="polite"></div>
+          <form class="overthinker-input-bar" id="ot-form">
+            <span class="ot-input-prompt" aria-hidden="true"><b>visitor</b>@nb:~$</span>
+            <textarea id="ot-input" rows="1" maxlength="800" placeholder="Mensagem para o Overthinker" aria-label="Mensagem para o Overthinker"></textarea>
+            <button type="submit" class="overthinker-send-btn" id="ot-send" aria-label="Enviar mensagem">${icon('up')}</button>
+          </form>
+        </div>
+      </section>
+      ${aboutHTML()}
+      <footer class="ot-foot"><a class="admin-access-link" href="#/entrar">acesso admin</a></footer>
+    </div>
+  </div>`
+}
+
+function bindChatPage() {
+  paintChat()
+
+  const form = document.querySelector('#ot-form')
+  const input = document.querySelector('#ot-input')
+  const reset = document.querySelector('#ot-reset')
+
+  if (form) {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      sendVisitor(input ? input.value : '')
+    })
+  }
+
+  if (input) {
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault()
+        sendVisitor(input.value)
+      }
+    })
+    input.addEventListener('input', () => {
+      input.style.height = 'auto'
+      input.style.height = `${Math.min(96, input.scrollHeight)}px`
+    })
+  }
+
+  if (reset) {
+    reset.addEventListener('click', () => {
+      stopTyping()
+      state.chatMessages = [OT_INITIAL]
+      state.chatError = ''
+      state.chatBusy = false
+      saveChatMessages()
+      render()
+    })
+  }
+
+  document.querySelectorAll('#ot-messages [data-ask]').forEach((chip) => {
+    chip.addEventListener('click', () => sendVisitor(chip.dataset.ask))
+  })
+
+  if (input && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches) {
+    input.focus({ preventScroll: true })
+  }
+}
+
 /* ---------- Zoom lock ---------- */
 
 /** Blocks browser, trackpad, keyboard and touch zoom on the whole page. */
@@ -2186,7 +2550,15 @@ function blockZoom() {
 }
 
 window.addEventListener('hashchange', () => {
-  if (!state.user) return
+  if (!state.user) {
+    const nextOnLogin = onLoginRoute()
+    if (nextOnLogin !== state.onLogin) {
+      state.onLogin = nextOnLogin
+      state.notice = ''
+      render()
+    }
+    return
+  }
   const next = viewFromHash()
   if (next === state.view) return
   state.view = next
@@ -2206,8 +2578,9 @@ window.addEventListener('nb:unauthorized', () => {
   state.token = ''
   state.view = 'painel'
   state.aiOpen = false
-  state.notice = 'Sua sessão expirou. Entre de novo.'
+  state.notice = 'Sua sessão expirou. Saia e entre de novo pelo acesso admin.'
   if (location.hash) history.replaceState(null, '', location.pathname)
+  state.onLogin = false
   render()
 })
 

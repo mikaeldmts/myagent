@@ -2426,3 +2426,843 @@ details.endpoint {
     max-height: 68vh;
   }
 }
+
+/* ============================================================
+   Overthinker — página pública do agente (chat primeiro)
+   Base visual: Overthinker do projeto dashboard (termômetro
+   terminal, orbe animado, mono, acento esmeralda).
+   ============================================================ */
+
+.brand-mark svg {
+  display: block;
+}
+
+.back-to-chat {
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  transition: color 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.back-to-chat:hover,
+.back-to-chat:focus-visible {
+  color: var(--text);
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ot-page {
+  position: relative;
+  min-height: 100vh;
+  padding: 22px 20px 30px;
+}
+
+.ot-shell {
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ot-rail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 4px;
+}
+
+.ot-rail-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ot-rail-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(240, 240, 240, 0.07);
+  border: 1px solid rgba(240, 240, 240, 0.2);
+  flex-shrink: 0;
+}
+
+.ot-rail-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+
+.ot-rail-text strong {
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.ot-rail-text small {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-rail-meta {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(52, 211, 153, 0.85);
+  white-space: nowrap;
+}
+
+.ot-notice {
+  margin: 0;
+}
+
+/* Painel do chat -------------------------------------------------- */
+
+.ot-panel {
+  width: 100%;
+  height: clamp(500px, calc(100dvh - 250px), 760px);
+  border-radius: 12px;
+  background: rgba(8, 8, 8, 0.9);
+  border: 1px solid rgba(52, 211, 153, 0.22);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 24px 60px -28px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ot-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.ot-terminal {
+  position: relative;
+  font-family: var(--font-mono);
+  background: rgba(7, 7, 7, 0.94);
+}
+
+.ot-terminal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.026) 0 1px, transparent 1px 3px);
+  opacity: 0.55;
+}
+
+.ot-terminal > .ot-body {
+  position: relative;
+  z-index: 2;
+}
+
+.ot-term-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: linear-gradient(180deg, rgba(32, 32, 32, 0.96), rgba(12, 12, 12, 0.97));
+  border-bottom: 1px solid rgba(52, 211, 153, 0.18);
+  font-size: 0.6rem;
+  color: rgba(200, 200, 200, 0.66);
+  letter-spacing: 0.02em;
+}
+
+.ot-term-lights {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ot-term-lights i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(240, 240, 240, 0.2);
+}
+
+.ot-term-lights i:nth-child(1) { background: #f87171; }
+.ot-term-lights i:nth-child(2) { background: #fbbf24; }
+.ot-term-lights i:nth-child(3) { background: #34d399; }
+
+.ot-term-path {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ot-term-tty {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: rgba(52, 211, 153, 0.75);
+  letter-spacing: 0.08em;
+}
+
+.overthinker-header {
+  padding: 12px 14px;
+  background: rgba(10, 10, 10, 0.94);
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.overthinker-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.overthinker-header-orb {
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  background: rgba(52, 211, 153, 0.08);
+  border: 1px solid rgba(52, 211, 153, 0.26);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.overthinker-title-wrap { min-width: 0; }
+
+.overthinker-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.overthinker-title-row h3 {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.overthinker-title-row h3::before {
+  content: "$ ";
+  color: #34d399;
+}
+
+.overthinker-title-wrap p {
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.overthinker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(52, 211, 153, 0.08);
+  border: 1px solid rgba(52, 211, 153, 0.26);
+  color: #34d399;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.overthinker-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.overthinker-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  transition: background 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.overthinker-icon-btn[hidden] { display: none; }
+
+.overthinker-icon-btn:hover {
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+
+/* Orb animations ------------------------------------------------ */
+
+.overthinker-orb-svg {
+  overflow: visible;
+  filter: drop-shadow(0 0 8px rgba(240, 240, 240, 0.42));
+  flex-shrink: 0;
+}
+
+.ot-orbit-cw,
+.ot-orbit-ccw,
+.ot-halo-ring,
+.ot-core-pulse {
+  transform-origin: 24px 24px;
+}
+
+.ot-orbit-cw { animation: otOrbitSpinCW 6.8s linear infinite; }
+.ot-orbit-ccw { animation: otOrbitSpinCCW 8.4s linear infinite; }
+.ot-halo-ring { animation: otOrbitSpinCW 18s linear infinite; }
+.ot-core-pulse { animation: otCorePulse 2.6s ease-in-out infinite; }
+
+.overthinker-orb-svg.thinking .ot-orbit-cw { animation-duration: 2.2s; }
+.overthinker-orb-svg.thinking .ot-orbit-ccw { animation-duration: 2.8s; }
+
+@keyframes otOrbitSpinCW { to { transform: rotate(360deg); } }
+@keyframes otOrbitSpinCCW { to { transform: rotate(-360deg); } }
+
+@keyframes otCorePulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.55; }
+  50% { transform: scale(1.22); opacity: 0.95; }
+}
+
+/* Mensagens ----------------------------------------------------- */
+
+.overthinker-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(52, 211, 153, 0.05), transparent 60%),
+    rgba(5, 5, 5, 0.76);
+}
+
+.overthinker-messages::-webkit-scrollbar { width: 4px; }
+.overthinker-messages::-webkit-scrollbar-track { background: transparent; }
+.overthinker-messages::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+}
+
+.overthinker-msg {
+  max-width: 100%;
+  align-self: stretch;
+  padding: 8px 11px;
+  border-radius: 4px;
+  border: 1px solid rgba(240, 240, 240, 0.08);
+  border-left: 2px solid rgba(240, 240, 240, 0.3);
+  background: rgba(240, 240, 240, 0.022);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.62;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  word-wrap: break-word;
+}
+
+.overthinker-msg.assistant {
+  border-left-color: rgba(240, 240, 240, 0.34);
+  background: rgba(240, 240, 240, 0.025);
+  color: #cfcfcf;
+}
+
+.overthinker-msg.user {
+  border-color: rgba(52, 211, 153, 0.18);
+  border-left: 2px solid #34d399;
+  background: rgba(52, 211, 153, 0.05);
+  color: #e6e6e6;
+}
+
+.ot-msg-prompt {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.01em;
+  color: rgba(240, 240, 240, 0.44);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-msg-prompt b { font-weight: 600; color: #34d399; }
+.overthinker-msg.user .ot-msg-prompt b { color: #fbbf24; }
+
+.ot-msg-body { min-width: 0; }
+
+.ot-type-line {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  word-break: break-word;
+}
+
+.ot-type-caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: #34d399;
+  animation: otCaretBlink 1.05s steps(2, end) infinite;
+}
+
+@keyframes otCaretBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.overthinker-md {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.overthinker-md p {
+  margin: 0;
+  font-size: 0.78rem;
+}
+
+.overthinker-md strong { color: #f0f0f0; font-weight: 600; }
+
+.overthinker-md ul,
+.overthinker-md ol {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.overthinker-md li::marker { color: rgba(52, 211, 153, 0.8); }
+
+.overthinker-md code {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  color: #a7f3d0;
+}
+
+.overthinker-md a {
+  color: #d4d4d4;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.overthinker-md a:hover { color: var(--emerald); }
+
+.overthinker-md blockquote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid rgba(52, 211, 153, 0.4);
+  color: var(--muted);
+}
+
+.overthinker-md pre {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.55);
+  overflow-x: auto;
+}
+
+.overthinker-tool-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(52, 211, 153, 0.08);
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: #a7f3d0;
+}
+
+/* Tela de boot (hero) ------------------------------------------- */
+
+.overthinker-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  margin: auto 0;
+  padding: 16px 4px;
+}
+
+.overthinker-hero-orb {
+  width: 76px;
+  height: 76px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 40% 30%, rgba(240, 240, 240, 0.18), rgba(14, 14, 14, 0.6));
+  border: 1px solid rgba(240, 240, 240, 0.24);
+  box-shadow: 0 18px 40px -20px rgba(240, 240, 240, 0.6);
+}
+
+.ot-hero-path {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  color: rgba(52, 211, 153, 0.82);
+}
+
+.overthinker-hero h2 {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(1.2rem, 2.4vw, 1.7rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.overthinker-hero-sub {
+  margin: 0;
+  max-width: 560px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.overthinker-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+  max-width: 720px;
+}
+
+.overthinker-suggestion-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  padding: 7px 11px;
+  border-radius: 4px;
+  border: 1px solid rgba(240, 240, 240, 0.13);
+  background: rgba(240, 240, 240, 0.03);
+  color: #bdbdbd;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.overthinker-suggestion-chip::before {
+  content: ">";
+  color: rgba(52, 211, 153, 0.85);
+}
+
+.overthinker-suggestion-chip:hover {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(52, 211, 153, 0.09);
+  color: #f0f0f0;
+}
+
+.ot-chip-key {
+  color: rgba(240, 240, 240, 0.3);
+  font-size: 0.58rem;
+  letter-spacing: 0.05em;
+}
+
+/* Processando --------------------------------------------------- */
+
+.overthinker-thinking {
+  align-self: stretch;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 8px 11px;
+  border-radius: 4px;
+  border: 1px solid rgba(52, 211, 153, 0.18);
+  border-left: 2px solid #34d399;
+  background: rgba(52, 211, 153, 0.05);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: #a7f3d0;
+}
+
+.overthinker-thinking-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.overthinker-thinking-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.overthinker-thinking-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #d4d4d4;
+  animation: otDotBounce 1.1s ease-in-out infinite;
+}
+
+.overthinker-thinking-dots span:nth-child(2) { animation-delay: 0.16s; }
+.overthinker-thinking-dots span:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes otDotBounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+  40% { transform: translateY(-3px); opacity: 1; }
+}
+
+.overthinker-error {
+  padding: 9px 12px;
+  border-radius: 4px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  color: #fca5a5;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+/* Entrada ------------------------------------------------------- */
+
+.overthinker-input-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  background: rgba(6, 6, 6, 0.97);
+  border-top: 1px dashed rgba(52, 211, 153, 0.24);
+}
+
+.ot-input-prompt {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: rgba(240, 240, 240, 0.46);
+  white-space: nowrap;
+}
+
+.ot-input-prompt b { font-weight: 600; color: #34d399; }
+
+.overthinker-input-bar textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  max-height: 96px;
+  padding: 9px 12px;
+  border-radius: 4px;
+  border: 1px solid rgba(240, 240, 240, 0.14);
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  caret-color: #34d399;
+  resize: none;
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.overthinker-input-bar textarea::placeholder {
+  color: rgba(255, 255, 255, 0.34);
+  font-family: var(--font-mono);
+}
+
+.overthinker-input-bar textarea:focus {
+  outline: none;
+  border-color: rgba(52, 211, 153, 0.5);
+  background: rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.14);
+}
+
+.overthinker-send-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+  border: 1px solid rgba(52, 211, 153, 0.38);
+  background: rgba(52, 211, 153, 0.12);
+  color: #a7f3d0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
+}
+
+.overthinker-send-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(52, 211, 153, 0.7);
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.3);
+}
+
+.overthinker-send-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Orientações --------------------------------------------------- */
+
+.ot-info {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ot-info-card {
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: rgba(19, 19, 19, 0.72);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+}
+
+.ot-info-tag {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(52, 211, 153, 0.85);
+}
+
+.ot-info-card h2 {
+  margin: 0 0 6px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.ot-info-card p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.ot-info-hint {
+  margin: -4px 0 0;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+}
+
+.ot-info-hint code {
+  font-family: var(--font-mono);
+  color: var(--emerald);
+}
+
+/* Rodapé discreto com o acesso admin ---------------------------- */
+
+.ot-foot {
+  display: flex;
+  justify-content: center;
+  padding: 2px 0 6px;
+}
+
+.admin-access-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  color: rgba(255, 255, 255, 0.3);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: color 180ms ease, border-color 180ms ease, background 180ms ease, opacity 180ms ease;
+}
+
+.admin-access-link:hover,
+.admin-access-link:focus-visible {
+  color: rgba(255, 255, 255, 0.72);
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+@media (max-width: 860px) {
+  .ot-page { padding: 14px 12px 22px; }
+  .ot-panel { height: calc(100dvh - 210px); min-height: 460px; }
+  .ot-info { grid-template-columns: 1fr; }
+  .ot-rail-meta { display: none; }
+}
+
+@media (max-width: 520px) {
+  .overthinker-input-bar { flex-wrap: wrap; }
+  .ot-input-prompt { width: 100%; }
+  .overthinker-input-bar textarea { font-size: 16px; }
+  .overthinker-hero-orb { width: 64px; height: 64px; border-radius: 8px; }
+  .ot-panel { height: calc(100dvh - 190px); min-height: 420px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ot-orbit-cw,
+  .ot-orbit-ccw,
+  .ot-halo-ring,
+  .ot-core-pulse,
+  .overthinker-thinking-dots span,
+  .ot-type-caret {
+    animation: none;
+  }
+}
