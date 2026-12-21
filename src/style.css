@@ -2524,6 +2524,13 @@ details.endpoint {
   text-overflow: ellipsis;
 }
 
+.ot-rail-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
 .ot-rail-meta {
   font-family: var(--font-mono);
   font-size: 0.62rem;
@@ -2531,6 +2538,32 @@ details.endpoint {
   text-transform: uppercase;
   color: rgba(52, 211, 153, 0.85);
   white-space: nowrap;
+}
+
+.ot-portfolio-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  background: rgba(52, 211, 153, 0.1);
+  color: #a7f3d0;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.ot-portfolio-link:hover,
+.ot-portfolio-link:focus-visible {
+  color: #f0f0f0;
+  border-color: rgba(52, 211, 153, 0.75);
+  background: rgba(52, 211, 153, 0.18);
 }
 
 .ot-notice {
@@ -3249,6 +3282,7 @@ details.endpoint {
 }
 
 @media (max-width: 520px) {
+  .ot-portfolio-link { padding: 5px 9px; font-size: 0.56rem; }
   .overthinker-input-bar { flex-wrap: wrap; }
   .ot-input-prompt { width: 100%; }
   .overthinker-input-bar textarea { font-size: 16px; }

@@ -2412,7 +2412,10 @@ function chatPageHTML() {
           <span class="ot-rail-mark">${orbSVG(22)}</span>
           <span class="ot-rail-text"><strong>Overthinker</strong><small>agente pessoal · mikael matos</small></span>
         </div>
-        <span class="ot-rail-meta">${state.health?.ok ? 'online' : 'standby'} · groq</span>
+        <div class="ot-rail-right">
+          <a class="ot-portfolio-link" href="https://datazeromi.vercel.app/" target="_blank" rel="noopener noreferrer">visite meu portfólio <span aria-hidden="true">↗</span></a>
+          <span class="ot-rail-meta">${state.health?.ok ? 'online' : 'standby'} · groq</span>
+        </div>
       </header>
       ${state.notice ? `<p class="form-success ot-notice">${esc(state.notice)}</p>` : ''}
       <section class="ot-panel ot-terminal" id="ot-panel" aria-label="Chat com o Overthinker">
