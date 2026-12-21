@@ -2586,20 +2586,7 @@ details.endpoint {
 .overthinker-brand {
   display: flex;
   align-items: center;
-  gap: 11px;
   min-width: 0;
-}
-
-.overthinker-header-orb {
-  width: 36px;
-  height: 36px;
-  border-radius: 4px;
-  background: rgba(52, 211, 153, 0.08);
-  border: 1px solid rgba(52, 211, 153, 0.26);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
 }
 
 .overthinker-title-wrap { min-width: 0; }

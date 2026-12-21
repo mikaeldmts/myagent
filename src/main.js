@@ -2455,7 +2455,6 @@ function chatPageHTML() {
         <div class="ot-body">
           <header class="overthinker-header">
             <div class="overthinker-brand">
-              <div class="overthinker-header-orb">${orbSVG(26, state.chatBusy)}</div>
               <div class="overthinker-title-wrap">
                 <h3>Overthinker</h3>
                 <p>agente pessoal e social do Mikael</p>
