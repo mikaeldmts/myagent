@@ -2692,6 +2692,55 @@ details.endpoint {
   color: #a7f3d0;
 }
 
+/* Código de urgência (retomar conversa) ------------------------ */
+
+.ot-token-wrap {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(8, 8, 8, 0.96);
+}
+
+.ot-token-wrap[hidden] {
+  display: none;
+}
+
+.ot-token-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ot-token-bar input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(240, 240, 240, 0.16);
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ot-token-bar input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.ot-token-bar input:focus {
+  outline: none;
+  border-color: rgba(52, 211, 153, 0.5);
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.14);
+}
+
+.ot-token-error {
+  margin: 6px 0 0;
+}
+
 /* Orb animations ------------------------------------------------ */
 
 .overthinker-orb-svg {

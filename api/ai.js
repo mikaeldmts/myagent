@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { db, ensureSchema } from './_lib/db.js'
 import { requireAdmin } from './_lib/auth.js'
 import { getChatState, setChatState } from './_lib/chatState.js'
-import { urgentVisitorAction } from './_lib/urgent.js'
+import { urgentVisitorAction, urgentThreadByToken, cleanUrgentToken } from './_lib/urgent.js'
 import { json, readBody, methodNotAllowed } from './_lib/http.js'
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
@@ -422,6 +422,36 @@ export default async function handler(req, res) {
     if (auth.error) return json(res, auth.status, { error: auth.error, diag: auth.diag })
   }
 
+  // Resume an urgent chat with the short code, without calling the AI.
+  if (visitor && body.resume_token) {
+    try {
+      await ensureSchema()
+      const sql = db()
+      if (!(await visitorRateOk(sql, req))) {
+        const paused = await setChatState(sql, false, 'rate_limit', lang)
+        return json(res, 423, { error: paused.message, paused: true, reason: 'rate_limit' })
+      }
+      const found = await urgentThreadByToken(sql, body.resume_token)
+      if (!found) {
+        return json(res, 404, {
+          error: pick('Código inválido. Confira o código e tente de novo.', 'Invalid code. Check the code and try again.'),
+        })
+      }
+      return json(res, 200, {
+        ok: true,
+        token: found.token,
+        status: found.thread.status,
+        active: found.thread.status === 'open',
+        messages: found.messages,
+      })
+    } catch (error) {
+      console.error('[ai] resume failed', error)
+      return json(res, 500, {
+        error: pick('Não consegui validar o código agora. Tente de novo.', 'I could not check the code now. Try again.'),
+      })
+    }
+  }
+
   const key = String(process.env.GROQ_API_KEY || '').trim()
   if (!key) {
     return json(res, 400, {
@@ -479,6 +509,7 @@ export default async function handler(req, res) {
         lang,
         text: lastUser,
         transcript: transcriptFrom(clean),
+        token: cleanUrgentToken(body.urgent_token),
       })
       if (urgent) return json(res, 200, urgent)
       system = visitorSystem(today, todayIso, nowSp, lang)

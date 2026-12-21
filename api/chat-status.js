@@ -1,6 +1,6 @@
 import { db, ensureSchema } from './_lib/db.js'
 import { getChatState } from './_lib/chatState.js'
-import { cleanConversationId } from './_lib/urgent.js'
+import { cleanConversationId, cleanUrgentToken } from './_lib/urgent.js'
 import { json, methodNotAllowed } from './_lib/http.js'
 
 /**
@@ -24,11 +24,14 @@ export default async function handler(req, res) {
     }
 
     const urgentId = cleanConversationId(req.query?.urgent)
-    if (urgentId) {
+    const urgentToken = cleanUrgentToken(req.query?.token)
+    if (urgentId || urgentToken) {
       const after = Math.max(0, Math.floor(Number(req.query?.after) || 0))
       const threads = await sql`
         SELECT id, status FROM public.nb_urgent_threads
-        WHERE conversation_id = ${urgentId}
+        WHERE (${urgentId} <> '' AND conversation_id = ${urgentId})
+           OR (${urgentToken} <> '' AND token = ${urgentToken})
+        ORDER BY (${urgentToken} <> '' AND token = ${urgentToken}) DESC
         LIMIT 1`
       if (!threads.length) {
         payload.urgent = { active: false, status: 'none', messages: [] }

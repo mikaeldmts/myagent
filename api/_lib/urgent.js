@@ -1,7 +1,9 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 
 /** Activations of the safety word allowed per visitor IP in one hour. */
 export const URGENT_HOURLY_LIMIT = 2
+
+const TOKEN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 export function cleanConversationId(value) {
   const id = String(value ?? '').trim()
@@ -25,20 +27,38 @@ export function ipHashFrom(req) {
     .digest('hex')
 }
 
+/** Short code for an urgent chat, like ABCD-EFGH. */
+export function newUrgentToken() {
+  const bytes = randomBytes(8)
+  let raw = ''
+  for (let i = 0; i < 8; i += 1) raw += TOKEN_ALPHABET[bytes[i] % TOKEN_ALPHABET.length]
+  return `${raw.slice(0, 4)}-${raw.slice(4)}`
+}
+
+/** Accepts "abcd-efgh" or "abcdefgh" and returns "ABCD-EFGH". */
+export function cleanUrgentToken(value) {
+  const raw = String(value ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+  return /^[A-Z0-9]{8}$/.test(raw) ? `${raw.slice(0, 4)}-${raw.slice(4)}` : ''
+}
+
 export function urgentTexts(lang = 'pt') {
   if (lang === 'en') {
     return {
-      triggered:
-        'Safety word received. I told Mikael now and he will reply to you here. Keep writing in this window.',
+      triggered: (token) =>
+        `Safety word received. I told Mikael now and he will reply to you here. Keep the code **${token}** to resume this chat later.`,
       limit:
-        'The safety word was already used 2 times in the last hour. Wait a bit before using it again, or leave a regular message and Mikael will reply later.',
+        'For security reasons, the urgent codes are used up for now. Come back later or leave a message and the agent will register it.',
+      invalidToken: 'Invalid code. Check the code and try again.',
     }
   }
   return {
-    triggered:
-      'Palavra de segurança recebida. Avisei o Mikael agora e ele vem te responder por aqui. Pode continuar escrevendo nesta janela.',
+    triggered: (token) =>
+      `Palavra de segurança recebida. Avisei o Mikael agora e ele vem te responder por aqui. Guarde o código **${token}** para retomar esta conversa depois.`,
     limit:
-      'A palavra de segurança já foi usada 2 vezes na última hora. Espere um pouco para usar de novo, ou deixe um recado normal que o Mikael responde depois.',
+      'Por questão de segurança, os códigos de urgência esgotaram por agora. Volte mais tarde ou deixe um recado que o agente irá registrar.',
+    invalidToken: 'Código inválido. Confira o código e tente de novo.',
   }
 }
 
@@ -47,13 +67,19 @@ export function urgentTexts(lang = 'pt') {
  * Returns a response body when the message belongs to the urgent chat (open thread,
  * safety word trigger or hourly limit), or null when it should go to the AI agent.
  */
-export async function urgentVisitorAction(sql, req, { conversationId, lang, text, transcript }) {
+export async function urgentVisitorAction(sql, req, { conversationId, lang, text, transcript, token }) {
   if (!conversationId) return null
   const clean = String(text ?? '').trim().slice(0, 2000)
+  const savedToken = cleanUrgentToken(token)
 
   const open = await sql`
     SELECT id FROM public.nb_urgent_threads
-    WHERE conversation_id = ${conversationId} AND status = 'open'
+    WHERE status = 'open'
+      AND (
+        (${conversationId} <> '' AND conversation_id = ${conversationId})
+        OR (${savedToken} <> '' AND token = ${savedToken})
+      )
+    ORDER BY (${savedToken} <> '' AND token = ${savedToken}) DESC
     LIMIT 1`
   if (open.length) {
     await sql`
@@ -78,11 +104,12 @@ export async function urgentVisitorAction(sql, req, { conversationId, lang, text
     await sql`DELETE FROM public.nb_urgent_hits WHERE created_at < now() - interval '1 day'`
   }
 
+  const code = newUrgentToken()
   const rows = await sql`
-    INSERT INTO public.nb_urgent_threads (conversation_id, lang, status, context, updated_at, admin_seen_at)
-    VALUES (${conversationId}, ${lang}, 'open', ${String(transcript || '').slice(-3000) || null}, now(), NULL)
+    INSERT INTO public.nb_urgent_threads (conversation_id, token, lang, status, context, updated_at, admin_seen_at)
+    VALUES (${conversationId}, ${code}, ${lang}, 'open', ${String(transcript || '').slice(-3000) || null}, now(), NULL)
     ON CONFLICT (conversation_id) DO UPDATE
-      SET lang = EXCLUDED.lang, status = 'open', context = EXCLUDED.context,
+      SET token = EXCLUDED.token, lang = EXCLUDED.lang, status = 'open', context = EXCLUDED.context,
           updated_at = now(), admin_seen_at = NULL
     RETURNING id`
   const threadId = rows[0].id
@@ -90,5 +117,33 @@ export async function urgentVisitorAction(sql, req, { conversationId, lang, text
     INSERT INTO public.nb_urgent_messages (thread_id, role, content)
     VALUES (${threadId}, 'visitor', ${clean})`
 
-  return { reply: urgentTexts(lang).triggered, urgent: true, activated: true }
+  return { reply: urgentTexts(lang).triggered(code), urgent: true, activated: true, token: code }
+}
+
+/** Finds an urgent thread by its short code, with the visitor and Mikael messages. */
+export async function urgentThreadByToken(sql, rawToken) {
+  const token = cleanUrgentToken(rawToken)
+  if (!token) return null
+  const threads = await sql`
+    SELECT id, conversation_id, lang, status, created_at, updated_at
+    FROM public.nb_urgent_threads
+    WHERE token = ${token}
+    LIMIT 1`
+  if (!threads.length) return null
+  const messages = await sql`
+    SELECT id, role, content, created_at
+    FROM public.nb_urgent_messages
+    WHERE thread_id = ${threads[0].id} AND role IN ('visitor', 'mikael')
+    ORDER BY id ASC
+    LIMIT 100`
+  return {
+    thread: threads[0],
+    token,
+    messages: messages.map((row) => ({
+      id: Number(row.id),
+      role: row.role,
+      content: row.content,
+      created_at: row.created_at,
+    })),
+  }
 }

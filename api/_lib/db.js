@@ -107,6 +107,7 @@ export async function ensureSchema() {
     CREATE TABLE IF NOT EXISTS public.nb_urgent_threads (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       conversation_id text NOT NULL UNIQUE,
+      token text,
       lang text NOT NULL DEFAULT 'pt',
       status text NOT NULL DEFAULT 'open',
       context text,
@@ -114,6 +115,13 @@ export async function ensureSchema() {
       updated_at timestamptz NOT NULL DEFAULT now(),
       admin_seen_at timestamptz
     )`
+
+  // Short code the visitor uses to resume the urgent chat later.
+  await sql`ALTER TABLE public.nb_urgent_threads ADD COLUMN IF NOT EXISTS token text`
+  await sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS nb_urgent_threads_token_idx
+    ON public.nb_urgent_threads (token)
+    WHERE token IS NOT NULL`
 
   await sql`
     CREATE TABLE IF NOT EXISTS public.nb_urgent_messages (

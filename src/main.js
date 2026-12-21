@@ -79,6 +79,11 @@ const I18N = {
     urgentPill: 'urgente · Mikael',
     urgentWaiting: 'aguardando o Mikael responder',
     urgentClosed: 'O Mikael encerrou o atendimento urgente. Pode continuar falando com o Overthinker.',
+    tokenButton: 'Tenho um código de urgência',
+    tokenPlaceholder: 'Código (ex.: ABCD-EFGH)',
+    tokenSubmit: 'Retomar',
+    tokenRequired: 'Digite o código.',
+    urgentResumed: 'Conversa urgente retomada.',
     adminLink: 'acesso admin',
     langAria: 'Idioma da página',
   },
@@ -112,6 +117,11 @@ const I18N = {
     urgentPill: 'urgent · Mikael',
     urgentWaiting: 'waiting for Mikael to reply',
     urgentClosed: 'Mikael closed the urgent chat. You can keep talking to Overthinker.',
+    tokenButton: 'I have an urgent code',
+    tokenPlaceholder: 'Code (e.g. ABCD-EFGH)',
+    tokenSubmit: 'Resume',
+    tokenRequired: 'Enter the code.',
+    urgentResumed: 'Urgent chat resumed.',
     adminLink: 'admin access',
     langAria: 'Page language',
   },
@@ -144,6 +154,10 @@ function convoStoreKey() {
   return lang === 'en' ? 'nb_ot_convo_en' : 'nb_ot_convo'
 }
 
+function urgentTokenStoreKey() {
+  return lang === 'en' ? 'nb_ot_utoken_en' : 'nb_ot_utoken'
+}
+
 function initialMessage() {
   return { role: 'assistant', greeting: true, content: t('greeting') }
 }
@@ -153,7 +167,9 @@ let urgentTimer = null
 let urgListTimer = null
 let urgMsgTimer = null
 let fallbackConvoId = ''
+let urgentResuming = false
 let orbUid = 0
+const fallbackUrgentTokens = {}
 
 /* Animated orb of the Overthinker (two orbits and a pulsing core). */
 function orbSVG(size = 34, thinking = false) {
@@ -228,6 +244,38 @@ function newConversationId() {
     // Storage can be blocked; the server falls back to title matching.
   }
   return loadConversationId()
+}
+
+/* Short code of the urgent chat, saved per language for this session. */
+function loadUrgentToken() {
+  try {
+    return sessionStorage.getItem(urgentTokenStoreKey()) || ''
+  } catch {
+    return fallbackUrgentTokens[lang] || ''
+  }
+}
+
+function saveUrgentToken(token) {
+  const value = String(token || '').trim()
+  if (!value) {
+    clearUrgentToken()
+    return
+  }
+  fallbackUrgentTokens[lang] = value
+  try {
+    sessionStorage.setItem(urgentTokenStoreKey(), value)
+  } catch {
+    // Storage can be blocked; the token stays in memory.
+  }
+}
+
+function clearUrgentToken() {
+  delete fallbackUrgentTokens[lang]
+  try {
+    sessionStorage.removeItem(urgentTokenStoreKey())
+  } catch {
+    // Storage can be blocked.
+  }
 }
 
 function loadAiMessages() {
@@ -2648,9 +2696,16 @@ async function sendVisitor(question) {
       .map((item) => ({ role: item.role, content: item.content }))
     const data = await callApi('/api/ai', '', {
       method: 'POST',
-      body: JSON.stringify({ visitor: true, lang, conversation_id: loadConversationId(), messages: history }),
+      body: JSON.stringify({
+        visitor: true,
+        lang,
+        conversation_id: loadConversationId(),
+        urgent_token: loadUrgentToken(),
+        messages: history,
+      }),
     })
     const reply = String(data.reply || '')
+    if (data.token) saveUrgentToken(data.token)
     if (data.urgent) state.urgentActive = true
     if (reply) {
       state.chatMessages.push({
@@ -2726,9 +2781,17 @@ function chatPageHTML() {
             </div>
             <div class="overthinker-header-actions">
               <span class="overthinker-tool-badge ot-urgent-pill" id="ot-urgent-pill"${state.urgentActive ? '' : ' hidden'}>${esc(t('urgentPill'))}</span>
+              <button type="button" class="overthinker-icon-btn" id="ot-token-btn" title="${esc(t('tokenButton'))}" aria-label="${esc(t('tokenButton'))}">${icon('key')}</button>
               <button type="button" class="overthinker-icon-btn" id="ot-reset" title="${esc(t('reset'))}" aria-label="${esc(t('reset'))}" hidden>${icon('refresh')}</button>
             </div>
           </header>
+          <div class="ot-token-wrap" id="ot-token-wrap" hidden>
+            <form class="ot-token-bar" id="ot-token-form">
+              <input id="ot-token-input" type="text" maxlength="12" placeholder="${esc(t('tokenPlaceholder'))}" aria-label="${esc(t('tokenPlaceholder'))}" autocomplete="off" spellcheck="false" />
+              <button type="submit" class="btn primary sm" id="ot-token-send">${esc(t('tokenSubmit'))}</button>
+            </form>
+            <p class="form-error ot-token-error" id="ot-token-error" role="alert" hidden></p>
+          </div>
           ${state.chatEnabled
             ? `<div class="overthinker-messages" id="ot-messages"></div>
           <p class="ot-sr" id="ot-status" role="status" aria-live="polite"></p>
@@ -2783,6 +2846,7 @@ function bindChatPage() {
       state.chatBusy = false
       state.urgentActive = false
       state.urgentSeen = 0
+      clearUrgentToken()
       newConversationId()
       saveChatMessages()
       render()
@@ -2792,6 +2856,25 @@ function bindChatPage() {
   document.querySelectorAll('.ot-lang-switch [data-lang]').forEach((button) => {
     button.addEventListener('click', () => setLang(button.dataset.lang))
   })
+
+  const tokenBtn = document.querySelector('#ot-token-btn')
+  const tokenWrap = document.querySelector('#ot-token-wrap')
+  const tokenForm = document.querySelector('#ot-token-form')
+  const tokenInput = document.querySelector('#ot-token-input')
+  if (tokenBtn && tokenWrap) {
+    tokenBtn.addEventListener('click', () => {
+      tokenWrap.hidden = !tokenWrap.hidden
+      const error = document.querySelector('#ot-token-error')
+      if (error) error.hidden = true
+      if (!tokenWrap.hidden && tokenInput) tokenInput.focus()
+    })
+  }
+  if (tokenForm) {
+    tokenForm.addEventListener('submit', (event) => {
+      event.preventDefault()
+      resumeUrgent(tokenInput ? tokenInput.value : '')
+    })
+  }
 
   if (input && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches) {
     input.focus({ preventScroll: true })
@@ -2828,7 +2911,7 @@ async function pollUrgentOnce() {
   if (!convoId) return
   try {
     const data = await callApi(
-      `/api/chat-status?lang=${lang}&urgent=${encodeURIComponent(convoId)}&after=${state.urgentSeen}`,
+      `/api/chat-status?lang=${lang}&urgent=${encodeURIComponent(convoId)}&token=${encodeURIComponent(loadUrgentToken())}&after=${state.urgentSeen}`,
       '',
     )
     const urgent = data && data.urgent
@@ -2863,6 +2946,61 @@ async function pollUrgentOnce() {
     }
   } catch {
     // A failed poll keeps the last known state.
+  }
+}
+
+/* Resume the urgent chat with the short code, after leaving the page. */
+async function resumeUrgent(value) {
+  const token = String(value || '').trim()
+  const errorNode = document.querySelector('#ot-token-error')
+  const button = document.querySelector('#ot-token-send')
+  if (urgentResuming || state.chatBusy) return
+  if (!token) {
+    if (errorNode) showError(errorNode, t('tokenRequired'))
+    return
+  }
+  urgentResuming = true
+  if (errorNode) errorNode.hidden = true
+  if (button) button.disabled = true
+  try {
+    const data = await callApi('/api/ai', '', {
+      method: 'POST',
+      body: JSON.stringify({ visitor: true, lang, resume_token: token }),
+    })
+    stopTyping()
+    saveUrgentToken(data.token || token)
+    const list = Array.isArray(data.messages) ? data.messages : []
+    let seen = 0
+    const mapped = list.map((msg) => {
+      if (msg.role === 'visitor') return { role: 'user', content: String(msg.content || '') }
+      const id = Number(msg.id) || 0
+      if (id > seen) seen = id
+      return { role: 'assistant', content: String(msg.content || ''), fromMikael: true, urgentId: id || undefined }
+    })
+    state.chatMessages = mapped.length ? mapped : [initialMessage()]
+    state.urgentSeen = seen
+    state.urgentActive = data.active === true || data.status === 'open'
+    state.chatError = ''
+    state.chatBusy = false
+    if (!state.urgentActive) {
+      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), urgentNotice: true })
+    }
+    saveChatMessages()
+    const wrap = document.querySelector('#ot-token-wrap')
+    if (wrap) wrap.hidden = true
+    const input = document.querySelector('#ot-token-input')
+    if (input) input.value = ''
+    paintChat()
+    const box = document.querySelector('#ot-messages')
+    if (box) box.scrollTop = box.scrollHeight
+    announce(t('urgentResumed'))
+    if (state.urgentActive) pollUrgentOnce()
+  } catch (err) {
+    if (errorNode) showError(errorNode, err && err.message ? err.message : t('errorDefault'))
+  } finally {
+    urgentResuming = false
+    const live = document.querySelector('#ot-token-send')
+    if (live) live.disabled = false
   }
 }
 
