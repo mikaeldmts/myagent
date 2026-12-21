@@ -29,6 +29,7 @@ const ICONS = {
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   up: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
 }
 
 function icon(name) {
@@ -2721,7 +2722,7 @@ function chatPageHTML() {
         </div>
         <div class="ot-rail-right">
           ${langSwitchHTML()}
-          <a class="ot-portfolio-link" href="https://datazeromi.vercel.app/" target="_blank" rel="noopener noreferrer">${esc(t('portfolio'))} <span aria-hidden="true">↗</span></a>
+          <a class="ot-portfolio-link" href="https://datazeromi.vercel.app/" target="_blank" rel="noopener noreferrer" title="${esc(t('portfolio'))}" aria-label="${esc(t('portfolio'))}">${icon('home')}</a>
         </div>
       </header>
       ${state.notice ? `<p class="form-success ot-notice">${esc(state.notice)}</p>` : ''}
