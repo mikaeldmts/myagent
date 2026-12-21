@@ -2234,21 +2234,21 @@ function aboutHTML() {
   <section class="ot-info" aria-label="Sobre o Overthinker">
     <article class="ot-info-card">
       <span class="ot-info-tag">01 · O que é</span>
-      <h2>O agente pessoal do Mikael</h2>
-      <p>O Overthinker é o agente pessoal de Mikael Matos. Esta página é o canal direto para falar com ele, sem login e sem instalar nada.</p>
+      <h2>Meu agente pessoal</h2>
+      <p>Eu sou Mikael Matos. O Overthinker é o meu agente pessoal, e esta página é o canal direto para falar com ele, sem login e sem instalar nada.</p>
     </article>
     <article class="ot-info-card">
       <span class="ot-info-tag">02 · O que faz</span>
-      <h2>Recebe, anota e organiza</h2>
-      <p>Ele recepciona visitantes e registra cada conversa nas anotações do Mikael. Pedidos de agendamento e entrevistas viram atividades na agenda dele, com nome, contato, assunto e a data pedida.</p>
+      <h2>Meu agente recebe, anota e organiza</h2>
+      <p>Ele recepciona visitantes e registra cada conversa nas minhas anotações. Pedidos de agendamento e entrevistas viram atividades na minha agenda, com nome, contato, assunto e a data pedida.</p>
     </article>
     <article class="ot-info-card">
       <span class="ot-info-tag">03 · Como usar</span>
       <h2>Fale o que você precisa</h2>
-      <p>Para marcar algo, diga o nome, o melhor contato, o assunto e a data ou o horário que prefere. O Overthinker não confirma horários: o Mikael consulta o registro e responde pelo contato informado.</p>
+      <p>Para agendar algo, diga o nome, o melhor contato, o assunto e a data ou o horário que prefere. O Overthinker marca o horário na minha agenda e eu confirmo com você pelo contato informado.</p>
     </article>
   </section>
-  <p class="ot-info-hint">As conversas são registradas nas anotações do Mikael com a origem <code>overthinker</code>. Evite enviar dados sensíveis.</p>`
+  <p class="ot-info-hint">As conversas são registradas nas minhas anotações com a origem <code>overthinker</code>. Evite enviar dados sensíveis.</p>`
 }
 
 function chatHeroHTML() {
