@@ -70,7 +70,7 @@ const I18N = {
       'Olá! Eu sou o **Overthinker**, o agente pessoal e social do Mikael.\n\nCuido da agenda, dos contatos e dos recados dele, sempre com atenção. Pode me contar o que você precisa: anoto o seu pedido de agendamento, entrevista ou recado, e o Mikael mesmo responde pelo contato que você informar.\n\nFique à vontade para começar.',
     helloTitle: 'Olá, eu sou o Overthinker',
     heroSub:
-      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Você pode deixar um recado, tirar alguma dúvida ou, se for MUITO URGENTE, usar a palavra de segurança (scrr) que eu venho te responder aqui.',
+      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Você pode deixar um recado, tirar alguma dúvida ou, se for MUITO URGENTE, usar a palavra de segurança (scrr) que ele me notifica e gera um token de chave pro chat.',
     badgeScheduled: 'Meu agente anotou o seu horário na agenda; eu respondo para confirmar',
     badgeRegistered: 'Meu agente registrou a sua mensagem; eu respondo pelo contato informado',
     thinking: 'processando sua mensagem',
@@ -108,7 +108,7 @@ const I18N = {
       "Hi! I am the **Overthinker**, Mikael's personal and social agent.\n\nI take care of his schedule, contacts and messages, always with care. Tell me what you need: I note your request for a meeting, an interview or a message, and Mikael himself replies through the contact you give.\n\nFeel free to start.",
     helloTitle: 'Hi, I am the Overthinker',
     heroSub:
-      "Hi! This is my personal agent. It helps me keep the house in order day to day. You can leave a message, ask a question, or, if it is VERY URGENT, use the safety word (scrr) and I will come reply to you here.",
+      "Hi! This is my personal agent. It helps me keep the house in order day to day. You can leave a message, ask a question or, if it is VERY URGENT, use the safety word (scrr) and it notifies me and creates a key token for the chat.",
     badgeScheduled: 'My agent noted your time in the schedule; I will reply to confirm',
     badgeRegistered: 'My agent saved your message; I will reply through the contact you gave',
     thinking: 'processing your message',
@@ -168,31 +168,61 @@ let urgListTimer = null
 let urgMsgTimer = null
 let fallbackConvoId = ''
 let urgentResuming = false
-let orbUid = 0
+let mascotUid = 0
 const fallbackUrgentTokens = {}
 
-/* Animated orb of the Overthinker (two orbits and a pulsing core). */
-function orbSVG(size = 34, thinking = false) {
-  orbUid += 1
-  const id = `ot${orbUid}`
-  return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" aria-hidden="true" class="overthinker-orb-svg${thinking ? ' thinking' : ''}">
-    <defs>
-      <radialGradient id="core-${id}" cx="38%" cy="35%" r="65%">
-        <stop offset="0%" stop-color="#f0f0f0"/><stop offset="45%" stop-color="#d4d4d4"/><stop offset="100%" stop-color="#10b981"/>
-      </radialGradient>
-      <linearGradient id="ring-a-${id}" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#d4d4d4" stop-opacity="0.95"/><stop offset="50%" stop-color="#f0f0f0" stop-opacity="0.35"/><stop offset="100%" stop-color="#34d399" stop-opacity="0.9"/>
-      </linearGradient>
-      <linearGradient id="ring-b-${id}" x1="100%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="#34d399" stop-opacity="0.9"/><stop offset="55%" stop-color="#d4d4d4" stop-opacity="0.25"/><stop offset="100%" stop-color="#b0b0b0" stop-opacity="0.95"/>
-      </linearGradient>
-    </defs>
-    <circle cx="24" cy="24" r="20" stroke="rgba(240,240,240,0.28)" stroke-width="1" stroke-dasharray="3 4" class="ot-halo-ring"/>
-    <g transform="rotate(-32 24 24)"><g class="ot-orbit-cw"><ellipse cx="24" cy="24" rx="17.5" ry="7.5" stroke="url(#ring-a-${id})" stroke-width="1.5"/><circle cx="41.5" cy="24" r="2.3" fill="#cfcfcf"/></g></g>
-    <g transform="rotate(34 24 24)"><g class="ot-orbit-ccw"><ellipse cx="24" cy="24" rx="17.5" ry="7.5" stroke="url(#ring-b-${id})" stroke-width="1.5"/><circle cx="6.5" cy="24" r="2.1" fill="#34d399"/></g></g>
-    <circle cx="24" cy="24" r="8.2" fill="rgba(240,240,240,0.18)" class="ot-core-pulse"/>
-    <circle cx="24" cy="24" r="5.6" fill="url(#core-${id})"/>
-    <circle cx="22.2" cy="22" r="1.5" fill="#ffffff" fill-opacity="0.85"/>
+/* Pixel-art mascot of the Overthinker: the Space Impact ship on a Nokia-style LCD. */
+const SHIP_ROWS = [
+  '##........',
+  '.##.###...',
+  '..#.##.#..',
+  '.#.####.##',
+  '..#.##.#..',
+  '.##.###...',
+  '##........',
+]
+const BURST_ROWS = ['.#.#.', '#.#.#', '.#.#.', '#.#.#', '.#.#.']
+const LCD_BG = '#b6b493'
+const LCD_INK = '#3b3b29'
+
+/* Turn a pixel grid into merged SVG rects (one rect per horizontal run). */
+function pixelRects(rows, x, y, cell) {
+  let out = ''
+  rows.forEach((row, ry) => {
+    let rx = 0
+    while (rx < row.length) {
+      if (row[rx] !== '#') {
+        rx += 1
+        continue
+      }
+      let end = rx
+      while (end < row.length && row[end] === '#') end += 1
+      out += `<rect x="${x + rx * cell}" y="${y + ry * cell}" width="${(end - rx) * cell}" height="${cell}"/>`
+      rx = end
+    }
+  })
+  return out
+}
+
+/* Small mascot for the brand marks: ship bobbing on a square LCD tile. */
+function mascotSVG(size = 24, thinking = false) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 30 30" class="ot-mascot-svg${thinking ? ' thinking' : ''}" aria-hidden="true" shape-rendering="crispEdges">
+    <rect width="30" height="30" rx="3" fill="${LCD_BG}"/>
+    <g class="ot-mascot-bob"><g fill="${LCD_INK}">${pixelRects(SHIP_ROWS, 5, 8, 2)}</g></g>
+  </svg>`
+}
+
+/* Hero mascot: ship firing its dashed shot line at a pixel burst on the LCD screen. */
+function mascotSceneSVG(thinking = false) {
+  mascotUid += 1
+  const clip = `ot-trail-${mascotUid}`
+  const shots = [26, 34, 42, 50, 58].map((x) => `<rect x="${x}" y="24" width="2" height="2"/>`).join('')
+  return `<svg viewBox="0 0 80 50" class="ot-mascot-svg ot-mascot-scene${thinking ? ' thinking' : ''}" aria-hidden="true" shape-rendering="crispEdges">
+    <defs><clipPath id="${clip}"><rect x="24" y="22" width="38" height="6"/></clipPath></defs>
+    <rect width="80" height="50" rx="3" fill="${LCD_BG}"/>
+    <g class="ot-mascot-bob"><g fill="${LCD_INK}">${pixelRects(SHIP_ROWS, 3, 18, 2)}</g></g>
+    <g clip-path="url(#${clip})"><g class="ot-mascot-trail" fill="${LCD_INK}">${shots}</g></g>
+    <g class="ot-mascot-burst" fill="${LCD_INK}">${pixelRects(BURST_ROWS, 63, 20, 2)}</g>
   </svg>`
 }
 
@@ -585,7 +615,7 @@ function setupHTML() {
     </div>
     <form class="login-card" id="setup-form" novalidate>
       <div class="brand">
-        <span class="brand-mark">${orbSVG(24)}</span>
+        <span class="brand-mark">${mascotSVG(24)}</span>
         <span class="brand-text"><strong>Overthinker</strong><small>Configuração inicial</small></span>
       </div>
       <div class="login-head">
@@ -660,7 +690,7 @@ function loginHTML() {
     </div>
     <form class="login-card" id="login-form" novalidate>
       <div class="brand">
-        <span class="brand-mark">${orbSVG(24)}</span>
+        <span class="brand-mark">${mascotSVG(24)}</span>
         <span class="brand-text"><strong>Overthinker</strong><small>Meu agente pessoal e social</small></span>
       </div>
       <div class="login-head">
@@ -804,7 +834,7 @@ function shellHTML() {
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-mark">${orbSVG(24)}</span>
+        <span class="brand-mark">${mascotSVG(24)}</span>
         <span class="brand-text"><strong>Overthinker</strong><small>Painel do Mikael</small></span>
       </div>
       <nav class="nav">
@@ -2563,7 +2593,7 @@ function setLang(next) {
 function chatHeroHTML() {
   return `
   <div class="overthinker-hero">
-    <div class="overthinker-hero-orb">${orbSVG(54, state.chatBusy)}</div>
+    <div class="overthinker-hero-mascot">${mascotSceneSVG(state.chatBusy)}</div>
     <h2>${esc(t('helloTitle'))}</h2>
     <p class="overthinker-hero-sub">${esc(t('heroSub'))}</p>
   </div>`
@@ -2761,7 +2791,7 @@ function chatPageHTML() {
     <div class="ot-shell">
       <header class="ot-rail">
         <div class="ot-rail-brand">
-          <span class="ot-rail-mark">${orbSVG(22)}</span>
+          <span class="ot-rail-mark">${mascotSVG(22)}</span>
           <span class="ot-rail-text"><strong>Overthinker</strong><small>${esc(t('railSub'))}</small></span>
         </div>
         <div class="ot-rail-right">
@@ -3027,7 +3057,7 @@ function urgentPageHTML() {
   <div class="urg-page">
     <header class="urg-top">
       <div class="ot-rail-brand">
-        <span class="ot-rail-mark">${orbSVG(22)}</span>
+        <span class="ot-rail-mark">${mascotSVG(22)}</span>
         <span class="ot-rail-text"><strong>Overthinker</strong><small>chat urgente · palavra de segurança</small></span>
       </div>
       <div class="urg-top-right">
