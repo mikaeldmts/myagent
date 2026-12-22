@@ -7,4 +7,8 @@ export default defineConfig({
   define: {
     __BUILD__: JSON.stringify(build),
   },
+  server: {
+    host: true,
+    allowedHosts: true,
+  },
 })
