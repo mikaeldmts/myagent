@@ -70,7 +70,7 @@ const I18N = {
       'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Você pode deixar um recado, tirar alguma dúvida ou, se for MUITO URGENTE, usar a palavra de segurança (scrr) que ele me notifica e gera um token de chave pro chat. Ainda é possível que quem te atenda no chat urgente seja a Muza, minha agente-secretaria, ela é muito precisa e só vai me chamar se for urgente pra valer.',
     helloTitle: 'Olá, eu sou o Overthinker',
     heroSub:
-      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Você pode deixar um recado, tirar alguma dúvida ou, se for MUITO URGENTE, usar a palavra de segurança (scrr) que ele me notifica e gera um token de chave pro chat.',
+      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Você pode deixar um recado, tirar alguma dúvida ou, se for MUITO URGENTE, usar a palavra de segurança (scrr) que ele me notifica e gera um token de chave pro chat. Ainda é possível que quem te atenda no chat urgente seja a Muza, minha agente-secretaria, ela é muito precisa e só vai me chamar se for urgente pra valer.',
     badgeScheduled: 'Meu agente anotou o seu horário na agenda; eu respondo para confirmar',
     badgeRegistered: 'Meu agente registrou a sua mensagem; eu respondo pelo contato informado',
     thinking: 'processando sua mensagem',
@@ -108,7 +108,7 @@ const I18N = {
       "Hi! This is my personal agent. It helps me keep the house in order day to day. You can leave a message, ask a question or, if it is VERY URGENT, use the safety word (scrr) and it notifies me and creates a key token for the chat. Also, the person who replies in the urgent chat may be Muza, my secretary agent. She is very precise and will only call me if it is truly urgent.",
     helloTitle: 'Hi, I am the Overthinker',
     heroSub:
-      "Hi! This is my personal agent. It helps me keep the house in order day to day. You can leave a message, ask a question or, if it is VERY URGENT, use the safety word (scrr) and it notifies me and creates a key token for the chat.",
+      "Hi! This is my personal agent. It helps me keep the house in order day to day. You can leave a message, ask a question or, if it is VERY URGENT, use the safety word (scrr) and it notifies me and creates a key token for the chat. Also, the person who replies in the urgent chat may be Muza, my secretary agent. She is very precise and will only call me if it is truly urgent.",
     badgeScheduled: 'My agent noted your time in the schedule; I will reply to confirm',
     badgeRegistered: 'My agent saved your message; I will reply through the contact you gave',
     thinking: 'processing your message',
