@@ -70,10 +70,10 @@ const I18N = {
     pausedTitle: 'Chat pausado',
     pausedDefault: 'O chat com o Leak está pausado no momento. Volte mais tarde.',
     greeting:
-      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Se não for muito urgente, fala aqui mesmo, o Leak vai registrar o seu recado pra mim. Mas se precisar me chamar, digita /carcosa, que a Muza, minha agente-secretária vai falar com você.',
+      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Se não for muito urgente, fala aqui mesmo, o Leak vai registrar o seu recado pra mim. Mas se precisar me chamar, digita /carcosa, que a Muza, minha agente-secretária, vai falar com você e me acionar pra que eu venha te responder pessoalmente se for necessário.',
     helloTitle: 'Olá, eu sou o Leak',
     heroSub:
-      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Se não for muito urgente, fala aqui mesmo, o Leak vai registrar o seu recado pra mim. Mas se precisar me chamar, digita /carcosa, que a Muza, minha agente-secretária vai falar com você.',
+      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Se não for muito urgente, fala aqui mesmo, o Leak vai registrar o seu recado pra mim. Mas se precisar me chamar, digita /carcosa, que a Muza, minha agente-secretária, vai falar com você e me acionar pra que eu venha te responder pessoalmente se for necessário.',
     badgeScheduled: 'Meu agente anotou o seu horário na agenda; eu respondo para confirmar',
     badgeRegistered: 'Meu agente registrou a sua mensagem; eu respondo pelo contato informado',
     thinking: 'processando sua mensagem',
@@ -109,10 +109,10 @@ const I18N = {
     pausedTitle: 'Chat paused',
     pausedDefault: 'The chat with Leak is paused right now. Come back later.',
     greeting:
-      "Hi! This is my personal agent. It helps me keep the house in order day to day. If it is not very urgent, just say it here; Leak will register your message for me. But if you need to call me, type /carcosa and Muza, my secretary agent, will talk to you.",
+      "Hi! This is my personal agent. It helps me keep the house in order day to day. If it is not very urgent, just say it here; Leak will register your message for me. But if you need to call me, type /carcosa and Muza, my secretary agent, will talk to you and call me. I will reply to you in person if needed.",
     helloTitle: 'Hi, I am Leak',
     heroSub:
-      "Hi! This is my personal agent. It helps me keep the house in order day to day. If it is not very urgent, just say it here; Leak will register your message for me. But if you need to call me, type /carcosa and Muza, my secretary agent, will talk to you.",
+      "Hi! This is my personal agent. It helps me keep the house in order day to day. If it is not very urgent, just say it here; Leak will register your message for me. But if you need to call me, type /carcosa and Muza, my secretary agent, will talk to you and call me. I will reply to you in person if needed.",
     badgeScheduled: 'My agent noted your time in the schedule; I will reply to confirm',
     badgeRegistered: 'My agent saved your message; I will reply through the contact you gave',
     thinking: 'processing your message',
