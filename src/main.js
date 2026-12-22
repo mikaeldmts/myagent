@@ -2935,7 +2935,6 @@ function chatPageHTML() {
           </div>`}
         </div>
       </section>
-      <footer class="ot-foot"><a class="admin-access-link" href="#/entrar">${esc(t('adminLink'))}</a></footer>
     </div>
   </div>`
 }
