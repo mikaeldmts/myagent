@@ -1,6 +1,4 @@
 import './style.css'
-import { renderAvatarSvg } from 'open-bot-avatar'
-import { mountAvatar } from 'open-bot-avatar/dom'
 import { authClient, authConfigured } from './auth.js'
 import { health, callApi } from './api.js'
 
@@ -188,53 +186,154 @@ let fallbackConvoId = ''
 let urgentResuming = false
 const fallbackUrgentTokens = {}
 
-/* Agent mascots inspired by the 6point avatar models: one silhouette path plus eyes,
-   drawn with implied volume and idle motion by open-bot-avatar. Leak is the drop
-   (first agent, normal chat). Muza is the clock (secretary agent, /carcosa chat). */
+/* Agent mascots. Leak and Muza are round robot mascots: Leak is the cyan robot with
+   an antenna (first agent, normal chat), Muza is the golden robot with a crown
+   (secretary agent, /carcosa chat). Both are drawn as inline SVG with animated
+   parts that react to the agent state. */
 const AGENTS = {
-  leak: {
-    name: 'Leak',
-    color: '#34d399',
-    definition: {
-      version: 1,
-      id: 'drop',
-      name: 'Leak',
-      body: { path: 'M50 8C50 8 84 46 84 63C84 82 69 93 50 93C31 93 16 82 16 63C16 46 50 8 50 8Z' },
-      eyes: { x: 50, y: 64, spacing: 12, scale: 1 },
-    },
-  },
-  muza: {
-    name: 'Muza',
-    color: '#fbbf24',
-    definition: {
-      version: 1,
-      id: 'clock',
-      name: 'Muza',
-      body: { path: 'M50 18A34 34 0 1 0 50 86A34 34 0 1 0 50 18ZM43 6H57V20H43ZM36 84H48V92H36ZM52 84H64V92H52Z' },
-      eyes: { x: 50, y: 49, spacing: 12, scale: 1 },
-    },
-  },
+  leak: { name: 'Leak', color: '#34d399' },
+  muza: { name: 'Muza', color: '#fbbf24' },
 }
 
-let heroAvatar = null
+function leakMascotArt() {
+  return `<defs>
+      <radialGradient id="leak-shell" cx="36%" cy="26%" r="82%">
+        <stop offset="0%" stop-color="#a6faf3"/>
+        <stop offset="42%" stop-color="#4bddd9"/>
+        <stop offset="100%" stop-color="#169aae"/>
+      </radialGradient>
+      <linearGradient id="leak-pod" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#86f3ec"/>
+        <stop offset="100%" stop-color="#1ea6b9"/>
+      </linearGradient>
+    </defs>
+    <ellipse class="ot-bot-shadow" cx="60" cy="118" rx="29" ry="5.5" fill="#000" opacity="0.38"/>
+    <g class="ot-bot-antenna">
+      <path d="M66 44 C67 34 69 26 73 19" fill="none" stroke="#0a2a31" stroke-width="4.2" stroke-linecap="round"/>
+      <circle cx="74" cy="17" r="6.5" fill="#77f2e8" stroke="#0a2a31" stroke-width="3"/>
+      <circle cx="72" cy="15" r="2" fill="#e4fffc" opacity="0.9"/>
+    </g>
+    <g class="ot-bot-ear">
+      <circle cx="23" cy="74" r="11.5" fill="#7ff1e9" stroke="#0a2a31" stroke-width="3"/>
+      <circle cx="23" cy="74" r="6" fill="#0a2a31"/>
+      <circle cx="23" cy="74" r="2.6" fill="#6fe8e2"/>
+    </g>
+    <circle class="ot-bot-shell" cx="60" cy="74" r="36" fill="url(#leak-shell)" stroke="#0a2a31" stroke-width="3.5"/>
+    <path d="M31 65 C35 52 46 42 60 41 C52 48 44 56 40 68 Z" fill="#d9fffb" opacity="0.38"/>
+    <path d="M42 49 C50 42 63 39 73 42" fill="none" stroke="#0a2a31" stroke-width="2" opacity="0.35" stroke-linecap="round"/>
+    <path d="M82 50 C89 58 91 68 89 78" fill="none" stroke="#0a2a31" stroke-width="2" opacity="0.28" stroke-linecap="round"/>
+    <circle cx="86" cy="55" r="1.6" fill="#0a2a31" opacity="0.5"/>
+    <circle cx="38" cy="96" r="1.6" fill="#0a2a31" opacity="0.4"/>
+    <g class="ot-bot-face">
+      <g class="ot-bot-eyes">
+        <path d="M35 64 L55 69 L53 80 Q42 81 37 74 Z" fill="#062128"/>
+        <path d="M85 64 L65 69 L67 80 Q78 81 83 74 Z" fill="#062128"/>
+        <ellipse cx="48" cy="73" rx="3.2" ry="2.2" fill="#d9fffb" transform="rotate(18 48 73)"/>
+        <ellipse cx="72" cy="73" rx="3.2" ry="2.2" fill="#d9fffb" transform="rotate(-18 72 73)"/>
+      </g>
+      <path class="ot-bot-mouth" d="M53 92 Q60 96 67 91" fill="none" stroke="#062128" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g class="ot-bot-feet">
+      <g transform="rotate(-8 42 112)"><ellipse cx="42" cy="112" rx="11" ry="8" fill="url(#leak-pod)" stroke="#0a2a31" stroke-width="3"/><ellipse cx="39" cy="109" rx="4" ry="2" fill="#e4fffc" opacity="0.5"/></g>
+      <g transform="rotate(8 78 112)"><ellipse cx="78" cy="112" rx="11" ry="8" fill="url(#leak-pod)" stroke="#0a2a31" stroke-width="3"/><ellipse cx="75" cy="109" rx="4" ry="2" fill="#e4fffc" opacity="0.5"/></g>
+    </g>
+    <g class="ot-bot-arms">
+      <g class="ot-bot-arm ot-bot-arm-l">
+        <path d="M40 90 C34 98 38 105 47 105" fill="none" stroke="#0a2a31" stroke-width="11" stroke-linecap="round"/>
+        <path d="M40 90 C34 98 38 105 47 105" fill="none" stroke="#3fd2cf" stroke-width="5.5" stroke-linecap="round"/>
+        <circle cx="50" cy="105" r="8.5" fill="#4bdcd7" stroke="#0a2a31" stroke-width="2.8"/>
+        <path d="M52 98.5 L56 101 M55 103 L57 106" fill="none" stroke="#0a2a31" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <g class="ot-bot-arm ot-bot-arm-r">
+        <path d="M80 90 C86 98 82 105 73 105" fill="none" stroke="#0a2a31" stroke-width="11" stroke-linecap="round"/>
+        <path d="M80 90 C86 98 82 105 73 105" fill="none" stroke="#3fd2cf" stroke-width="5.5" stroke-linecap="round"/>
+        <circle cx="70" cy="105" r="8.5" fill="#4bdcd7" stroke="#0a2a31" stroke-width="2.8"/>
+        <path d="M68 98.5 L64 101 M65 103 L63 106" fill="none" stroke="#0a2a31" stroke-width="2" stroke-linecap="round"/>
+      </g>
+    </g>`
+}
+
+function muzaMascotArt() {
+  return `<defs>
+      <radialGradient id="muza-shell" cx="36%" cy="26%" r="82%">
+        <stop offset="0%" stop-color="#ffe88f"/>
+        <stop offset="42%" stop-color="#ffc93c"/>
+        <stop offset="100%" stop-color="#db8c10"/>
+      </radialGradient>
+      <linearGradient id="muza-pod" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffe071"/>
+        <stop offset="100%" stop-color="#e39a18"/>
+      </linearGradient>
+    </defs>
+    <ellipse class="ot-bot-shadow" cx="60" cy="118" rx="29" ry="5.5" fill="#000" opacity="0.38"/>
+    <g class="ot-bot-antenna ot-bot-crown">
+      <path d="M50 45 L44 27 M60 42 L60 19 M70 45 L76 27" fill="none" stroke="#3a2606" stroke-width="4.6" stroke-linecap="round"/>
+      <path d="M50 45 L44 27 M60 42 L60 19 M70 45 L76 27" fill="none" stroke="#ffd75e" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="43" cy="25" r="4.8" fill="#ffd75e" stroke="#3a2606" stroke-width="2.6"/>
+      <circle cx="60" cy="17" r="5.4" fill="#ffe071" stroke="#3a2606" stroke-width="2.6"/>
+      <circle cx="77" cy="25" r="4.8" fill="#ffd75e" stroke="#3a2606" stroke-width="2.6"/>
+      <path d="M47 44 Q60 37 73 44 L71 50 Q60 45 49 50 Z" fill="#ffcc3d" stroke="#3a2606" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="42" cy="23.5" r="1.5" fill="#fff6d6" opacity="0.85"/>
+      <circle cx="59" cy="15.5" r="1.7" fill="#fff6d6" opacity="0.85"/>
+    </g>
+    <g class="ot-bot-ear">
+      <circle cx="97" cy="74" r="11.5" fill="#ffd75e" stroke="#3a2606" stroke-width="3"/>
+      <circle cx="97" cy="74" r="6" fill="#3a2606"/>
+      <circle cx="97" cy="74" r="2.6" fill="#ffd75e"/>
+    </g>
+    <circle class="ot-bot-shell" cx="60" cy="74" r="36" fill="url(#muza-shell)" stroke="#3a2606" stroke-width="3.5"/>
+    <path d="M31 65 C35 52 46 42 60 41 C52 48 44 56 40 68 Z" fill="#fff6d6" opacity="0.4"/>
+    <path d="M42 49 C50 42 63 39 73 42" fill="none" stroke="#3a2606" stroke-width="2" opacity="0.35" stroke-linecap="round"/>
+    <path d="M82 50 C89 58 91 68 89 78" fill="none" stroke="#3a2606" stroke-width="2" opacity="0.28" stroke-linecap="round"/>
+    <circle cx="86" cy="55" r="1.6" fill="#3a2606" opacity="0.5"/>
+    <circle cx="38" cy="96" r="1.6" fill="#3a2606" opacity="0.4"/>
+    <g class="ot-bot-face">
+      <g class="ot-bot-eyes">
+        <path d="M35 64 L55 69 L53 80 Q42 81 37 74 Z" fill="#3a2204"/>
+        <path d="M85 64 L65 69 L67 80 Q78 81 83 74 Z" fill="#3a2204"/>
+        <ellipse cx="48" cy="73" rx="3.2" ry="2.2" fill="#fff3c4" transform="rotate(18 48 73)"/>
+        <ellipse cx="72" cy="73" rx="3.2" ry="2.2" fill="#fff3c4" transform="rotate(-18 72 73)"/>
+      </g>
+      <path class="ot-bot-mouth" d="M54 93 Q60 89 66 93" fill="none" stroke="#3a2204" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g class="ot-bot-feet">
+      <g transform="rotate(-8 42 112)"><ellipse cx="42" cy="112" rx="11" ry="8" fill="url(#muza-pod)" stroke="#3a2606" stroke-width="3"/><ellipse cx="39" cy="109" rx="4" ry="2" fill="#fff6d6" opacity="0.55"/></g>
+      <g transform="rotate(8 78 112)"><ellipse cx="78" cy="112" rx="11" ry="8" fill="url(#muza-pod)" stroke="#3a2606" stroke-width="3"/><ellipse cx="75" cy="109" rx="4" ry="2" fill="#fff6d6" opacity="0.55"/></g>
+    </g>
+    <g class="ot-bot-arms">
+      <g class="ot-bot-arm ot-bot-arm-l">
+        <path d="M40 90 C34 98 38 105 47 105" fill="none" stroke="#3a2606" stroke-width="11" stroke-linecap="round"/>
+        <path d="M40 90 C34 98 38 105 47 105" fill="none" stroke="#f5b42c" stroke-width="5.5" stroke-linecap="round"/>
+        <circle cx="50" cy="105" r="8.5" fill="#ffcc3d" stroke="#3a2606" stroke-width="2.8"/>
+        <path d="M52 98.5 L56 101 M55 103 L57 106" fill="none" stroke="#3a2606" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <g class="ot-bot-arm ot-bot-arm-r">
+        <path d="M80 90 C86 98 82 105 73 105" fill="none" stroke="#3a2606" stroke-width="11" stroke-linecap="round"/>
+        <path d="M80 90 C86 98 82 105 73 105" fill="none" stroke="#f5b42c" stroke-width="5.5" stroke-linecap="round"/>
+        <circle cx="70" cy="105" r="8.5" fill="#ffcc3d" stroke="#3a2606" stroke-width="2.8"/>
+        <path d="M68 98.5 L64 101 M65 103 L63 106" fill="none" stroke="#3a2606" stroke-width="2" stroke-linecap="round"/>
+      </g>
+    </g>`
+}
+
+/* Inline SVG mascot for any size and state. */
+function agentMascotSVG(agentKey = 'leak', state = 'idle', size = 24) {
+  const key = AGENTS[agentKey] ? agentKey : 'leak'
+  const art = key === 'muza' ? muzaMascotArt() : leakMascotArt()
+  return `<svg class="ot-bot ot-bot-${key}" xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 120 128" data-state="${state}" role="img" aria-label="${AGENTS[key].name}">${art}</svg>`
+}
+
+/* Wrapper with the glow and the active state used in headers and marks. */
+function mascotSVG(size = 24, agentKey = 'leak', state = 'idle') {
+  const key = AGENTS[agentKey] ? agentKey : 'leak'
+  const active = state === 'thinking' || state === 'working' || state === 'waiting' || state === 'done'
+  return `<span class="ot-mascot ot-mascot-${key}${active ? ' thinking' : ''}" data-state="${state}" aria-hidden="true">${agentMascotSVG(key, state, size)}</span>`
+}
+
 let heroMountedKey = ''
 let heroMountedState = ''
 
-/* Small static mascot for brand marks and headers. */
-function mascotSVG(size = 24, agentKey = 'leak', state = 'idle', time = 0) {
-  const key = AGENTS[agentKey] ? agentKey : 'leak'
-  const agent = AGENTS[key]
-  const mood = state === 'waiting' ? 'neutral' : 'happy'
-  const svg = renderAvatarSvg(agent.definition, { color: agent.color, state, mood, size, depth: 8, time })
-  const active = state === 'thinking' || state === 'working' || state === 'waiting' || state === 'done'
-  return `<span class="ot-mascot ot-mascot-${key}${active ? ' thinking' : ''}" data-state="${state}" aria-hidden="true">${svg}</span>`
-}
-
 function stopHeroMascot() {
-  if (heroAvatar) {
-    heroAvatar.destroy()
-    heroAvatar = null
-  }
   heroMountedKey = ''
   heroMountedState = ''
 }
@@ -248,33 +347,10 @@ function mountHeroMascot() {
   }
   const key = state.urgentActive ? 'muza' : 'leak'
   const avatarState = state.chatBusy ? 'working' : 'idle'
-  if (heroAvatar && heroMountedKey === key && heroMountedState === avatarState && host.firstChild) return
-  stopHeroMascot()
-  const agent = AGENTS[key]
+  if (heroMountedKey === key && heroMountedState === avatarState && host.firstChild) return
   heroMountedKey = key
   heroMountedState = avatarState
-  host.innerHTML = ''
-  try {
-    heroAvatar = mountAvatar(host, {
-      definition: agent.definition,
-      color: agent.color,
-      state: avatarState,
-      mood: avatarState === 'idle' ? 'happy' : 'neutral',
-      followPointer: true,
-      depth: 8,
-      label: agent.name,
-    })
-  } catch {
-    // Keep a static mascot if the live renderer is not available.
-    host.innerHTML = renderAvatarSvg(agent.definition, {
-      color: agent.color,
-      state: avatarState,
-      mood: avatarState === 'idle' ? 'happy' : 'neutral',
-      depth: 8,
-      size: 104,
-      time: 0,
-    })
-  }
+  host.innerHTML = agentMascotSVG(key, avatarState, 108)
 }
 
 /* Panel header of the public chat: Leak in the normal chat, Muza in the second chat. */
@@ -313,7 +389,6 @@ function agentPresenceInfo() {
 }
 
 /* Floating companion card: stays on screen while an agent works, then celebrates. */
-let companionAvatar = null
 let companionKey = ''
 let companionState = ''
 let agentDoneKey = ''
@@ -348,36 +423,10 @@ function showCompanion(info) {
   }
   const host = root.querySelector('#ot-companion-avatar')
   if (!host) return
-  if (companionAvatar && companionKey === info.key && companionState === info.state) return
-  if (companionAvatar) {
-    companionAvatar.destroy()
-    companionAvatar = null
-  }
+  if (companionKey === info.key && companionState === info.state && host.firstChild) return
   companionKey = info.key
   companionState = info.state
-  host.innerHTML = ''
-  const agent = AGENTS[info.key]
-  const mood = info.state === 'waiting' ? 'neutral' : 'happy'
-  try {
-    companionAvatar = mountAvatar(host, {
-      definition: agent.definition,
-      color: agent.color,
-      state: info.state,
-      mood,
-      followPointer: true,
-      depth: 8,
-      label: agent.name,
-    })
-  } catch {
-    host.innerHTML = renderAvatarSvg(agent.definition, {
-      color: agent.color,
-      state: info.state,
-      mood,
-      depth: 8,
-      size: 68,
-      time: 0,
-    })
-  }
+  host.innerHTML = mascotSVG(58, info.key, info.state)
 }
 
 function hideCompanion() {
@@ -385,10 +434,6 @@ function hideCompanion() {
   if (root) {
     root.hidden = true
     delete root.dataset.mode
-  }
-  if (companionAvatar) {
-    companionAvatar.destroy()
-    companionAvatar = null
   }
   companionKey = ''
   companionState = ''
@@ -428,7 +473,7 @@ function syncAgentPresence() {
     return
   }
   const root = document.querySelector('#ot-companion')
-  if (companionAvatar || (root && !root.hidden)) hideCompanion()
+  if (companionKey || (root && !root.hidden)) hideCompanion()
 }
 
 /* Random tricks the ship does on its own while the page stays open. */

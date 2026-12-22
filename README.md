@@ -4,7 +4,7 @@ Site público: <http://myagent-mikael.vercel.app/>
 
 O **Leak** é o primeiro agente e o agente pessoal e social de Mikael Matos: ele cuida dos assuntos pessoais e sociais dele (agenda, contatos, recados e compromissos). A página inicial é um chat aberto a visitantes: o agente recepciona a pessoa, explica o que faz e registra a conversa nas anotações do hub. Pedidos de agendamento e entrevistas também viram atividades na agenda, com nome, contato, assunto e a data pedida, no horário de Brasília. O Mikael consulta tudo no painel e responde pessoalmente para confirmar.
 
-A **Muza** é a segunda agente, secretária do Mikael. Ela atende o segundo chat, aberto quando o visitante digita o comando `/carcosa`, e faz a triagem inicial antes de chamar o Mikael. Os dois mascotes (Leak e Muza) seguem os modelos de avatar do projeto 6point (`open-bot-avatar`): uma silhueta com olhos, desenhada com volume e movimento. O Leak é a gota (esmeralda) e a Muza é o relógio (âmbar).
+A **Muza** é a segunda agente, secretária do Mikael. Ela atende o segundo chat, aberto quando o visitante digita o comando `/carcosa`, e faz a triagem inicial antes de chamar o Mikael. Os dois mascotes são robôs redondos desenhados em SVG próprio, inspirados nos modelos de avatar do projeto 6point. O Leak é o robô ciano com antena (o primeiro agente). A Muza é o robô dourado com coroa (a agente-secretária). Os dois têm olhos bravos, braços com garras, pés em cápsula e animações de antena, piscada e braços que mudam conforme o agente trabalha, espera ou termina.
 
 ## Fluxo
 

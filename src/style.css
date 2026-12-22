@@ -2780,6 +2780,95 @@ details.endpoint {
   50% { transform: scale(1.08) rotate(-2deg); }
 }
 
+/* Robot parts: antenna, eyes, arms and shadow react to the agent state. */
+.ot-bot .ot-bot-eyes {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: otBotBlink 5.2s ease-in-out infinite;
+}
+
+.ot-bot .ot-bot-antenna {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: otBotAntenna 3.4s ease-in-out infinite;
+}
+
+.ot-bot .ot-bot-shadow {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: otBotShadow 3.4s ease-in-out infinite;
+}
+
+.ot-bot .ot-bot-arm {
+  transform-box: fill-box;
+}
+
+.ot-bot .ot-bot-arm-l { transform-origin: 15% 10%; }
+.ot-bot .ot-bot-arm-r { transform-origin: 85% 10%; }
+
+.ot-bot[data-state="working"] .ot-bot-arm-l { animation: otBotWorkL 0.32s ease-in-out infinite alternate; }
+.ot-bot[data-state="working"] .ot-bot-arm-r { animation: otBotWorkR 0.32s ease-in-out 0.16s infinite alternate; }
+.ot-bot[data-state="working"] .ot-bot-eyes { animation: otBotFocus 1.1s ease-in-out infinite; }
+.ot-bot[data-state="working"] .ot-bot-antenna { animation-duration: 1.1s; }
+
+.ot-bot[data-state="waiting"] .ot-bot-antenna { animation-duration: 1.4s; }
+.ot-bot[data-state="waiting"] .ot-bot-eyes { animation: otBotLook 2.4s ease-in-out infinite; }
+
+.ot-bot[data-state="done"] .ot-bot-antenna { animation: otBotCheer 0.5s ease-in-out infinite; }
+.ot-bot[data-state="done"] .ot-bot-arm-l { animation: otBotCheerL 0.5s ease-in-out infinite; }
+.ot-bot[data-state="done"] .ot-bot-arm-r { animation: otBotCheerR 0.5s ease-in-out infinite; }
+
+@keyframes otBotBlink {
+  0%, 88%, 100% { transform: scaleY(1); }
+  92% { transform: scaleY(0.12); }
+  96% { transform: scaleY(1); }
+}
+
+@keyframes otBotAntenna {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(6deg); }
+}
+
+@keyframes otBotShadow {
+  0%, 100% { transform: scaleX(1); opacity: 0.38; }
+  50% { transform: scaleX(0.88); opacity: 0.28; }
+}
+
+@keyframes otBotFocus {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.04, 0.78); }
+}
+
+@keyframes otBotLook {
+  0%, 100% { transform: translateX(-1.6px); }
+  50% { transform: translateX(1.6px); }
+}
+
+@keyframes otBotWorkL {
+  from { transform: rotate(2deg) translateY(0); }
+  to { transform: rotate(-18deg) translateY(-1px); }
+}
+
+@keyframes otBotWorkR {
+  from { transform: rotate(-2deg) translateY(0); }
+  to { transform: rotate(18deg) translateY(-1px); }
+}
+
+@keyframes otBotCheer {
+  0%, 100% { transform: rotate(-9deg); }
+  50% { transform: rotate(9deg); }
+}
+
+@keyframes otBotCheerL {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(14deg); }
+}
+
+@keyframes otBotCheerR {
+  0%, 100% { transform: rotate(10deg); }
+  50% { transform: rotate(-14deg); }
+}
+
 .ot-rail-mark .ot-mascot svg {
   animation: otMascotBob 3.8s ease-in-out infinite;
 }
@@ -3769,6 +3858,7 @@ details.endpoint {
   .ot-hero-core,
   .ot-led,
   .ot-mascot svg,
+  .ot-bot *,
   .ot-rail-mark .ot-mascot svg,
   .ot-agent-mark::after,
   .ot-companion.entering,
