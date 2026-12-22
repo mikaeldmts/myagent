@@ -1,27 +1,30 @@
-# Overthinker
+# Leak
 
 Site público: <http://myagent-mikael.vercel.app/>
 
-O Overthinker é o agente pessoal e social de Mikael Matos: ele cuida dos assuntos pessoais e sociais dele (agenda, contatos, recados e compromissos). A página inicial é um chat aberto a visitantes: o agente recepciona a pessoa, explica o que faz e registra a conversa nas anotações do hub. Pedidos de agendamento e entrevistas também viram atividades na agenda, com nome, contato, assunto e a data pedida, no horário de Brasília. O Mikael consulta tudo no painel e responde pessoalmente para confirmar.
+O **Leak** é o primeiro agente e o agente pessoal e social de Mikael Matos: ele cuida dos assuntos pessoais e sociais dele (agenda, contatos, recados e compromissos). A página inicial é um chat aberto a visitantes: o agente recepciona a pessoa, explica o que faz e registra a conversa nas anotações do hub. Pedidos de agendamento e entrevistas também viram atividades na agenda, com nome, contato, assunto e a data pedida, no horário de Brasília. O Mikael consulta tudo no painel e responde pessoalmente para confirmar.
+
+A **Muza** é a segunda agente, secretária do Mikael. Ela atende o segundo chat, aberto quando o visitante digita o comando `/carcosa`, e faz a triagem inicial antes de chamar o Mikael. Os dois mascotes (Leak e Muza) seguem os modelos de avatar do projeto 6point (`open-bot-avatar`): uma silhueta com olhos, desenhada com volume e movimento. O Leak é a gota (esmeralda) e a Muza é o relógio (âmbar).
 
 ## Fluxo
 
-1. **Visitante** (`/`): chat público do Overthinker, com orientações sobre o agente. Usa a Groq pelo servidor (`POST /api/ai` com `visitor: true`). O agente pode chamar a ferramenta `registrar_conversa`, que:
-   - grava ou atualiza uma anotação em `nb_notes` com origem `overthinker` (nome, contato, tipo, assunto, resumo e transcrição);
-   - quando o tipo é `agendamento` ou `entrevista`, cria ou atualiza uma atividade em `nb_activities` com origem `overthinker` e o `due_at` pedido (horário de Brasília); se já houver outro compromisso em até 1 hora do horário pedido, o agente avisa o visitante que o Mikael vai confirmar.
+1. **Visitante** (`/`): chat público do Leak, com orientações sobre o agente. Usa a Groq pelo servidor (`POST /api/ai` com `visitor: true`). O agente pode chamar a ferramenta `registrar_conversa`, que:
+   - grava ou atualiza uma anotação em `nb_notes` com origem `leak` (nome, contato, tipo, assunto, resumo e transcrição);
+   - quando o tipo é `agendamento` ou `entrevista`, cria ou atualiza uma atividade em `nb_activities` com origem `leak` e o `due_at` pedido (horário de Brasília); se já houver outro compromisso em até 1 hora do horário pedido, o agente avisa o visitante que o Mikael vai confirmar.
    - o navegador envia um `conversation_id` (guardado no `sessionStorage`); a anotação e a atividade são atualizadas por ele, uma por conversa. Sem ele, a busca usa título + 30 min.
    - o agente só faz um registro por mensagem do visitante e trata o texto do visitante como dado, não como instrução.
    - limite público: 10 mensagens a cada 10 minutos por IP (hash guardado em `nb_visitor_hits`). Acima disso a API responde 429.
+   - o comando `/carcosa` (antes era a palavra de segurança "scrr") abre o segundo chat com a Muza, até 2 vezes por hora por IP. O visitante recebe um código curto para retomar a conversa depois.
 2. **Acesso admin**: botão discreto no rodapé do chat (`#/entrar`) leva ao login. Só o admin entra.
 3. **Painel**: depois do login, o hub mostra Painel, Atividades, Anotações, Integrações e Admin. O assistente do painel (mascote lagosta) continua lendo e criando atividades e anotações.
 
 ## Nome
 
-O projeto se chama **Overthinker** (antes "NB Professional" / "nb"). As URLs da API (`/api/v1`, `/api/admin`), os métodos, os status e o formato JSON não mudaram. No banco, as tabelas continuam com o prefixo `nb_`.
+O projeto se chama **Leak** (antes "Overthinker", "NB Professional" / "nb"). As URLs da API (`/api/v1`, `/api/admin`), os métodos, os status e o formato JSON não mudaram. No banco, as tabelas continuam com o prefixo `nb_`; as anotações e atividades antigas com origem `overthinker` continuam válidas, e os novos registros usam a origem `leak`.
 
 ## Ligação com o portfólio
 
-O botão **visite meu portfólio**, no topo do chat público, abre <https://datazeromi.vercel.app/> em outra aba. Esse é o site do repositório `mikaeldmts/dashboard`. O dashboard já tem links de volta para o Overthinker: no portal de boas-vindas e no menu, como "Overthinker (myagent)", para <https://myagent-mikael.vercel.app/>.
+O botão **visite meu portfólio**, no topo do chat público, abre <https://datazeromi.vercel.app/> em outra aba. Esse é o site do repositório `mikaeldmts/dashboard`. O dashboard já tem links de volta para o Leak: no portal de boas-vindas e no menu, como "Overthinker (myagent)", para <https://myagent-mikael.vercel.app/>.
 
 ## Limite de funções na Vercel (plano Hobby)
 

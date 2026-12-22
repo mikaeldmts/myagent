@@ -1,5 +1,5 @@
 {
-  "name": "overthinker",
+  "name": "leak",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -14,6 +14,7 @@
   "dependencies": {
     "@neondatabase/neon-js": "^0.9.0-beta",
     "@neondatabase/serverless": "^1.2.2",
-    "jose": "^6.3.1"
+    "jose": "^6.3.1",
+    "open-bot-avatar": "^0.3.0"
   }
 }

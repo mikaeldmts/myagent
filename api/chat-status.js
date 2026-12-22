@@ -6,7 +6,7 @@ import { json, methodNotAllowed } from './_lib/http.js'
 /**
  * Public status of the visitor chat: enabled or paused, with the warning message.
  * With ?urgent=<conversation_id>&after=<message_id>, also returns the Mikael replies
- * from the urgent chat opened with the safety word.
+ * from the urgent chat (Muza) opened with the /carcosa command.
  */
 export default async function handler(req, res) {
   if (req.method !== 'GET') return methodNotAllowed(res, ['GET'])

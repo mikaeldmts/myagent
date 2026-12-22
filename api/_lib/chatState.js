@@ -1,9 +1,9 @@
-export const CHAT_PAUSED_MANUAL = 'O chat com o Overthinker está pausado no momento. Volte mais tarde.'
+export const CHAT_PAUSED_MANUAL = 'O chat com o Leak está pausado no momento. Volte mais tarde.'
 export const CHAT_PAUSED_SECURITY =
-  'O chat com o Overthinker foi pausado por segurança após um volume alto de mensagens. Volte mais tarde.'
-export const CHAT_PAUSED_MANUAL_EN = 'The chat with Overthinker is paused right now. Come back later.'
+  'O chat com o Leak foi pausado por segurança após um volume alto de mensagens. Volte mais tarde.'
+export const CHAT_PAUSED_MANUAL_EN = 'The chat with Leak is paused right now. Come back later.'
 export const CHAT_PAUSED_SECURITY_EN =
-  'The chat with Overthinker was paused for security after a high volume of messages. Come back later.'
+  'The chat with Leak was paused for security after a high volume of messages. Come back later.'
 
 /** Warning shown to visitors while the public chat is paused. */
 export function chatPausedMessage(reason, lang = 'pt') {

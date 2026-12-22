@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 
-/** Activations of the safety word allowed per visitor IP in one hour. */
+/** Activations of the /carcosa command allowed per visitor IP in one hour. */
 export const URGENT_HOURLY_LIMIT = 2
 
 const TOKEN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -10,20 +10,20 @@ export function cleanConversationId(value) {
   return /^[a-zA-Z0-9_-]{8,64}$/.test(id) ? id : ''
 }
 
-/** True when the text contains the safety word (scrr) as a whole word. */
-export function hasSafetyWord(text) {
+/** True when the text contains the /carcosa command as a whole token. */
+export function hasCarcosaCommand(text) {
   const plain = String(text ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-  return /(^|[^a-z0-9])scrr([^a-z0-9]|$)/.test(plain)
+  return /(^|\s)\/carcosa(\s|[.,!?;:]|$)/.test(plain)
 }
 
 export function ipHashFrom(req) {
   const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
   const ip = forwarded || String(req.headers['x-real-ip'] || '') || 'desconhecido'
   return createHash('sha256')
-    .update(`${ip}|${process.env.RATE_SALT || 'overthinker'}`)
+    .update(`${ip}|${process.env.RATE_SALT || 'leak'}`)
     .digest('hex')
 }
 
@@ -47,17 +47,17 @@ export function urgentTexts(lang = 'pt') {
   if (lang === 'en') {
     return {
       triggered: (token) =>
-        `Safety word received. I told Mikael now and he will reply to you here. Keep the code **${token}** to resume this chat later.`,
+        `Command /carcosa received. Muza, my secretary agent, will talk to you here. Keep the code **${token}** to resume this chat later.`,
       limit:
-        'For security reasons, the urgent codes are used up for now. Come back later or leave a message and the agent will register it.',
+        'For security reasons, the urgent commands are used up for now. Come back later or leave a message and Leak will register it.',
       invalidToken: 'Invalid code. Check the code and try again.',
     }
   }
   return {
     triggered: (token) =>
-      `Palavra de segurança recebida. Avisei o Mikael agora e ele vem te responder por aqui. Guarde o código **${token}** para retomar esta conversa depois.`,
+      `Comando /carcosa recebido. A Muza, minha agente-secretária, vai falar com você por aqui. Guarde o código **${token}** para retomar esta conversa depois.`,
     limit:
-      'Por questão de segurança, os códigos de urgência esgotaram por agora. Volte mais tarde ou deixe um recado que o agente irá registrar.',
+      'Por questão de segurança, os comandos de urgência esgotaram por agora. Volte mais tarde ou deixe um recado que o Leak irá registrar.',
     invalidToken: 'Código inválido. Confira o código e tente de novo.',
   }
 }
@@ -65,7 +65,7 @@ export function urgentTexts(lang = 'pt') {
 /**
  * Visitor message through the urgent path.
  * Returns a response body when the message belongs to the urgent chat (open thread,
- * safety word trigger or hourly limit), or null when it should go to the AI agent.
+ * /carcosa command trigger or hourly limit), or null when it should go to the AI agent.
  */
 export async function urgentVisitorAction(sql, req, { conversationId, lang, text, transcript, token }) {
   if (!conversationId) return null
@@ -89,7 +89,7 @@ export async function urgentVisitorAction(sql, req, { conversationId, lang, text
     return { reply: '', urgent: true, waiting: true }
   }
 
-  if (!hasSafetyWord(clean)) return null
+  if (!hasCarcosaCommand(clean)) return null
 
   const ipHash = ipHashFrom(req)
   const hits = await sql`

@@ -1,4 +1,6 @@
 import './style.css'
+import { renderAvatarSvg } from 'open-bot-avatar'
+import { mountAvatar } from 'open-bot-avatar/dom'
 import { authClient, authConfigured } from './auth.js'
 import { health, callApi } from './api.js'
 
@@ -47,38 +49,39 @@ const AI_STORE = 'nb_ai_messages'
 const LANG_STORE = 'nb_ot_lang'
 const LANGS = ['pt', 'en']
 
-/* Texts of the public Overthinker page. The admin panel stays in Portuguese. */
+/* Texts of the public Leak page. The admin panel stays in Portuguese. */
 const I18N = {
   pt: {
-    title: 'Overthinker — meu agente pessoal e social',
+    title: 'Leak — meu agente pessoal e social',
     description:
-      'Overthinker — meu agente pessoal e social. Fique à vontade para deixar um recado, pedir um agendamento ou propor uma entrevista.',
+      'Leak — meu agente pessoal e social. Fique à vontade para deixar um recado, pedir um agendamento ou propor uma entrevista.',
     ogDescription:
       'Fique à vontade para falar com o meu agente: deixe um recado, peça um agendamento ou proponha uma entrevista.',
     locale: 'pt_BR',
     railSub: 'agente pessoal e social · mikael matos',
     portfolio: 'visite meu portfólio',
-    chatAria: 'Chat com o Overthinker',
+    chatAria: 'Chat com o Leak',
     panelSub: 'agente pessoal e social do Mikael',
+    muzaSub: 'agente-secretária do Mikael · triagem',
     reset: 'Reiniciar conversa',
     inputPlaceholder: 'Escreva sua mensagem',
-    inputAria: 'Mensagem para o Overthinker',
+    inputAria: 'Mensagem para o Leak',
     sendAria: 'Enviar mensagem',
     pausedTitle: 'Chat pausado',
-    pausedDefault: 'O chat com o Overthinker está pausado no momento. Volte mais tarde.',
+    pausedDefault: 'O chat com o Leak está pausado no momento. Volte mais tarde.',
     greeting:
-      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Você pode deixar um recado, tirar alguma dúvida ou, se for MUITO URGENTE, usar a palavra de segurança (scrr) que ele me notifica e gera um token de chave pro chat. Ainda é possível que quem te atenda no chat urgente seja a Muza, minha agente-secretaria, ela é muito precisa e só vai me chamar se for urgente pra valer.',
-    helloTitle: 'Olá, eu sou o Overthinker',
+      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Se não for muito urgente, fala aqui mesmo, o Leak vai registrar o seu recado pra mim. Mas se precisar me chamar, digita /carcosa, que a Muza, minha agente-secretária vai falar com você.',
+    helloTitle: 'Olá, eu sou o Leak',
     heroSub:
-      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Você pode deixar um recado, tirar alguma dúvida ou, se for MUITO URGENTE, usar a palavra de segurança (scrr) que ele me notifica e gera um token de chave pro chat. Ainda é possível que quem te atenda no chat urgente seja a Muza, minha agente-secretaria, ela é muito precisa e só vai me chamar se for urgente pra valer.',
+      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Se não for muito urgente, fala aqui mesmo, o Leak vai registrar o seu recado pra mim. Mas se precisar me chamar, digita /carcosa, que a Muza, minha agente-secretária vai falar com você.',
     badgeScheduled: 'Meu agente anotou o seu horário na agenda; eu respondo para confirmar',
     badgeRegistered: 'Meu agente registrou a sua mensagem; eu respondo pelo contato informado',
     thinking: 'processando sua mensagem',
     fallbackReply: 'Sem resposta agora. Tente de novo.',
-    errorDefault: 'Não consegui falar com o Overthinker agora. Tente de novo.',
-    urgentPill: 'urgente · Mikael',
-    urgentWaiting: 'aguardando o Mikael responder',
-    urgentClosed: 'O Mikael encerrou o atendimento urgente. Pode continuar falando com o Overthinker.',
+    errorDefault: 'Não consegui falar com o Leak agora. Tente de novo.',
+    urgentPill: 'urgente · Muza',
+    urgentWaiting: 'aguardando a Muza responder',
+    urgentClosed: 'O atendimento com a Muza foi encerrado. Pode continuar falando com o Leak.',
     tokenButton: 'Tenho um código de urgência',
     tokenPlaceholder: 'Código (ex.: ABCD-EFGH)',
     tokenSubmit: 'Retomar',
@@ -88,35 +91,36 @@ const I18N = {
     langAria: 'Idioma da página',
   },
   en: {
-    title: 'Overthinker — my personal and social agent',
+    title: 'Leak — my personal and social agent',
     description:
-      'Overthinker — my personal and social agent. Feel free to leave a message, ask for a meeting or propose an interview.',
+      'Leak — my personal and social agent. Feel free to leave a message, ask for a meeting or propose an interview.',
     ogDescription:
       'Feel free to talk to my agent: leave a message, ask for a meeting or propose an interview.',
     locale: 'en_US',
     railSub: 'personal & social agent · mikael matos',
     portfolio: 'visit my portfolio',
-    chatAria: 'Chat with Overthinker',
+    chatAria: 'Chat with Leak',
     panelSub: "Mikael's personal and social agent",
+    muzaSub: "Mikael's secretary agent · triage",
     reset: 'Restart conversation',
     inputPlaceholder: 'Type your message',
-    inputAria: 'Message to Overthinker',
+    inputAria: 'Message to Leak',
     sendAria: 'Send message',
     pausedTitle: 'Chat paused',
-    pausedDefault: 'The chat with Overthinker is paused right now. Come back later.',
+    pausedDefault: 'The chat with Leak is paused right now. Come back later.',
     greeting:
-      "Hi! This is my personal agent. It helps me keep the house in order day to day. You can leave a message, ask a question or, if it is VERY URGENT, use the safety word (scrr) and it notifies me and creates a key token for the chat. Also, the person who replies in the urgent chat may be Muza, my secretary agent. She is very precise and will only call me if it is truly urgent.",
-    helloTitle: 'Hi, I am the Overthinker',
+      "Hi! This is my personal agent. It helps me keep the house in order day to day. If it is not very urgent, just say it here; Leak will register your message for me. But if you need to call me, type /carcosa and Muza, my secretary agent, will talk to you.",
+    helloTitle: 'Hi, I am Leak',
     heroSub:
-      "Hi! This is my personal agent. It helps me keep the house in order day to day. You can leave a message, ask a question or, if it is VERY URGENT, use the safety word (scrr) and it notifies me and creates a key token for the chat. Also, the person who replies in the urgent chat may be Muza, my secretary agent. She is very precise and will only call me if it is truly urgent.",
+      "Hi! This is my personal agent. It helps me keep the house in order day to day. If it is not very urgent, just say it here; Leak will register your message for me. But if you need to call me, type /carcosa and Muza, my secretary agent, will talk to you.",
     badgeScheduled: 'My agent noted your time in the schedule; I will reply to confirm',
     badgeRegistered: 'My agent saved your message; I will reply through the contact you gave',
     thinking: 'processing your message',
     fallbackReply: 'No reply right now. Try again.',
-    errorDefault: 'I could not talk to the Overthinker now. Try again.',
-    urgentPill: 'urgent · Mikael',
-    urgentWaiting: 'waiting for Mikael to reply',
-    urgentClosed: 'Mikael closed the urgent chat. You can keep talking to Overthinker.',
+    errorDefault: 'I could not talk to Leak now. Try again.',
+    urgentPill: 'urgent · Muza',
+    urgentWaiting: 'waiting for Muza to reply',
+    urgentClosed: 'The chat with Muza is closed. You can keep talking to Leak.',
     tokenButton: 'I have an urgent code',
     tokenPlaceholder: 'Code (e.g. ABCD-EFGH)',
     tokenSubmit: 'Resume',
@@ -168,67 +172,95 @@ let urgListTimer = null
 let urgMsgTimer = null
 let fallbackConvoId = ''
 let urgentResuming = false
-let mascotUid = 0
 const fallbackUrgentTokens = {}
 
-/* Pixel-art mascot of the Overthinker: the Space Impact ship on a Nokia-style LCD. */
-const SHIP_ROWS = [
-  '##........',
-  '.##.###...',
-  '..#.##.#..',
-  '.#.####.##',
-  '..#.##.#..',
-  '.##.###...',
-  '##........',
-]
-const BURST_ROWS = ['.#.#.', '#.#.#', '.#.#.', '#.#.#', '.#.#.']
-const ENEMY_ROWS = ['#...#', '.#.#.', '#####', '.#.#.']
-const STAR_PIXELS = [[8, 6], [18, 40], [30, 8], [38, 40], [48, 6], [56, 40], [68, 4], [74, 36], [44, 16], [34, 32]]
-const LCD_BG = '#c9f26b'
-const LCD_INK = '#16260a'
-
-/* Turn a pixel grid into merged SVG rects (one rect per horizontal run). */
-function pixelRects(rows, x, y, cell) {
-  let out = ''
-  rows.forEach((row, ry) => {
-    let rx = 0
-    while (rx < row.length) {
-      if (row[rx] !== '#') {
-        rx += 1
-        continue
-      }
-      let end = rx
-      while (end < row.length && row[end] === '#') end += 1
-      out += `<rect x="${x + rx * cell}" y="${y + ry * cell}" width="${(end - rx) * cell}" height="${cell}"/>`
-      rx = end
-    }
-  })
-  return out
+/* Agent mascots inspired by the 6point avatar models: one silhouette path plus eyes,
+   drawn with implied volume and idle motion by open-bot-avatar. Leak is the drop
+   (first agent, normal chat). Muza is the clock (secretary agent, /carcosa chat). */
+const AGENTS = {
+  leak: {
+    name: 'Leak',
+    color: '#34d399',
+    definition: {
+      version: 1,
+      id: 'drop',
+      name: 'Leak',
+      body: { path: 'M50 8C50 8 84 46 84 63C84 82 69 93 50 93C31 93 16 82 16 63C16 46 50 8 50 8Z' },
+      eyes: { x: 50, y: 64, spacing: 12, scale: 1 },
+    },
+  },
+  muza: {
+    name: 'Muza',
+    color: '#fbbf24',
+    definition: {
+      version: 1,
+      id: 'clock',
+      name: 'Muza',
+      body: { path: 'M50 18A34 34 0 1 0 50 86A34 34 0 1 0 50 18ZM43 6H57V20H43ZM36 84H48V92H36ZM52 84H64V92H52Z' },
+      eyes: { x: 50, y: 49, spacing: 12, scale: 1 },
+    },
+  },
 }
 
-/* Small mascot for the brand marks: ship bobbing on a square LCD tile. */
-function mascotSVG(size = 24, thinking = false) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 30 30" class="ot-mascot-svg${thinking ? ' thinking' : ''}" aria-hidden="true" shape-rendering="crispEdges">
-    <rect width="30" height="30" rx="3" fill="${LCD_BG}"/>
-    <g class="ot-mascot-bob"><g fill="${LCD_INK}">${pixelRects(SHIP_ROWS, 5, 8, 2)}</g></g>
-  </svg>`
+let heroAvatar = null
+
+/* Small static mascot for brand marks and headers. */
+function mascotSVG(size = 24, agentKey = 'leak', state = 'idle') {
+  const key = AGENTS[agentKey] ? agentKey : 'leak'
+  const agent = AGENTS[key]
+  const svg = renderAvatarSvg(agent.definition, { color: agent.color, state, size, time: 0 })
+  return `<span class="ot-mascot ot-mascot-${key}${state === 'thinking' || state === 'working' ? ' thinking' : ''}" aria-hidden="true">${svg}</span>`
 }
 
-/* Hero mascot: ship firing its dashed shot line at a pixel burst on the LCD screen. */
-function mascotSceneSVG(thinking = false) {
-  mascotUid += 1
-  const clip = `ot-trail-${mascotUid}`
-  const shots = [26, 34, 42, 50, 58].map((x) => `<rect x="${x}" y="24" width="2" height="2"/>`).join('')
-  const stars = STAR_PIXELS.map(([x, y]) => `<rect x="${x}" y="${y}" width="2" height="2"/>`).join('')
-  return `<svg viewBox="0 0 80 50" class="ot-mascot-svg ot-mascot-scene${thinking ? ' thinking' : ''}" aria-hidden="true" shape-rendering="crispEdges">
-    <defs><clipPath id="${clip}"><rect x="24" y="22" width="38" height="6"/></clipPath></defs>
-    <rect width="80" height="50" rx="3" fill="${LCD_BG}"/>
-    <g class="ot-mascot-stars" fill="${LCD_INK}" opacity="0.5">${stars}</g>
-    <g class="ot-mascot-enemy" fill="${LCD_INK}">${pixelRects(ENEMY_ROWS, 66, 4, 2)}</g>
-    <g class="ot-mascot-bob"><g fill="${LCD_INK}">${pixelRects(SHIP_ROWS, 3, 18, 2)}</g></g>
-    <g clip-path="url(#${clip})"><g class="ot-mascot-trail" fill="${LCD_INK}">${shots}</g></g>
-    <g class="ot-mascot-burst" fill="${LCD_INK}">${pixelRects(BURST_ROWS, 63, 20, 2)}</g>
-  </svg>`
+function stopHeroMascot() {
+  if (heroAvatar) {
+    heroAvatar.destroy()
+    heroAvatar = null
+  }
+}
+
+/* Live hero mascot. The normal chat shows Leak; the /carcosa chat shows Muza. */
+function mountHeroMascot() {
+  stopHeroMascot()
+  const host = document.querySelector('#ot-hero-mascot')
+  if (!host) return
+  const key = state.urgentActive ? 'muza' : 'leak'
+  const agent = AGENTS[key]
+  const avatarState = state.chatBusy ? 'working' : 'idle'
+  host.innerHTML = renderAvatarSvg(agent.definition, { color: agent.color, state: avatarState, size: 104, time: 0 })
+  try {
+    heroAvatar = mountAvatar(host, {
+      definition: agent.definition,
+      color: agent.color,
+      state: avatarState,
+      mood: 'happy',
+      followPointer: true,
+      depth: 6,
+      label: agent.name,
+    })
+  } catch {
+    // Keep the static mascot if the live renderer is not available.
+  }
+}
+
+/* Panel header of the public chat: Leak in the normal chat, Muza in the second chat. */
+function agentHeaderHTML(agentKey) {
+  const key = AGENTS[agentKey] ? agentKey : 'leak'
+  const agent = AGENTS[key]
+  const sub = key === 'muza' ? t('muzaSub') : t('panelSub')
+  return `<span class="ot-agent-mark">${mascotSVG(24, key)}</span>
+    <div class="overthinker-title-wrap">
+      <h3>${agent.name}</h3>
+      <p>${esc(sub)}</p>
+    </div>`
+}
+
+function paintAgentHeader() {
+  const wrap = document.querySelector('#ot-agent')
+  if (!wrap) return
+  const key = state.urgentActive ? 'muza' : 'leak'
+  wrap.dataset.agent = key
+  wrap.innerHTML = agentHeaderHTML(key)
 }
 
 /* Random tricks the ship does on its own while the page stays open. */
@@ -249,14 +281,14 @@ let mascotLastAct = -1
 
 function mascotActOnce() {
   if (document.hidden) return
-  const svg = document.querySelector('.overthinker-hero-mascot .ot-mascot-scene')
-  if (!svg || svg.classList.contains('thinking') || svg.classList.contains('playing')) return
+  const tile = document.querySelector('.overthinker-hero-mascot')
+  if (!tile || state.chatBusy || tile.classList.contains('playing')) return
   let pick = Math.floor(Math.random() * MASCOT_ACTS.length)
   if (pick === mascotLastAct) pick = (pick + 1) % MASCOT_ACTS.length
   mascotLastAct = pick
   const act = MASCOT_ACTS[pick]
-  svg.classList.add('playing', `play-${act.name}`)
-  setTimeout(() => svg.classList.remove('playing', `play-${act.name}`), act.ms)
+  tile.classList.add('playing', `play-${act.name}`)
+  setTimeout(() => tile.classList.remove('playing', `play-${act.name}`), act.ms)
 }
 
 function startMascotPlay() {
@@ -497,6 +529,7 @@ function render() {
   stopTyping()
   stopUrgentPolling()
   stopUrgentAdminPolling()
+  stopHeroMascot()
   if (!state.ready) {
     app.innerHTML = `<div class="boot"><span class="spinner"></span></div>`
     return
@@ -505,14 +538,14 @@ function render() {
     state.onLogin = onLoginRoute()
     if (state.health && state.health.adminExists === false) {
       document.documentElement.lang = 'pt-BR'
-      document.title = 'Configuração inicial — Overthinker'
+      document.title = 'Configuração inicial — Leak'
       app.innerHTML = setupHTML()
       bindSetup()
       return
     }
     if (state.onLogin) {
       document.documentElement.lang = 'pt-BR'
-      document.title = 'Acesso admin — Overthinker'
+      document.title = 'Acesso admin — Leak'
       app.innerHTML = loginHTML()
       bindLogin()
       return
@@ -522,12 +555,12 @@ function render() {
     bindChatPage()
   } else if (onUrgentRoute() && isAdmin()) {
     document.documentElement.lang = 'pt-BR'
-    document.title = 'Chat urgente — Overthinker'
+    document.title = 'Chat urgente — Muza'
     app.innerHTML = urgentPageHTML()
     bindUrgentPage()
   } else {
     document.documentElement.lang = 'pt-BR'
-    document.title = `${VIEWS[state.view] || 'Painel'} — Overthinker`
+    document.title = `${VIEWS[state.view] || 'Painel'} — Leak`
     app.innerHTML = shellHTML()
     bindShell()
   }
@@ -545,7 +578,7 @@ function renderView() {
   })
   const section = document.querySelector('.view')
   if (section) section.innerHTML = viewHTML()
-  document.title = `${VIEWS[state.view] || 'Painel'} — Overthinker`
+  document.title = `${VIEWS[state.view] || 'Painel'} — Leak`
   bindView()
 }
 
@@ -660,7 +693,7 @@ function setupHTML() {
     <form class="login-card" id="setup-form" novalidate>
       <div class="brand">
         <span class="brand-mark">${mascotSVG(24)}</span>
-        <span class="brand-text"><strong>Overthinker</strong><small>Configuração inicial</small></span>
+        <span class="brand-text"><strong>Leak</strong><small>Configuração inicial</small></span>
       </div>
       <div class="login-head">
         <h1>Criar conta admin</h1>
@@ -735,7 +768,7 @@ function loginHTML() {
     <form class="login-card" id="login-form" novalidate>
       <div class="brand">
         <span class="brand-mark">${mascotSVG(24)}</span>
-        <span class="brand-text"><strong>Overthinker</strong><small>Meu agente pessoal e social</small></span>
+        <span class="brand-text"><strong>Leak</strong><small>Meu agente pessoal e social</small></span>
       </div>
       <div class="login-head">
         <h1>Acesso administrativo</h1>
@@ -754,7 +787,7 @@ function loginHTML() {
         <span>Entrar</span>${icon('arrow')}
       </button>
       <p class="hint">Novos acessos são criados pelo administrador dentro do painel.</p>
-      <a class="back-to-chat" href="#/">← Voltar para o Overthinker</a>
+      <a class="back-to-chat" href="#/">← Voltar para o Leak</a>
     </form>
   </div>`
 }
@@ -879,7 +912,7 @@ function shellHTML() {
     <aside class="sidebar">
       <div class="brand">
         <span class="brand-mark">${mascotSVG(24)}</span>
-        <span class="brand-text"><strong>Overthinker</strong><small>Painel do Mikael</small></span>
+        <span class="brand-text"><strong>Leak</strong><small>Painel do Mikael</small></span>
       </div>
       <nav class="nav">
         ${Object.entries(VIEWS)
@@ -992,7 +1025,7 @@ function painelHTML() {
     <div class="hero-content">
       <p class="eyebrow">Visão geral</p>
       <h2>${greeting()}, ${esc(displayName(state.user))}</h2>
-      <p class="muted">Seu espaço no Overthinker.</p>
+      <p class="muted">Seu espaço no Leak.</p>
     </div>
     <div class="hero-glow" aria-hidden="true"></div>
   </section>
@@ -1667,7 +1700,7 @@ function integracoesHTML() {
         <span class="card-icon accent">${icon('code')}</span>
         <span class="badge ok">Ativa</span>
       </div>
-      <h2>API do Overthinker</h2>
+      <h2>API do Leak</h2>
       <p class="muted">Use a API própria para ligar apps externos ao seu hub.</p>
       <div class="endpoint">
         <span class="method">GET</span>
@@ -1693,7 +1726,7 @@ function integracoesHTML() {
         <span class="badge ok">Conectado</span>
       </div>
       <h2>Meta Muse</h2>
-      <p class="muted">Conectado pela API do Overthinker. As atividades enviadas aparecem em Atividades.</p>
+      <p class="muted">Conectado pela API do Leak. As atividades enviadas aparecem em Atividades.</p>
       <button class="btn secondary" data-goto="atividades">
         Ver atividades ${icon('arrow')}
       </button>
@@ -1975,7 +2008,7 @@ function adminHTML() {
       <div class="panel-head">
         <div>
           <h2>Segurança do chat público</h2>
-          <p class="muted">Pause ou reative o chat com o Overthinker na página pública. Se o chat pausar sozinho por excesso de mensagens, só você pode reativar aqui.</p>
+          <p class="muted">Pause ou reative o chat com o Leak na página pública. Se o chat pausar sozinho por excesso de mensagens, só você pode reativar aqui.</p>
         </div>
         <span class="badge neutral" id="chat-badge">...</span>
       </div>
@@ -2127,7 +2160,7 @@ function paintChatControl(target, badge, token, data) {
         <span class="card-icon sm">${icon('admin')}</span>
         <span class="item-meta">
           <strong>${enabled ? 'Chat ativo' : 'Chat pausado'}</strong>
-          <small>${enabled ? 'Visitantes podem falar com o Overthinker na página pública.' : esc(reasonText)}</small>
+          <small>${enabled ? 'Visitantes podem falar com o Leak na página pública.' : esc(reasonText)}</small>
         </span>
         <button type="button" class="btn ${enabled ? 'ghost' : 'primary'} sm" data-chat-toggle="${enabled ? 'off' : 'on'}">${enabled ? 'Pausar chat' : 'Reativar chat'}</button>
       </li>
@@ -2648,7 +2681,7 @@ function bindNotas() {
   sessionToken().then((token) => loadNotes(token))
 }
 
-/* ---------- Visitor chat: Overthinker page (public) ---------- */
+/* ---------- Visitor chat: Leak page (public) ---------- */
 
 function stopTyping() {
   if (chatTimer) {
@@ -2690,9 +2723,10 @@ function setLang(next) {
 }
 
 function chatHeroHTML() {
+  const key = state.urgentActive ? 'muza' : 'leak'
   return `
   <div class="overthinker-hero">
-    <div class="overthinker-hero-mascot">${mascotSceneSVG(state.chatBusy)}</div>
+    <div class="overthinker-hero-mascot" data-agent="${key}"><div id="ot-hero-mascot" class="ot-hero-avatar"></div></div>
     <h2>${esc(t('helloTitle'))}</h2>
     <p class="overthinker-hero-sub">${esc(t('heroSub'))}</p>
   </div>`
@@ -2700,7 +2734,7 @@ function chatHeroHTML() {
 
 function chatMsgHTML(message, index) {
   const isBot = message.role === 'assistant'
-  const who = message.fromMikael ? 'mikael' : isBot ? 'overthinker' : 'visitor'
+  const who = message.fromMikael ? 'mikael' : isBot ? 'leak' : 'visitor'
   const prompt = `<span class="ot-msg-prompt" aria-hidden="true"><b>${who}</b>@nb:~$</span>`
   let body
   if (isBot && state.chatTyping && state.chatTyping.index === index) {
@@ -2723,7 +2757,7 @@ function chatHistoryHTML() {
     ...state.chatMessages.map((message, index) => chatMsgHTML(message, index)),
     state.chatBusy
       ? `<div class="overthinker-thinking">
-          <span class="ot-msg-prompt" aria-hidden="true"><b>overthinker</b>@nb:~$</span>
+          <span class="ot-msg-prompt" aria-hidden="true"><b>leak</b>@nb:~$</span>
           <span class="overthinker-thinking-line">
             <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
             <span>${esc(t('thinking'))}</span>
@@ -2733,7 +2767,7 @@ function chatHistoryHTML() {
       : '',
     state.urgentActive && !state.chatBusy && !state.chatMessages[state.chatMessages.length - 1]?.fromMikael
       ? `<div class="overthinker-thinking">
-          <span class="ot-msg-prompt" aria-hidden="true"><b>mikael</b>@nb:~$</span>
+          <span class="ot-msg-prompt" aria-hidden="true"><b>muza</b>@nb:~$</span>
           <span class="overthinker-thinking-line">
             <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
             <span>${esc(t('urgentWaiting'))}</span>
@@ -2759,6 +2793,8 @@ function paintChat() {
   if (reset) reset.hidden = !hasUser
   const pill = document.querySelector('#ot-urgent-pill')
   if (pill) pill.hidden = !state.urgentActive
+  paintAgentHeader()
+  mountHeroMascot()
   list.scrollTop = hasUser ? list.scrollHeight : 0
 }
 
@@ -2891,7 +2927,7 @@ function chatPageHTML() {
       <header class="ot-rail">
         <div class="ot-rail-brand">
           <span class="ot-rail-mark">${mascotSVG(22)}</span>
-          <span class="ot-rail-text"><strong>Overthinker</strong><small>${esc(t('railSub'))}</small></span>
+          <span class="ot-rail-text"><strong>Leak</strong><small>${esc(t('railSub'))}</small></span>
         </div>
         <div class="ot-rail-right">
           ${langSwitchHTML()}
@@ -2902,12 +2938,7 @@ function chatPageHTML() {
       <section class="ot-panel" id="ot-panel" aria-label="${esc(t('chatAria'))}">
         <div class="ot-body">
           <header class="overthinker-header">
-            <div class="overthinker-brand">
-              <div class="overthinker-title-wrap">
-                <h3>Overthinker</h3>
-                <p>${esc(t('panelSub'))}</p>
-              </div>
-            </div>
+            <div class="overthinker-brand" id="ot-agent" data-agent="${state.urgentActive ? 'muza' : 'leak'}">${agentHeaderHTML(state.urgentActive ? 'muza' : 'leak')}</div>
             <div class="overthinker-header-actions">
               <span class="overthinker-tool-badge ot-urgent-pill" id="ot-urgent-pill"${state.urgentActive ? '' : ' hidden'}>${esc(t('urgentPill'))}</span>
               <button type="button" class="overthinker-icon-btn" id="ot-token-btn" title="${esc(t('tokenButton'))}" aria-label="${esc(t('tokenButton'))}">${icon('key')}</button>
@@ -3024,7 +3055,7 @@ function bindChatPage() {
   urgentTimer = setInterval(pollUrgentOnce, 3000)
 }
 
-/* ---------- Visitor urgent chat (safety word) ---------- */
+/* ---------- Visitor second chat (Muza, opened with /carcosa) ---------- */
 
 function stopUrgentPolling() {
   if (urgentTimer) {
@@ -3155,8 +3186,8 @@ function urgentPageHTML() {
   <div class="urg-page">
     <header class="urg-top">
       <div class="ot-rail-brand">
-        <span class="ot-rail-mark">${mascotSVG(22)}</span>
-        <span class="ot-rail-text"><strong>Overthinker</strong><small>chat urgente · palavra de segurança</small></span>
+        <span class="ot-rail-mark">${mascotSVG(22, 'muza')}</span>
+        <span class="ot-rail-text"><strong>Muza</strong><small>chat urgente · /carcosa</small></span>
       </div>
       <div class="urg-top-right">
         <span class="badge neutral" id="urg-count">…</span>
@@ -3311,7 +3342,7 @@ function paintUrgThreads() {
   if (badge) badge.textContent = `${openCount} aberta${openCount === 1 ? '' : 's'}`
   if (!box) return
   if (!threads.length) {
-    box.innerHTML = '<p class="hint">Nenhuma conversa urgente ainda. Quando um visitante usar a palavra de segurança, ela aparece aqui.</p>'
+    box.innerHTML = '<p class="hint">Nenhuma conversa urgente ainda. Quando um visitante digitar /carcosa, a conversa aparece aqui.</p>'
     return
   }
   box.innerHTML = threads
@@ -3395,6 +3426,7 @@ function paintUrgChat() {
     : 'carregando...'
   head.innerHTML = `
     <div class="overthinker-brand">
+      <span class="ot-agent-mark">${mascotSVG(20, 'muza')}</span>
       <div class="overthinker-title-wrap">
         <h3>${esc(title)}</h3>
         <p>${esc(meta)}</p>

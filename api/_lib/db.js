@@ -90,7 +90,7 @@ export async function ensureSchema() {
       updated_at timestamptz NOT NULL DEFAULT now()
     )`
 
-  // Safety word ("scrr") activations, hashed by IP: at most 2 per hour.
+  // /carcosa command activations, hashed by IP: at most 2 per hour.
   await sql`
     CREATE TABLE IF NOT EXISTS public.nb_urgent_hits (
       id bigserial PRIMARY KEY,
@@ -102,7 +102,7 @@ export async function ensureSchema() {
     CREATE INDEX IF NOT EXISTS nb_urgent_hits_ip_idx
     ON public.nb_urgent_hits (ip_hash, created_at DESC)`
 
-  // Urgent conversations opened from the public chat with the safety word.
+  // Urgent conversations (Muza) opened from the public chat with the /carcosa command.
   await sql`
     CREATE TABLE IF NOT EXISTS public.nb_urgent_threads (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

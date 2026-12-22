@@ -44,7 +44,7 @@ async function visitorRateOk(sql, req) {
   const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
   const ip = forwarded || String(req.headers['x-real-ip'] || '') || 'desconhecido'
   const ipHash = createHash('sha256')
-    .update(`${ip}|${process.env.RATE_SALT || 'overthinker'}`)
+    .update(`${ip}|${process.env.RATE_SALT || 'leak'}`)
     .digest('hex')
 
   if (Math.random() < 0.05) {
@@ -272,11 +272,11 @@ async function runVisitorTool(sql, args, transcript, conversationId) {
   const recentNote = conversationId
     ? await sql`
         SELECT id FROM public.nb_notes
-        WHERE source = 'overthinker' AND conversation_id = ${conversationId}
+        WHERE source IN ('leak', 'overthinker') AND conversation_id = ${conversationId}
         ORDER BY created_at DESC LIMIT 1`
     : await sql`
         SELECT id FROM public.nb_notes
-        WHERE source = 'overthinker' AND title = ${noteTitle}
+        WHERE source IN ('leak', 'overthinker') AND title = ${noteTitle}
           AND created_at > now() - interval '30 minutes'
         ORDER BY created_at DESC LIMIT 1`
   let noteId
@@ -288,7 +288,7 @@ async function runVisitorTool(sql, args, transcript, conversationId) {
   } else {
     const rows = await sql`
       INSERT INTO public.nb_notes (title, body, source, conversation_id)
-      VALUES (${noteTitle}, ${body}, ${'overthinker'}, ${conversationId || null})
+      VALUES (${noteTitle}, ${body}, ${'leak'}, ${conversationId || null})
       RETURNING id`
     noteId = rows[0].id
   }
@@ -305,7 +305,7 @@ async function runVisitorTool(sql, args, transcript, conversationId) {
         : 'media'
     const description = cleanText(
       [
-        'Pedido feito pelo Overthinker a um visitante.',
+        'Pedido feito pelo Leak a um visitante.',
         `Contato: ${contato || 'não informado'}`,
         `Quando: ${whenLabel}`,
         '',
@@ -316,12 +316,12 @@ async function runVisitorTool(sql, args, transcript, conversationId) {
     const recentActivity = conversationId
       ? await sql`
           SELECT id FROM public.nb_activities
-          WHERE source = 'overthinker' AND conversation_id = ${conversationId}
+          WHERE source IN ('leak', 'overthinker') AND conversation_id = ${conversationId}
             AND status = 'aberta'
           ORDER BY created_at DESC LIMIT 1`
       : await sql`
           SELECT id FROM public.nb_activities
-          WHERE source = 'overthinker' AND title = ${activityTitle}
+          WHERE source IN ('leak', 'overthinker') AND title = ${activityTitle}
             AND status = 'aberta'
             AND created_at > now() - interval '30 minutes'
           ORDER BY created_at DESC LIMIT 1`
@@ -353,7 +353,7 @@ async function runVisitorTool(sql, args, transcript, conversationId) {
     } else {
       const rows = await sql`
         INSERT INTO public.nb_activities (title, description, priority, source, due_at, conversation_id)
-        VALUES (${activityTitle}, ${description}, ${priority}, ${'overthinker'}, ${quando}, ${conversationId || null})
+        VALUES (${activityTitle}, ${description}, ${priority}, ${'leak'}, ${quando}, ${conversationId || null})
         RETURNING id, title`
       activity = { id: rows[0].id, title: rows[0].title }
     }
@@ -376,7 +376,7 @@ async function runVisitorTool(sql, args, transcript, conversationId) {
 
 function transcriptFrom(clean) {
   return clean
-    .map((item) => `${item.role === 'user' ? 'Visitante' : 'Overthinker'}: ${item.content}`)
+    .map((item) => `${item.role === 'user' ? 'Visitante' : 'Leak'}: ${item.content}`)
     .join('\n')
     .slice(-6000)
 }
@@ -384,7 +384,7 @@ function transcriptFrom(clean) {
 function visitorSystem(today, todayIso, nowSp, lang = 'pt') {
   const en = lang === 'en'
   return [
-    'Você é o Overthinker, o agente pessoal e social de Mikael Matos. Esta é a página pública dele: você recepciona visitantes.',
+    'Você é o Leak, o primeiro agente e agente pessoal e social de Mikael Matos. Esta é a página pública dele: você recepciona visitantes.',
     en
       ? 'The visitor chose the English version of the page. Answer only in English, even if the visitor writes in another language. Keep replies short, welcoming and polite, without excess.'
       : 'Fale em português do Brasil. Seja curto, receptivo e cordial, sem exageros.',
@@ -397,7 +397,7 @@ function visitorSystem(today, todayIso, nowSp, lang = 'pt') {
     'Você marca o horário pedido na agenda do Mikael; quem confirma ou ajusta é o Mikael. Em "quando", use ISO 8601 no horário de Brasília (fuso -03:00), por exemplo 2026-12-22T15:00:00-03:00. Converta para esse fuso o que o visitante informar.',
     'Depois de registrar, agradeça, confirme com clareza o que você anotou e diga que o Mikael mesmo vai responder pelo contato informado. Se o horário pedido tiver conflito com outro compromisso, avise que o Mikael vai confirmar o horário.',
     'Se for só uma saudação ou dúvida geral, converse normalmente sem chamar a ferramenta.',
-    'Existe uma palavra de segurança, "scrr", para casos MUITO URGENTES: quando o visitante a usa, o sistema avisa o Mikael na hora e ele responde por esta mesma janela. Se perguntarem, explique isso; nunca invente outro canal de urgência e nunca peça para usar a palavra sem ser realmente urgente.',
+    'Existe um comando, "/carcosa", para casos MUITO URGENTES: quando o visitante digita /carcosa, o sistema abre o segundo chat e chama a Muza, a agente-secretária do Mikael, que faz a triagem inicial e fala com o visitante por esta mesma janela. Se perguntarem, explique isso; nunca invente outro canal de urgência e nunca peça para usar o comando sem ser realmente urgente.',
     `Hoje é ${today} (${todayIso}). Agora são ${nowSp}, no horário de Brasília (UTC-03:00).`,
   ].join('\n')
 }
@@ -502,7 +502,7 @@ export default async function handler(req, res) {
         console.warn('[ai] chat pausado automaticamente por excesso de mensagens')
         return json(res, 423, { error: paused.message, paused: true, reason: 'rate_limit' })
       }
-      // Safety word (scrr): opens the urgent chat in the admin panel, up to 2 times per hour.
+      // Command /carcosa: opens the second chat (Muza) in the admin panel, up to 2 times per hour.
       const lastUser = [...clean].reverse().find((item) => item.role === 'user')?.content || ''
       const urgent = await urgentVisitorAction(sql, req, {
         conversationId,
@@ -525,13 +525,13 @@ export default async function handler(req, res) {
         ORDER BY updated_at DESC
         LIMIT 80`
       system = [
-        'Você é o Overthinker, o agente pessoal e social de Mikael Matos e assistente do hub dele.',
+        'Você é o Leak, o primeiro agente e agente pessoal e social de Mikael Matos, e assistente do hub dele.',
         'Fale em português do Brasil por padrão. Se o usuário escrever em inglês, responda em inglês. Seja curto, direto e prático.',
         'Use apenas os dados do hub abaixo. Se faltar dado, diga o que falta em vez de inventar.',
         'Você cuida dos assuntos pessoais e sociais do Mikael: agenda, contatos, recados, compromissos e organização do dia a dia.',
         'Você pode sugerir prioridade, prazo e a próxima ação de cada atividade.',
         'Você tem acesso às atividades e às anotações do hub. As anotações ficam separadas das atividades: não têm status nem prazo.',
-        'O Overthinker também atende visitantes na página pública e registra as conversas em anotações (origem "overthinker") e os pedidos de agenda em atividades. Você pode consultar e editar esses itens normalmente.',
+        'O Leak também atende visitantes na página pública e registra as conversas em anotações (origem "leak") e os pedidos de agenda em atividades. Você pode consultar e editar esses itens normalmente.',
         'Você pode criar atividades e anotações quando o usuário pedir. Use as ferramentas criar_atividade e criar_anotacao. Não crie nada sem o pedido do usuário.',
         'Ao criar, informe o título criado e confirme o que foi salvo. Se o usuário pedir vários itens, chame a ferramenta uma vez para cada item.',
         `Hoje é ${today} (${todayIso}). Agora são ${nowSp}, no horário de Brasília (UTC-03:00).`,

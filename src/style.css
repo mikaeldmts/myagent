@@ -2425,7 +2425,7 @@ details.endpoint {
 }
 
 /* ============================================================
-   Overthinker — página pública do agente (chat primeiro)
+   Leak — página pública do agente (chat primeiro)
    Base visual: Overthinker do projeto dashboard (termômetro
    terminal, orbe animado, mono, acento esmeralda).
    ============================================================ */
@@ -2633,6 +2633,7 @@ details.endpoint {
 .overthinker-brand {
   display: flex;
   align-items: center;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -2741,53 +2742,46 @@ details.endpoint {
   margin: 6px 0 0;
 }
 
-/* Mascote (nave do Space Impact em LCD estilo Nokia) -------------- */
+/* Mascotes dos agentes (modelos do 6point: silhueta + olhos com volume) --- */
 
-.ot-mascot-svg {
+.ot-mascot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.ot-mascot svg {
   display: block;
   overflow: visible;
+}
+
+.ot-mascot-leak { filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.45)); }
+.ot-mascot-muza { filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.45)); }
+
+.ot-agent-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(240, 240, 240, 0.06);
+  border: 1px solid var(--line);
   flex-shrink: 0;
-  filter: drop-shadow(0 0 10px rgba(201, 242, 107, 0.5));
 }
 
-.ot-mascot-bob { animation: otMascotBob 2.4s steps(1) infinite; }
-.ot-mascot-trail { animation: otMascotTrail 0.8s steps(4) infinite; }
-.ot-mascot-burst { animation: otMascotBurst 0.8s steps(1) infinite; }
-.ot-mascot-stars { animation: otMascotStars 1.7s steps(1) infinite; }
-.ot-mascot-enemy { animation: otMascotEnemy 1.9s steps(1) infinite; transform-box: fill-box; transform-origin: center; }
-.ot-mascot-burst { transform-box: fill-box; transform-origin: center; }
-.ot-mascot-scene { transform-origin: center; }
-
-.ot-mascot-svg.thinking .ot-mascot-bob { animation-duration: 1.2s; }
-.ot-mascot-svg.thinking .ot-mascot-trail { animation-duration: 0.4s; }
-.ot-mascot-svg.thinking .ot-mascot-burst { animation-duration: 0.4s; }
-.ot-mascot-svg.thinking .ot-mascot-stars { animation-duration: 0.5s; }
-.ot-mascot-svg.thinking .ot-mascot-enemy { animation-duration: 0.6s; }
-
-/* Random tricks on the hero ship. */
-.ot-mascot-scene.play-roll { animation: otMascotRoll 0.9s linear; }
-.ot-mascot-scene.play-dash { animation: otMascotDash 0.7s ease-in-out; }
-.ot-mascot-scene.play-hop { animation: otMascotHop 0.8s steps(4); }
-.ot-mascot-scene.play-shake { animation: otMascotShake 0.55s steps(1); }
-.ot-mascot-scene.play-zoom { animation: otMascotZoom 0.9s ease-in-out; }
-.ot-mascot-scene.play-flip { animation: otMascotFlip 0.9s steps(1); }
-.ot-mascot-scene.play-blink { animation: otMascotBlink 0.7s steps(1); }
-.ot-mascot-scene.play-boost { animation: otMascotBoost 0.9s ease-in-out; }
-.ot-mascot-scene.play-flee { animation: otMascotFlee 1.1s ease-in-out; }
-.ot-mascot-scene.play-enemy { animation: otMascotEnemyHit 0.9s steps(1); }
-.ot-mascot-scene.play-boost .ot-mascot-trail { animation-duration: 0.18s; }
-.ot-mascot-scene.play-enemy .ot-mascot-burst { transform: scale(1.4); }
-
-@keyframes otMascotStars {
-  0%, 100% { opacity: 0.5; }
-  33% { opacity: 0.15; }
-  66% { opacity: 0.85; }
-}
-
-@keyframes otMascotEnemy {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(3px); }
-}
+/* Random tricks on the hero mascot. */
+.overthinker-hero-mascot.play-roll { animation: otMascotRoll 0.9s linear; }
+.overthinker-hero-mascot.play-dash { animation: otMascotDash 0.7s ease-in-out; }
+.overthinker-hero-mascot.play-hop { animation: otMascotHop 0.8s steps(4); }
+.overthinker-hero-mascot.play-shake { animation: otMascotShake 0.55s steps(1); }
+.overthinker-hero-mascot.play-zoom { animation: otMascotZoom 0.9s ease-in-out; }
+.overthinker-hero-mascot.play-flip { animation: otMascotFlip 0.9s steps(1); }
+.overthinker-hero-mascot.play-blink { animation: otMascotBlink 0.7s steps(1); }
+.overthinker-hero-mascot.play-boost { animation: otMascotBoost 0.9s ease-in-out; }
+.overthinker-hero-mascot.play-flee { animation: otMascotFlee 1.1s ease-in-out; }
+.overthinker-hero-mascot.play-enemy { animation: otMascotEnemyHit 0.9s steps(1); }
 
 @keyframes otMascotRoll {
   0% { transform: rotate(0deg) scale(1); }
@@ -2847,26 +2841,6 @@ details.endpoint {
   25% { transform: scale(1.03) rotate(2deg); }
   50% { transform: scale(0.98); }
   75% { transform: scale(1.03) rotate(-2deg); }
-}
-
-@keyframes otMascotBob {
-  0%, 100% { transform: translateY(0); }
-  25% { transform: translateY(-2px); }
-  50% { transform: translateY(0); }
-  75% { transform: translateY(2px); }
-}
-
-@keyframes otMascotTrail {
-  from { transform: translateX(0); }
-  to { transform: translateX(8px); }
-}
-
-@keyframes otMascotBurst {
-  0% { opacity: 0.25; }
-  25% { opacity: 1; }
-  50% { opacity: 0.35; }
-  75% { opacity: 0.95; }
-  100% { opacity: 0.25; }
 }
 
 /* Mensagens ----------------------------------------------------- */
@@ -3061,19 +3035,34 @@ details.endpoint {
 }
 
 .overthinker-hero-mascot {
-  width: 152px;
-  height: 95px;
-  border-radius: 10px;
-  overflow: hidden;
-  background: #c9f26b;
-  box-shadow: 0 0 0 2px #e6ff9c, 0 16px 42px -14px rgba(201, 242, 107, 0.75);
-  border: 1px solid #f4ffd0;
+  width: 132px;
+  height: 132px;
+  display: grid;
+  place-items: center;
+  border-radius: 32px;
+  background: radial-gradient(circle at 50% 35%, rgba(52, 211, 153, 0.18), rgba(9, 9, 9, 0.92) 72%);
+  border: 1px solid rgba(52, 211, 153, 0.38);
+  box-shadow: 0 0 44px -10px rgba(52, 211, 153, 0.55), inset 0 0 24px rgba(52, 211, 153, 0.08);
 }
 
-.overthinker-hero-mascot .ot-mascot-svg {
+.overthinker-hero-mascot[data-agent="muza"] {
+  background: radial-gradient(circle at 50% 35%, rgba(251, 191, 36, 0.18), rgba(9, 9, 9, 0.92) 72%);
+  border-color: rgba(251, 191, 36, 0.4);
+  box-shadow: 0 0 44px -10px rgba(251, 191, 36, 0.55), inset 0 0 24px rgba(251, 191, 36, 0.08);
+}
+
+.overthinker-hero-mascot .ot-hero-avatar {
+  width: 104px;
+  height: 104px;
+  display: grid;
+  place-items: center;
+}
+
+.overthinker-hero-mascot .ot-hero-avatar > svg {
+  display: block;
   width: 100%;
   height: 100%;
-  filter: none;
+  overflow: visible;
 }
 
 .overthinker-hero h2 {
@@ -3495,17 +3484,13 @@ details.endpoint {
   .ot-lang-switch button { padding: 4px 7px; font-size: 0.56rem; }
   .ot-rail-text small { display: none; }
   .overthinker-input-bar textarea { font-size: 16px; }
-  .overthinker-hero-mascot { width: 116px; height: 72px; border-radius: 8px; }
+  .overthinker-hero-mascot { width: 104px; height: 104px; border-radius: 26px; }
+  .overthinker-hero-mascot .ot-hero-avatar { width: 82px; height: 82px; }
   .ot-panel { height: calc(100dvh - 180px); min-height: 420px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ot-mascot-bob,
-  .ot-mascot-trail,
-  .ot-mascot-burst,
-  .ot-mascot-stars,
-  .ot-mascot-enemy,
-  .ot-mascot-scene,
+  .overthinker-hero-mascot,
   .overthinker-thinking-dots span,
   .ot-type-caret {
     animation: none !important;
