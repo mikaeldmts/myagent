@@ -77,6 +77,13 @@ const I18N = {
     badgeScheduled: 'Meu agente anotou o seu horário na agenda; eu respondo para confirmar',
     badgeRegistered: 'Meu agente registrou a sua mensagem; eu respondo pelo contato informado',
     thinking: 'processando sua mensagem',
+    muzaThinking: 'fazendo a triagem da sua mensagem',
+    taskLeak: 'executando sua tarefa',
+    taskMuza: 'fazendo a triagem',
+    waitMuza: 'aguardando o Mikael',
+    taskDone: 'tarefa concluída',
+    heroStatusIdle: 'disponível',
+    companionAria: 'Agente em atividade',
     fallbackReply: 'Sem resposta agora. Tente de novo.',
     errorDefault: 'Não consegui falar com o Leak agora. Tente de novo.',
     urgentPill: 'urgente · Muza',
@@ -116,6 +123,13 @@ const I18N = {
     badgeScheduled: 'My agent noted your time in the schedule; I will reply to confirm',
     badgeRegistered: 'My agent saved your message; I will reply through the contact you gave',
     thinking: 'processing your message',
+    muzaThinking: 'triaging your message',
+    taskLeak: 'running your task',
+    taskMuza: 'doing the triage',
+    waitMuza: 'waiting for Mikael',
+    taskDone: 'task done',
+    heroStatusIdle: 'available',
+    companionAria: 'Agent at work',
     fallbackReply: 'No reply right now. Try again.',
     errorDefault: 'I could not talk to Leak now. Try again.',
     urgentPill: 'urgent · Muza',
@@ -203,13 +217,17 @@ const AGENTS = {
 }
 
 let heroAvatar = null
+let heroMountedKey = ''
+let heroMountedState = ''
 
 /* Small static mascot for brand marks and headers. */
-function mascotSVG(size = 24, agentKey = 'leak', state = 'idle') {
+function mascotSVG(size = 24, agentKey = 'leak', state = 'idle', time = 0) {
   const key = AGENTS[agentKey] ? agentKey : 'leak'
   const agent = AGENTS[key]
-  const svg = renderAvatarSvg(agent.definition, { color: agent.color, state, size, time: 0 })
-  return `<span class="ot-mascot ot-mascot-${key}${state === 'thinking' || state === 'working' ? ' thinking' : ''}" aria-hidden="true">${svg}</span>`
+  const mood = state === 'waiting' ? 'neutral' : 'happy'
+  const svg = renderAvatarSvg(agent.definition, { color: agent.color, state, mood, size, depth: 8, time })
+  const active = state === 'thinking' || state === 'working' || state === 'waiting' || state === 'done'
+  return `<span class="ot-mascot ot-mascot-${key}${active ? ' thinking' : ''}" data-state="${state}" aria-hidden="true">${svg}</span>`
 }
 
 function stopHeroMascot() {
@@ -217,38 +235,54 @@ function stopHeroMascot() {
     heroAvatar.destroy()
     heroAvatar = null
   }
+  heroMountedKey = ''
+  heroMountedState = ''
 }
 
 /* Live hero mascot. The normal chat shows Leak; the /carcosa chat shows Muza. */
 function mountHeroMascot() {
-  stopHeroMascot()
   const host = document.querySelector('#ot-hero-mascot')
-  if (!host) return
+  if (!host) {
+    stopHeroMascot()
+    return
+  }
   const key = state.urgentActive ? 'muza' : 'leak'
-  const agent = AGENTS[key]
   const avatarState = state.chatBusy ? 'working' : 'idle'
-  host.innerHTML = renderAvatarSvg(agent.definition, { color: agent.color, state: avatarState, size: 104, time: 0 })
+  if (heroAvatar && heroMountedKey === key && heroMountedState === avatarState && host.firstChild) return
+  stopHeroMascot()
+  const agent = AGENTS[key]
+  heroMountedKey = key
+  heroMountedState = avatarState
+  host.innerHTML = ''
   try {
     heroAvatar = mountAvatar(host, {
       definition: agent.definition,
       color: agent.color,
       state: avatarState,
-      mood: 'happy',
+      mood: avatarState === 'idle' ? 'happy' : 'neutral',
       followPointer: true,
-      depth: 6,
+      depth: 8,
       label: agent.name,
     })
   } catch {
-    // Keep the static mascot if the live renderer is not available.
+    // Keep a static mascot if the live renderer is not available.
+    host.innerHTML = renderAvatarSvg(agent.definition, {
+      color: agent.color,
+      state: avatarState,
+      mood: avatarState === 'idle' ? 'happy' : 'neutral',
+      depth: 8,
+      size: 104,
+      time: 0,
+    })
   }
 }
 
 /* Panel header of the public chat: Leak in the normal chat, Muza in the second chat. */
-function agentHeaderHTML(agentKey) {
+function agentHeaderHTML(agentKey, agentState = 'idle') {
   const key = AGENTS[agentKey] ? agentKey : 'leak'
   const agent = AGENTS[key]
   const sub = key === 'muza' ? t('muzaSub') : t('panelSub')
-  return `<span class="ot-agent-mark">${mascotSVG(24, key)}</span>
+  return `<span class="ot-agent-mark" data-agent="${key}">${mascotSVG(24, key, agentState)}</span>
     <div class="overthinker-title-wrap">
       <h3>${agent.name}</h3>
       <p>${esc(sub)}</p>
@@ -259,8 +293,142 @@ function paintAgentHeader() {
   const wrap = document.querySelector('#ot-agent')
   if (!wrap) return
   const key = state.urgentActive ? 'muza' : 'leak'
+  const agentState = state.chatBusy ? 'working' : state.urgentActive ? 'waiting' : 'idle'
   wrap.dataset.agent = key
-  wrap.innerHTML = agentHeaderHTML(key)
+  wrap.dataset.state = agentState
+  wrap.innerHTML = agentHeaderHTML(key, agentState)
+}
+
+/* What the active agent is doing now: working, waiting for Mikael, or idle. */
+function agentPresenceInfo() {
+  const key = state.urgentActive ? 'muza' : 'leak'
+  if (state.chatBusy) {
+    return { key, state: 'working', label: t(key === 'muza' ? 'taskMuza' : 'taskLeak'), visible: true }
+  }
+  const last = state.chatMessages[state.chatMessages.length - 1]
+  if (state.urgentActive && !last?.fromMikael) {
+    return { key, state: 'waiting', label: t('waitMuza'), visible: true }
+  }
+  return { key, state: 'idle', label: t('heroStatusIdle'), visible: false }
+}
+
+/* Floating companion card: stays on screen while an agent works, then celebrates. */
+let companionAvatar = null
+let companionKey = ''
+let companionState = ''
+let agentDoneKey = ''
+let agentDoneTimer = null
+
+function markAgentDone(key) {
+  agentDoneKey = key
+  if (agentDoneTimer) clearTimeout(agentDoneTimer)
+  agentDoneTimer = setTimeout(() => {
+    agentDoneKey = ''
+    agentDoneTimer = null
+    syncAgentPresence()
+  }, 2400)
+}
+
+function showCompanion(info) {
+  const root = document.querySelector('#ot-companion')
+  if (!root) return
+  const mode = info.state === 'done' ? 'done' : info.state
+  const changed = root.hidden || root.dataset.agent !== info.key || root.dataset.mode !== mode
+  root.hidden = false
+  root.dataset.agent = info.key
+  root.dataset.mode = mode
+  const nameNode = root.querySelector('#ot-companion-name')
+  const labelNode = root.querySelector('#ot-companion-state')
+  if (nameNode) nameNode.textContent = AGENTS[info.key].name
+  if (labelNode) labelNode.textContent = info.label
+  if (changed) {
+    root.classList.remove('entering')
+    void root.offsetWidth
+    root.classList.add('entering')
+  }
+  const host = root.querySelector('#ot-companion-avatar')
+  if (!host) return
+  if (companionAvatar && companionKey === info.key && companionState === info.state) return
+  if (companionAvatar) {
+    companionAvatar.destroy()
+    companionAvatar = null
+  }
+  companionKey = info.key
+  companionState = info.state
+  host.innerHTML = ''
+  const agent = AGENTS[info.key]
+  const mood = info.state === 'waiting' ? 'neutral' : 'happy'
+  try {
+    companionAvatar = mountAvatar(host, {
+      definition: agent.definition,
+      color: agent.color,
+      state: info.state,
+      mood,
+      followPointer: true,
+      depth: 8,
+      label: agent.name,
+    })
+  } catch {
+    host.innerHTML = renderAvatarSvg(agent.definition, {
+      color: agent.color,
+      state: info.state,
+      mood,
+      depth: 8,
+      size: 68,
+      time: 0,
+    })
+  }
+}
+
+function hideCompanion() {
+  const root = document.querySelector('#ot-companion')
+  if (root) {
+    root.hidden = true
+    delete root.dataset.mode
+  }
+  if (companionAvatar) {
+    companionAvatar.destroy()
+    companionAvatar = null
+  }
+  companionKey = ''
+  companionState = ''
+}
+
+function stopCompanion() {
+  if (agentDoneTimer) {
+    clearTimeout(agentDoneTimer)
+    agentDoneTimer = null
+  }
+  agentDoneKey = ''
+  hideCompanion()
+}
+
+function syncAgentPresence() {
+  const info = agentPresenceInfo()
+  const tile = document.querySelector('.overthinker-hero-mascot')
+  if (tile) {
+    tile.dataset.agent = info.key
+    tile.classList.toggle('is-busy', state.chatBusy)
+    tile.classList.toggle('is-waiting', info.state === 'waiting')
+    if (state.chatBusy) tile.classList.remove('playing')
+    const status = tile.querySelector('#ot-hero-status-text')
+    if (status) status.textContent = info.label
+  }
+  if (info.visible) {
+    if (agentDoneTimer) {
+      clearTimeout(agentDoneTimer)
+      agentDoneTimer = null
+    }
+    agentDoneKey = ''
+    showCompanion(info)
+    return
+  }
+  if (agentDoneKey === info.key) {
+    showCompanion({ ...info, state: 'done', label: t('taskDone') })
+    return
+  }
+  const root = document.querySelector('#ot-companion')
+  if (companionAvatar || (root && !root.hidden)) hideCompanion()
 }
 
 /* Random tricks the ship does on its own while the page stays open. */
@@ -282,7 +450,7 @@ let mascotLastAct = -1
 function mascotActOnce() {
   if (document.hidden) return
   const tile = document.querySelector('.overthinker-hero-mascot')
-  if (!tile || state.chatBusy || tile.classList.contains('playing')) return
+  if (!tile || state.chatBusy || tile.classList.contains('is-waiting') || tile.classList.contains('playing')) return
   let pick = Math.floor(Math.random() * MASCOT_ACTS.length)
   if (pick === mascotLastAct) pick = (pick + 1) % MASCOT_ACTS.length
   mascotLastAct = pick
@@ -530,6 +698,7 @@ function render() {
   stopUrgentPolling()
   stopUrgentAdminPolling()
   stopHeroMascot()
+  stopCompanion()
   if (!state.ready) {
     app.innerHTML = `<div class="boot"><span class="spinner"></span></div>`
     return
@@ -2724,9 +2893,15 @@ function setLang(next) {
 
 function chatHeroHTML() {
   const key = state.urgentActive ? 'muza' : 'leak'
+  const label = state.urgentActive ? t('waitMuza') : t('heroStatusIdle')
   return `
-  <div class="overthinker-hero">
-    <div class="overthinker-hero-mascot" data-agent="${key}"><div id="ot-hero-mascot" class="ot-hero-avatar"></div></div>
+  <div class="overthinker-hero" data-agent="${key}">
+    <div class="overthinker-hero-mascot" data-agent="${key}">
+      <span class="ot-hero-halo" aria-hidden="true"></span>
+      <span class="ot-hero-orbit" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="ot-hero-core"><div id="ot-hero-mascot" class="ot-hero-avatar"></div></div>
+      <span class="ot-hero-status"><i class="ot-led" aria-hidden="true"></i><span id="ot-hero-status-text">${esc(label)}</span></span>
+    </div>
     <h2>${esc(t('helloTitle'))}</h2>
     <p class="overthinker-hero-sub">${esc(t('heroSub'))}</p>
   </div>`
@@ -2753,26 +2928,34 @@ function chatMsgHTML(message, index) {
 function chatHistoryHTML() {
   const hasUser = state.chatMessages.some((item) => item.role === 'user')
   if (!hasUser) return chatHeroHTML()
+  const busyAgent = state.urgentActive ? 'muza' : 'leak'
+  const busyLabel = busyAgent === 'muza' ? t('muzaThinking') : t('thinking')
   return [
     ...state.chatMessages.map((message, index) => chatMsgHTML(message, index)),
     state.chatBusy
-      ? `<div class="overthinker-thinking">
-          <span class="ot-msg-prompt" aria-hidden="true"><b>leak</b>@nb:~$</span>
-          <span class="overthinker-thinking-line">
-            <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-            <span>${esc(t('thinking'))}</span>
-            <span class="ot-type-caret" aria-hidden="true"></span>
-          </span>
+      ? `<div class="overthinker-thinking" data-agent="${busyAgent}">
+          <span class="overthinker-thinking-mascot">${mascotSVG(26, busyAgent, 'working')}</span>
+          <div class="overthinker-thinking-body">
+            <span class="ot-msg-prompt" aria-hidden="true"><b>${busyAgent}</b>@nb:~$</span>
+            <span class="overthinker-thinking-line">
+              <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span>${esc(busyLabel)}</span>
+              <span class="ot-type-caret" aria-hidden="true"></span>
+            </span>
+          </div>
         </div>`
       : '',
     state.urgentActive && !state.chatBusy && !state.chatMessages[state.chatMessages.length - 1]?.fromMikael
-      ? `<div class="overthinker-thinking">
-          <span class="ot-msg-prompt" aria-hidden="true"><b>muza</b>@nb:~$</span>
-          <span class="overthinker-thinking-line">
-            <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-            <span>${esc(t('urgentWaiting'))}</span>
-            <span class="ot-type-caret" aria-hidden="true"></span>
-          </span>
+      ? `<div class="overthinker-thinking" data-agent="muza">
+          <span class="overthinker-thinking-mascot">${mascotSVG(26, 'muza', 'waiting')}</span>
+          <div class="overthinker-thinking-body">
+            <span class="ot-msg-prompt" aria-hidden="true"><b>muza</b>@nb:~$</span>
+            <span class="overthinker-thinking-line">
+              <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span>${esc(t('urgentWaiting'))}</span>
+              <span class="ot-type-caret" aria-hidden="true"></span>
+            </span>
+          </div>
         </div>`
       : '',
     state.chatError ? `<div class="overthinker-error" role="alert">${esc(state.chatError)}</div>` : '',
@@ -2795,6 +2978,7 @@ function paintChat() {
   if (pill) pill.hidden = !state.urgentActive
   paintAgentHeader()
   mountHeroMascot()
+  syncAgentPresence()
   list.scrollTop = hasUser ? list.scrollHeight : 0
 }
 
@@ -2884,6 +3068,7 @@ async function sendVisitor(question) {
     }
     saveChatMessages()
     state.chatBusy = false
+    markAgentDone(state.urgentActive ? 'muza' : 'leak')
     const liveButton = document.querySelector('#ot-send')
     if (liveButton) liveButton.disabled = false
     announce(reply || '')
@@ -2966,6 +3151,15 @@ function chatPageHTML() {
           </div>`}
         </div>
       </section>
+    </div>
+    <div class="ot-companion" id="ot-companion" hidden role="status" aria-live="polite" aria-label="${esc(t('companionAria'))}">
+      <span class="ot-companion-avatar"><span id="ot-companion-avatar"></span></span>
+      <span class="ot-companion-info">
+        <span class="ot-companion-head"><strong id="ot-companion-name"></strong><i class="ot-companion-led" aria-hidden="true"></i></span>
+        <span class="ot-companion-label" id="ot-companion-state"></span>
+        <span class="ot-companion-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+      </span>
+      <span class="ot-companion-bar" aria-hidden="true"><i></i></span>
     </div>
   </div>`
 }
@@ -3096,7 +3290,10 @@ async function pollUrgentOnce() {
     if (urgent.status === 'none' && wasActive) state.urgentActive = false
     if (added) {
       saveChatMessages()
-      if (lastText) announce(lastText)
+      if (lastText) {
+        markAgentDone('muza')
+        announce(lastText)
+      }
       paintChat()
       const list = document.querySelector('#ot-messages')
       if (list) list.scrollTop = list.scrollHeight
@@ -3186,7 +3383,7 @@ function urgentPageHTML() {
   <div class="urg-page">
     <header class="urg-top">
       <div class="ot-rail-brand">
-        <span class="ot-rail-mark">${mascotSVG(22, 'muza')}</span>
+        <span class="ot-rail-mark" data-agent="muza">${mascotSVG(22, 'muza')}</span>
         <span class="ot-rail-text"><strong>Muza</strong><small>chat urgente · /carcosa</small></span>
       </div>
       <div class="urg-top-right">
@@ -3426,7 +3623,7 @@ function paintUrgChat() {
     : 'carregando...'
   head.innerHTML = `
     <div class="overthinker-brand">
-      <span class="ot-agent-mark">${mascotSVG(20, 'muza')}</span>
+      <span class="ot-agent-mark" data-agent="muza">${mascotSVG(20, 'muza', open ? 'idle' : 'waiting')}</span>
       <div class="overthinker-title-wrap">
         <h3>${esc(title)}</h3>
         <p>${esc(meta)}</p>
