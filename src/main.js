@@ -1836,6 +1836,49 @@ function apiDocsHTML() {
         },
       ],
     },
+    {
+      title: 'Urgente',
+      items: [
+        {
+          method: 'GET',
+          path: '/urgent',
+          note: 'Lista só as conversas urgentes abertas com mensagem do visitante sem resposta.',
+          params: [
+            ['—', '', 'Sem parâmetro. Devolve pending (até 50), pending_count e, em cada item, thread_id, last_visitor_message_at, unanswered_count e preview com os primeiros 200 caracteres da última mensagem do visitante.'],
+          ],
+          examples: [
+            `curl ${base}/urgent ${auth}`,
+            `# resposta\n{"pending":[{"thread_id":"ID","last_visitor_message_at":"2026-12-22T12:00:00.000Z","unanswered_count":1,"preview":"Oi, preciso falar com você..."}],"pending_count":1}`,
+          ],
+        },
+        {
+          method: 'GET',
+          path: '/urgent?id=ID',
+          note: 'Lê as mensagens da conversa urgente (até 50, em ordem).',
+          params: [['id', 'uuid', 'Id da conversa (thread_id). Devolve thread { id, status } e messages [{ id, role, content, created_at }].']],
+          examples: [`curl "${base}/urgent?id=ID" ${auth}`],
+        },
+        {
+          method: 'POST',
+          path: '/urgent',
+          note: 'Responde como Mikael. O visitante recebe pelo polling do chat. A conversa precisa estar aberta.',
+          params: [
+            ['thread_id', 'uuid', 'Obrigatório. Id da conversa urgente.'],
+            ['content', 'texto', 'Obrigatório. Texto da resposta, até 2000 caracteres.'],
+          ],
+          examples: [
+            `curl -X POST ${base}/urgent \\\n  ${auth} \\\n  -H "Content-Type: application/json" \\\n  -d '{"thread_id":"ID","content":"Oi! Já estou vendo aqui."}'`,
+          ],
+        },
+        {
+          method: 'DELETE',
+          path: '/urgent?id=ID',
+          note: 'Apaga a conversa urgente e as mensagens dela. No painel admin a conversa só é encerrada; aqui a remoção é definitiva.',
+          params: [['id', 'uuid', 'Id da conversa (thread_id), na URL. A ação não tem volta.']],
+          examples: [`curl -X DELETE "${base}/urgent?id=ID" ${auth}`],
+        },
+      ],
+    },
   ]
 
   return groups

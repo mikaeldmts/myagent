@@ -27,11 +27,12 @@ O botão **visite meu portfólio**, no topo do chat público, abre <https://data
 
 O plano Hobby da Vercel aceita no máximo **12 Serverless Functions** por deploy. Cada arquivo `.js` dentro de `api/`, fora de `api/_lib/`, vira uma função.
 
-Contagem atual: **10 funções** (folga de 2).
+Contagem atual: **11 funções** (folga de 1).
 
 - Painel (7): `api/activities.js`, `api/ai.js`, `api/attachments.js`, `api/notes.js`, `api/files/[id].js`, `api/health.js`, `api/setup.js`
-- API v1 (2): `api/v1/[...slug].js` — roteia `me`, `activities`, `attachments` e `notes`; `api/v1/files/[id].js` — rota própria de download, só reexporta o handler de `api/_lib/v1/files.js`. O catch-all `[...slug]` em função Node pura só casa um segmento, por isso `files/:id` precisa de arquivo próprio. Os demais handlers ficam em `api/_lib/v1/`.
-- Admin (1): `api/admin/[...slug].js` — roteia `keys` e `users`. Os handlers ficam em `api/_lib/admin/`.
+- Chat público (1): `api/chat-status.js` — estado do chat e respostas do Mikael no chat urgente.
+- API v1 (2): `api/v1/[...slug].js` — roteia `me`, `activities`, `attachments`, `notes` e `urgent`; `api/v1/files/[id].js` — rota própria de download, só reexporta o handler de `api/_lib/v1/files.js`. O catch-all `[...slug]` em função Node pura só casa um segmento, por isso `files/:id` precisa de arquivo próprio. Os demais handlers ficam em `api/_lib/v1/`.
+- Admin (1): `api/admin/[...slug].js` — roteia `keys`, `users`, `chat` e `urgent`. Os handlers ficam em `api/_lib/admin/`.
 
 O chat público **não** cria função nova: ele usa `api/ai.js` com `visitor: true`. Sem essa flag, `api/ai.js` exige o token do admin, como antes.
 
@@ -40,7 +41,34 @@ O chat público **não** cria função nova: ele usa `api/ai.js` com `visitor: t
 1. Rota nova da v1 com um segmento (`/api/v1/nome`): crie o handler em `api/_lib/v1/` e registre no roteador `api/v1/[...slug].js`.
 2. Rota nova da v1 com dois ou mais segmentos (`/api/v1/nome/:id`): crie um arquivo próprio em `api/v1/nome/[id].js` que só reexporta o handler de `api/_lib/v1/`, como em `api/v1/files/[id].js`.
 3. Rota nova do admin: crie o handler em `api/_lib/admin/` e registre no roteador `api/admin/[...slug].js`.
-4. Nunca crie um arquivo `.js` solto em `api/` sem contar antes. O total precisa ficar em 10, com teto de 12. A pasta `api/_lib/` não gera função na Vercel.
+4. Nunca crie um arquivo `.js` solto em `api/` sem contar antes. O total precisa ficar em 11, com teto de 12. A pasta `api/_lib/` não gera função na Vercel.
+
+## API v1: chat urgente
+
+Todas as rotas `/api/v1/*` usam a chave de API no cabeçalho `Authorization: Bearer <chave>`. Sem chave válida a resposta é `401`.
+
+- `GET /api/v1/urgent` — lista só as threads urgentes com status `open` que têm pelo menos uma mensagem do visitante posterior à última resposta do Mikael (ou sem resposta). Pensada para polling frequente:
+
+```json
+{
+  "pending": [
+    {
+      "thread_id": "uuid",
+      "last_visitor_message_at": "2026-12-22T12:00:00.000Z",
+      "unanswered_count": 2,
+      "preview": "primeiros 200 caracteres da última mensagem do visitante"
+    }
+  ],
+  "pending_count": 1
+}
+```
+
+  Sem pendências: `{ "pending": [], "pending_count": 0 }`. Até 50 threads por resposta, as mais recentes primeiro.
+- `GET /api/v1/urgent?id=<thread_id>` — mensagens da thread (as 50 mais recentes, em ordem cronológica): `{ "thread": { "id": "...", "status": "open" }, "messages": [{ "id": 1, "role": "visitor", "content": "...", "created_at": "..." }] }`. Thread inexistente: `404`.
+- `POST /api/v1/urgent` — body `{ "thread_id": "...", "content": "texto da resposta" }`. Grava uma mensagem com `role: 'mikael'` em `public.nb_urgent_messages` e atualiza `updated_at` e `admin_seen_at` da thread, como o painel admin. O visitante vê pelo polling de `/api/chat-status`. Validações: `content` não vazio (até 2000 caracteres, `400` se vazio), thread inexistente (`404`), thread fechada (`409`, com a mesma mensagem do painel). Resposta `201`: `{ "ok": true, "message": { "id": 1, "role": "mikael", "content": "...", "created_at": "..." } }`.
+- `DELETE /api/v1/urgent?id=<thread_id>` — apaga a thread e todas as mensagens dela (`ON DELETE CASCADE`). Resposta `200`: `{ "ok": true, "deleted": { "id": "..." } }`. Thread inexistente: `404`. O painel admin só encerra e reabre a conversa; a API apaga de vez.
+
+As respostas não expõem o `token` curto nem o `conversation_id` do visitante.
 
 ## Proteções
 
