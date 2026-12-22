@@ -2886,7 +2886,12 @@ function chatMsgHTML(message, index) {
   const badge = isBot && message.registered
     ? `      <span class="overthinker-tool-badge">${esc(message.scheduled ? t('badgeScheduled') : t('badgeRegistered'))}</span>`
     : ''
-  return `<div class="overthinker-msg ${isBot ? 'assistant' : 'user'}${message.fromMikael ? ' mikael' : ''}${fromAssistente ? ' assistente' : ''}">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
+  const cls = `overthinker-msg ${isBot ? 'assistant' : 'user'}${message.fromMikael ? ' mikael' : ''}${fromAssistente ? ' assistente' : ''}`
+  if (!isBot) return `<div class="${cls}">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
+  const mascotKey = message.fromMikael ? 'muza' : 'leak'
+  const typing = state.chatTyping && state.chatTyping.index === index
+  const mascot = `<span class="ot-msg-mascot">${mascotSVG(26, mascotKey, typing ? 'working' : 'idle')}</span>`
+  return `<div class="${cls} has-mascot">${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div></div>`
 }
 
 function chatHistoryHTML() {
@@ -3631,7 +3636,13 @@ function paintUrgChat() {
       ? mdHTML(String(msg.content || ''))
       : `<p class="ot-type-line">${esc(String(msg.content || '')).replace(/\n/g, '<br>')}</p>`
     const cls = isMikael ? 'assistant mikael' : isAssistente ? 'assistant assistente' : 'user'
-    parts.push(`<div class="overthinker-msg ${cls}">${prompt}<div class="ot-msg-body">${content}</div></div>`)
+    if (msg.role === 'visitor') {
+      parts.push(`<div class="overthinker-msg ${cls}">${prompt}<div class="ot-msg-body">${content}</div></div>`)
+    } else {
+      const mascotKey = isMikael ? 'muza' : 'leak'
+      const mascot = `<span class="ot-msg-mascot">${mascotSVG(26, mascotKey, 'idle')}</span>`
+      parts.push(`<div class="overthinker-msg ${cls} has-mascot">${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${content}</div></div></div>`)
+    }
   }
   if (!state.urgMessages.length) parts.push('<p class="hint">Sem mensagens ainda.</p>')
   if (state.urgError) parts.push(`<p class="form-error" role="alert">${esc(state.urgError)}</p>`)

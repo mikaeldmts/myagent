@@ -3485,6 +3485,8 @@ details.endpoint {
 }
 
 .overthinker-msg {
+  --agent: #34d399;
+  --agent-rgb: 52, 211, 153;
   max-width: 100%;
   align-self: stretch;
   padding: 10px 12px;
@@ -3515,6 +3517,8 @@ details.endpoint {
 }
 
 .overthinker-msg.mikael {
+  --agent: #fbbf24;
+  --agent-rgb: 251, 191, 36;
   border-left-color: #fbbf24;
   background: rgba(251, 191, 36, 0.06);
 }
@@ -3524,8 +3528,36 @@ details.endpoint {
 }
 
 .overthinker-msg.assistente {
+  --agent: #7dd3fc;
+  --agent-rgb: 125, 211, 252;
   border-left-color: #7dd3fc;
   background: rgba(125, 211, 252, 0.06);
+}
+
+.overthinker-msg.has-mascot {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ot-msg-mascot {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 34%, rgba(var(--agent-rgb), 0.22), rgba(8, 8, 8, 0.9) 74%);
+  border: 1px solid rgba(var(--agent-rgb), 0.35);
+}
+
+.ot-msg-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
 }
 
 .overthinker-msg.assistente .ot-msg-prompt b {
