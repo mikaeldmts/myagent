@@ -90,7 +90,7 @@ export async function ensureSchema() {
       updated_at timestamptz NOT NULL DEFAULT now()
     )`
 
-  // /carcosa command activations, hashed by IP: at most 2 per hour.
+  // /carcosa command activations, hashed by IP, counted against the hourly limit saved in nb_settings.
   await sql`
     CREATE TABLE IF NOT EXISTS public.nb_urgent_hits (
       id bigserial PRIMARY KEY,

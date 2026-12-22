@@ -2092,6 +2092,15 @@ function adminHTML() {
         <span class="badge neutral" id="chat-badge">...</span>
       </div>
       <div id="chat-control" class="admin-list"><p class="hint">Carregando...</p></div>
+      <form id="urgent-limit-form" class="form-grid admin-list urgent-limit-form" novalidate>
+        <label class="field">Comandos /carcosa por hora
+          <input id="urgent-limit" type="number" min="1" max="1000" step="1" inputmode="numeric" placeholder="2" autocomplete="off" />
+        </label>
+        <p class="hint">Quantas vezes cada visitante pode usar o comando /carcosa em uma hora. O novo valor vale a partir do próximo comando.</p>
+        <p class="form-error" id="urgent-limit-error" role="alert" hidden></p>
+        <p class="form-success" id="urgent-limit-success" role="status" aria-live="polite" hidden></p>
+        <button class="btn primary" type="submit" id="urgent-limit-submit">Salvar limite</button>
+      </form>
     </div>
 
     <div class="panel">
@@ -2153,8 +2162,31 @@ ${apiDocsHTML()}
 async function bindAdmin() {
   const token = await sessionToken()
   loadChatControl(token)
+  loadUrgentLimit(token)
   loadMembers(token)
   loadKeys(token)
+
+  const limitForm = document.querySelector('#urgent-limit-form')
+  limitForm.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const input = document.querySelector('#urgent-limit')
+    const error = document.querySelector('#urgent-limit-error')
+    const success = document.querySelector('#urgent-limit-success')
+    error.hidden = true
+    success.hidden = true
+
+    try {
+      const data = await callApi('/api/admin/urgent-limit', token, {
+        method: 'POST',
+        body: JSON.stringify({ limit: input.value.trim() }),
+      })
+      input.value = String(data.limit)
+      success.textContent = `Limite atualizado para ${data.limit} comando(s) por hora.`
+      success.hidden = false
+    } catch (err) {
+      showError(error, err.message)
+    }
+  })
 
   const memberForm = document.querySelector('#member-form')
   memberForm.addEventListener('submit', async (event) => {
@@ -2217,6 +2249,18 @@ async function loadChatControl(token) {
     paintChatControl(target, badge, token, data)
   } catch (err) {
     target.innerHTML = apiErrorHTML(err)
+  }
+}
+
+async function loadUrgentLimit(token) {
+  const input = document.querySelector('#urgent-limit')
+  const error = document.querySelector('#urgent-limit-error')
+  if (!input) return
+  try {
+    const data = await callApi('/api/admin/urgent-limit', token)
+    input.value = String(data.limit)
+  } catch (err) {
+    showError(error, err.message)
   }
 }
 

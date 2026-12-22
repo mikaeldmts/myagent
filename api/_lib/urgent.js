@@ -1,7 +1,35 @@
 import { createHash, randomBytes } from 'node:crypto'
 
-/** Activations of the /carcosa command allowed per visitor IP in one hour. */
+/** Default activations of the /carcosa command allowed per visitor IP in one hour. */
 export const URGENT_HOURLY_LIMIT = 2
+export const URGENT_HOURLY_LIMIT_MIN = 1
+export const URGENT_HOURLY_LIMIT_MAX = 1000
+const URGENT_HOURLY_LIMIT_KEY = 'urgent_hourly_limit'
+
+/** Accepts a whole number between the allowed limits, else null. */
+export function cleanUrgentHourlyLimit(value) {
+  const raw = typeof value === 'number' ? String(value) : String(value ?? '').trim()
+  if (!/^\d+$/.test(raw)) return null
+  const limit = Number(raw)
+  if (limit < URGENT_HOURLY_LIMIT_MIN || limit > URGENT_HOURLY_LIMIT_MAX) return null
+  return limit
+}
+
+/** Saved /carcosa hourly limit, falling back to the default. */
+export async function getUrgentHourlyLimit(sql) {
+  const rows = await sql`
+    SELECT value FROM public.nb_settings WHERE key = ${URGENT_HOURLY_LIMIT_KEY} LIMIT 1`
+  return cleanUrgentHourlyLimit(rows[0]?.value) ?? URGENT_HOURLY_LIMIT
+}
+
+export async function setUrgentHourlyLimit(sql, value) {
+  const limit = cleanUrgentHourlyLimit(value)
+  if (limit === null) return null
+  await sql`
+    INSERT INTO public.nb_settings (key, value) VALUES (${URGENT_HOURLY_LIMIT_KEY}, ${String(limit)})
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`
+  return limit
+}
 
 const TOKEN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
@@ -95,7 +123,8 @@ export async function urgentVisitorAction(sql, req, { conversationId, lang, text
   const hits = await sql`
     SELECT count(*)::int AS total FROM public.nb_urgent_hits
     WHERE ip_hash = ${ipHash} AND created_at > now() - interval '1 hour'`
-  if ((hits[0]?.total || 0) >= URGENT_HOURLY_LIMIT) {
+  const limit = await getUrgentHourlyLimit(sql)
+  if ((hits[0]?.total || 0) >= limit) {
     return { reply: urgentTexts(lang).limit, urgent: false, urgentLimit: true }
   }
 

@@ -502,7 +502,7 @@ export default async function handler(req, res) {
         console.warn('[ai] chat pausado automaticamente por excesso de mensagens')
         return json(res, 423, { error: paused.message, paused: true, reason: 'rate_limit' })
       }
-      // Command /carcosa: opens the second chat (Muza) in the admin panel, up to 2 times per hour.
+      // Command /carcosa: opens the second chat (Muza) in the admin panel, within the hourly limit set by the admin.
       const lastUser = [...clean].reverse().find((item) => item.role === 'user')?.content || ''
       const urgent = await urgentVisitorAction(sql, req, {
         conversationId,

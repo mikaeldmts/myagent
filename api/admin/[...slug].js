@@ -3,8 +3,9 @@ import keys from '../_lib/admin/keys.js'
 import users from '../_lib/admin/users.js'
 import chat from '../_lib/admin/chat.js'
 import urgent from '../_lib/admin/urgent.js'
+import urgentLimit from '../_lib/admin/urgentLimit.js'
 
-const ROUTES = { keys, users, chat, urgent }
+const ROUTES = { keys, users, chat, urgent, 'urgent-limit': urgentLimit }
 
 function decodeParts(list) {
   return list

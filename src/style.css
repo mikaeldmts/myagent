@@ -1182,6 +1182,10 @@ select option {
   padding-top: 14px;
 }
 
+.urgent-limit-form {
+  margin-top: 16px;
+}
+
 .admin-items {
   list-style: none;
   margin: 0;
