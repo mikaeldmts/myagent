@@ -442,6 +442,7 @@ export default async function handler(req, res) {
         token: found.token,
         status: found.thread.status,
         active: found.thread.status === 'open',
+        muza_replied: Boolean(found.muzaReplied),
         messages: found.messages,
       })
     } catch (error) {

@@ -93,7 +93,7 @@ Todas as rotas `/api/v1/*` usam a chave de API no cabeçalho `Authorization: Bea
 
 As respostas não expõem o `token` curto nem o `conversation_id` do visitante.
 
-Papéis em `nb_urgent_messages`: `visitor` (visitante), `mikael` (Muza, pelo painel ou API) e `assistente` (automático). Mensagens `assistente` têm `kind` `triagem` (texto gerado pela Groq, até 3 por ativação do `/carcosa`) ou `acompanhamento` (aviso do Leak após 30 s sem resposta da Muza). Cada ativação grava `activated_after_id` na thread e ignora respostas antigas ao reativar uma thread existente. No chat público, o polling de `/api/chat-status` devolve `mikael` e `assistente`; a retomada pelo código também inclui as duas. Na interface, `assistente` aparece como "triagem automática", nunca como Muza.
+Papéis em `nb_urgent_messages`: `visitor` (visitante), `mikael` (Muza, pelo painel ou API) e `assistente` (automático). Mensagens `assistente` têm `kind` `triagem` (texto gerado pela Groq, até 3 por ativação do `/carcosa`) ou `acompanhamento` (aviso do Leak após 30 s sem resposta da Muza). Cada ativação grava `activated_after_id` na thread e ignora respostas antigas ao reativar uma thread existente. No chat público, o polling de `/api/chat-status` devolve `mikael` e `assistente` posteriores à última ativação e o campo `muza_replied`; a retomada pelo código também inclui as duas e o mesmo campo. Na interface, `assistente` aparece como "triagem automática", nunca como Muza, e o Leak segue como agente ativo até a Muza responder depois da última ativação.
 
 ## Status público: chat urgente (sem autenticação)
 

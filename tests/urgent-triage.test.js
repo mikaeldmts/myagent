@@ -197,7 +197,7 @@ function createFakeDb() {
       return [{ id: thread.id }]
     }
 
-    if (text.startsWith('SELECT id, conversation_id, lang, status, created_at, updated_at FROM public.nb_urgent_threads')) {
+    if (text.startsWith('SELECT t.id, t.conversation_id, t.lang, t.status, t.created_at, t.updated_at')) {
       const [token] = values
       return state.threads
         .filter((t) => t.token === token)
@@ -209,6 +209,10 @@ function createFakeDb() {
           status: t.status,
           created_at: createdIso(t),
           updated_at: createdIso({ created_ms: t.updated_at ?? t.created_ms }),
+          activated_after_id: t.activated_after_id,
+          muza_replied: state.messages.some(
+            (m) => m.thread_id === t.id && m.role === 'mikael' && m.id > (t.activated_after_id || 0),
+          ),
         }))
     }
 
@@ -280,6 +284,7 @@ test('ativação guarda a mensagem e devolve o texto fixo com a pergunta de tria
   assert.equal(result.urgent, true)
   assert.equal(result.activated, true)
   assert.equal(result.assistente, true)
+  assert.equal(result.muza_replied, false)
   assert.match(result.token, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/)
   assert.ok(result.reply.includes(`Comando /carcosa recebido`))
   assert.ok(result.reply.includes(result.token))
@@ -288,6 +293,7 @@ test('ativação guarda a mensagem e devolve o texto fixo com a pergunta de tria
   const rows = db.state.messages
   assert.deepEqual(rows.map((r) => r.role), ['visitor', 'assistente'])
   assert.equal(rows[1].kind, 'triagem')
+  assert.equal(result.message_id, rows[1].id)
   assert.equal(db.state.threads[0].activated_after_id, rows[0].id)
 
   assert.equal(calls.length, 1)
@@ -328,11 +334,14 @@ test('responde no máximo 3 vezes por ativação e depois para sem chamar a Groq
 
   assert.equal(second.reply, 'Pergunta de triagem')
   assert.equal(second.assistente, true)
+  assert.ok(second.message_id > 0)
   assert.equal(third.reply, 'Pergunta de triagem')
   assert.equal(third.assistente, true)
+  assert.ok(third.message_id > second.message_id)
   assert.equal(fourth.reply, '')
   assert.equal(fourth.urgent, true)
   assert.equal(fourth.assistente, undefined)
+  assert.equal(fourth.message_id, undefined)
   assert.equal(calls.length, URGENT_TRIAGE_LIMIT)
   assert.equal(
     db.state.messages.filter((m) => m.role === 'assistente' && m.kind === 'triagem').length,
@@ -447,6 +456,8 @@ test('reativar thread antiga ignora respostas antigas e recomeça a triagem', as
 
   assert.equal(db.state.threads.length, 1)
   assert.equal(second.assistente, true)
+  assert.equal(second.muza_replied, false)
+  assert.ok(second.message_id > 0)
   assert.ok(second.reply.endsWith('Triagem nova'))
   assert.notEqual(second.token, first.token)
   assert.ok(thread.activated_after_id > oldCutoff)
@@ -522,6 +533,7 @@ test('retomada pelo código devolve mensagens da Muza e da triagem', async () =>
   const found = await urgentThreadByToken(db.sql, 'wxyz2345')
 
   assert.equal(found.thread.id, thread.id)
+  assert.equal(found.muzaReplied, true)
   assert.deepEqual(
     found.messages.map((row) => [row.id, row.role, row.content]),
     [
@@ -531,6 +543,19 @@ test('retomada pelo código devolve mensagens da Muza e da triagem', async () =>
       [reply.id, 'mikael', 'Oi, aqui é a Muza'],
     ],
   )
+})
+
+test('retomada ignora resposta da Muza anterior à última ativação', async () => {
+  const db = createFakeDb()
+  const thread = db.addThread({ token: 'WXYZ-2346' })
+  db.addMessage(thread.id, 'mikael', 'resposta antiga da Muza')
+  const cutoff = db.addMessage(thread.id, 'visitor', '/carcosa de novo')
+  thread.activated_after_id = cutoff.id
+
+  const found = await urgentThreadByToken(db.sql, 'wxyz2346')
+
+  assert.equal(found.muzaReplied, false)
+  assert.equal(found.messages.length, 2)
 })
 
 test('watchdog: após 30s sem Muza o Leak avisa uma vez, inclusive depois da Muza ter assumido', async () => {

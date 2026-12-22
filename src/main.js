@@ -206,12 +206,8 @@ function stopHeroMascot() {
 }
 
 /* Leak stays in front during the /carcosa triage until Muza actually replies. */
-function muzaHasSpoken() {
-  return state.chatMessages.some((message) => message.fromMikael)
-}
-
 function activeAgentKey() {
-  return state.urgentActive && muzaHasSpoken() ? 'muza' : 'leak'
+  return state.urgentActive && state.urgentMuzaReplied ? 'muza' : 'leak'
 }
 
 /* Live hero mascot. The normal chat and triage show Leak; after Muza replies, Muza. */
@@ -259,7 +255,7 @@ function agentPresenceInfo() {
   }
   const last = state.chatMessages[state.chatMessages.length - 1]
   if (state.urgentActive && !last?.fromMikael) {
-    return { key, state: 'waiting', label: t('waitMuza'), visible: true }
+    return { key, state: 'waiting', label: t(key === 'muza' ? 'waitMuza' : 'urgentWaiting'), visible: true }
   }
   return { key, state: 'idle', label: t('heroStatusIdle'), visible: false }
 }
@@ -523,6 +519,7 @@ const state = {
   chatPauseReason: '',
   urgentActive: false,
   urgentSeen: 0,
+  urgentMuzaReplied: false,
   urgThreads: [],
   urgSelected: '',
   urgThread: null,
@@ -2009,7 +2006,7 @@ function apiDocsHTML() {
         {
           method: 'GET',
           path: '/urgent',
-          note: 'Lista só as conversas urgentes abertas com mensagem do visitante sem resposta.',
+          note: 'Lista só as conversas urgentes abertas com mensagem do visitante sem resposta da Muza. Mensagens automáticas (role assistente) não contam como resposta.',
           params: [
             ['—', '', 'Sem parâmetro. Devolve pending (até 50), pending_count e, em cada item, thread_id, last_visitor_message_at, unanswered_count e preview com os primeiros 200 caracteres da última mensagem do visitante.'],
           ],
@@ -2023,7 +2020,7 @@ function apiDocsHTML() {
           path: '/urgent?all=1',
           note: 'Lista todas as conversas urgentes abertas, respondidas ou não, pela última mensagem (mais recente primeiro, até 50).',
           params: [
-            ['all', '1', 'Opcional. Devolve threads e threads_count. Em cada item: thread_id, status, pending (true quando há mensagem do visitante sem resposta do Mikael), unanswered_count, last_message_at, last_message_role (visitor ou mikael) e preview com os primeiros 200 caracteres da última mensagem.'],
+            ['all', '1', 'Opcional. Devolve threads e threads_count. Em cada item: thread_id, status, pending (true quando há mensagem do visitante sem resposta do Mikael; role assistente não conta), unanswered_count, last_message_at, last_message_role (visitor, mikael ou assistente) e preview com os primeiros 200 caracteres da última mensagem.'],
           ],
           examples: [
             `curl "${base}/urgent?all=1" ${auth}`,
@@ -2033,7 +2030,7 @@ function apiDocsHTML() {
         {
           method: 'GET',
           path: '/urgent?id=ID',
-          note: 'Lê as mensagens da conversa urgente (até 50, em ordem).',
+          note: 'Lê as mensagens da conversa urgente (até 50, em ordem). Cada mensagem tem role visitor, mikael ou assistente (triagem automática).',
           params: [['id', 'uuid', 'Id da conversa (thread_id). Devolve thread { id, status } e messages [{ id, role, content, created_at }].']],
           examples: [`curl "${base}/urgent?id=ID" ${auth}`],
         },
@@ -2848,6 +2845,7 @@ function setLang(next) {
   state.chatError = ''
   state.urgentActive = false
   state.urgentSeen = 0
+  state.urgentMuzaReplied = false
   render()
   if (!state.chatEnabled) {
     loadChatStatus().then((changed) => {
@@ -2912,13 +2910,13 @@ function chatHistoryHTML() {
         </div>`
       : '',
     state.urgentActive && !state.chatBusy && !state.chatMessages[state.chatMessages.length - 1]?.fromMikael
-      ? `<div class="overthinker-thinking" data-agent="muza">
-          <span class="overthinker-thinking-mascot">${mascotSVG(26, 'muza', 'waiting')}</span>
+      ? `<div class="overthinker-thinking" data-agent="${busyAgent}">
+          <span class="overthinker-thinking-mascot">${mascotSVG(26, busyAgent, 'waiting')}</span>
           <div class="overthinker-thinking-body">
-            <span class="ot-msg-prompt" aria-hidden="true"><b>muza</b>@nb:~$</span>
+            <span class="ot-msg-prompt" aria-hidden="true"><b>${busyAgent}</b>@nb:~$</span>
             <span class="overthinker-thinking-line">
               <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-              <span>${esc(t('urgentWaiting'))}</span>
+              <span>${esc(busyAgent === 'muza' ? t('waitMuza') : t('urgentWaiting'))}</span>
               <span class="ot-type-caret" aria-hidden="true"></span>
             </span>
           </div>
@@ -3020,8 +3018,14 @@ async function sendVisitor(question) {
       }),
     })
     const reply = String(data.reply || '')
+    const messageId = Number(data.message_id) || 0
     if (data.token) saveUrgentToken(data.token)
-    if (data.urgent) state.urgentActive = true
+    if (data.urgent) {
+      state.urgentActive = true
+      if (data.activated) state.urgentMuzaReplied = false
+      if (data.muza_replied) state.urgentMuzaReplied = true
+      if (messageId > state.urgentSeen) state.urgentSeen = messageId
+    }
     if (reply) {
       state.chatMessages.push({
         role: 'assistant',
@@ -3029,6 +3033,7 @@ async function sendVisitor(question) {
         registered: Boolean(data.registered),
         scheduled: Boolean(data.scheduled),
         fromAssistente: Boolean(data.assistente),
+        urgentId: messageId || undefined,
       })
     } else if (!data.urgent) {
       state.chatMessages.push({ role: 'assistant', content: t('fallbackReply') })
@@ -3162,6 +3167,7 @@ function bindChatPage() {
       state.chatBusy = false
       state.urgentActive = false
       state.urgentSeen = 0
+      state.urgentMuzaReplied = false
       clearUrgentToken()
       newConversationId()
       saveChatMessages()
@@ -3233,6 +3239,7 @@ async function pollUrgentOnce() {
     const urgent = data && data.urgent
     if (!urgent) return
     const wasActive = state.urgentActive
+    const wasMuzaReplied = state.urgentMuzaReplied
     if (urgent.active) state.urgentActive = true
     let added = false
     let lastText = ''
@@ -3245,14 +3252,19 @@ async function pollUrgentOnce() {
       lastText = String(msg.content || '')
       if (msg.role === 'mikael') {
         gotMikael = true
+        state.urgentMuzaReplied = true
         state.chatMessages.push({ role: 'assistant', content: lastText, fromMikael: true, urgentId: id })
       } else {
         state.chatMessages.push({ role: 'assistant', content: lastText, fromAssistente: true, urgentId: id })
       }
       added = true
     }
+    if (urgent.active && typeof urgent.muza_replied === 'boolean') {
+      state.urgentMuzaReplied = Boolean(urgent.muza_replied) || gotMikael
+    }
     if (!urgent.active && urgent.status === 'closed' && wasActive) {
       state.urgentActive = false
+      state.urgentMuzaReplied = false
       state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), urgentNotice: true })
       added = true
     }
@@ -3266,7 +3278,7 @@ async function pollUrgentOnce() {
       paintChat()
       const list = document.querySelector('#ot-messages')
       if (list) list.scrollTop = list.scrollHeight
-    } else if (state.urgentActive !== wasActive) {
+    } else if (state.urgentActive !== wasActive || state.urgentMuzaReplied !== wasMuzaReplied) {
       paintChat()
     }
   } catch {
@@ -3308,6 +3320,7 @@ async function resumeUrgent(value) {
     state.chatMessages = mapped.length ? mapped : [initialMessage()]
     state.urgentSeen = seen
     state.urgentActive = data.active === true || data.status === 'open'
+    state.urgentMuzaReplied = Boolean(data.muza_replied)
     state.chatError = ''
     state.chatBusy = false
     if (!state.urgentActive) {

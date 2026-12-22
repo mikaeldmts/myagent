@@ -174,9 +174,9 @@ async function saveTriageReply(sql, threadId, cutoff, reply) {
           AND m.id > ${cutoff}
       )
     RETURNING id`
-  if (!rows.length) return false
+  if (!rows.length) return null
   await sql`UPDATE public.nb_urgent_threads SET updated_at = now() WHERE id = ${threadId}::uuid`
-  return true
+  return Number(rows[0].id) || null
 }
 
 async function triageReplyFor(sql, threadId, cutoff) {
@@ -194,8 +194,8 @@ async function triageReplyFor(sql, threadId, cutoff) {
             AND kind = 'triagem'
             AND id > ${cutoff}
         ) AS total`
-    if (state[0]?.muza_replied) return ''
-    if (Number(state[0]?.total || 0) >= URGENT_TRIAGE_LIMIT) return ''
+    if (state[0]?.muza_replied) return null
+    if (Number(state[0]?.total || 0) >= URGENT_TRIAGE_LIMIT) return null
 
     const rows = await sql`
       SELECT id, role, content
@@ -207,15 +207,15 @@ async function triageReplyFor(sql, threadId, cutoff) {
       ORDER BY id ASC
       LIMIT 100`
     const history = triageHistory(rows, cutoff)
-    if (!history.length) return ''
+    if (!history.length) return null
 
     const reply = await askTriageGroq(history)
-    if (!reply) return ''
-    const saved = await saveTriageReply(sql, threadId, cutoff, reply)
-    return saved ? reply : ''
+    if (!reply) return null
+    const savedId = await saveTriageReply(sql, threadId, cutoff, reply)
+    return savedId ? { id: savedId, text: reply } : null
   } catch (error) {
     console.error('[urgent] triage skipped', error?.message || error)
-    return ''
+    return null
   }
 }
 
@@ -284,8 +284,10 @@ export async function urgentVisitorAction(sql, req, { conversationId, lang, text
       INSERT INTO public.nb_urgent_messages (thread_id, role, content)
       VALUES (${threadId}, 'visitor', ${clean})`
     await sql`UPDATE public.nb_urgent_threads SET updated_at = now() WHERE id = ${threadId}`
-    const triage = clean ? await triageReplyFor(sql, threadId, cutoff) : ''
-    if (triage) return { reply: triage, urgent: true, waiting: true, assistente: true }
+    const triage = clean ? await triageReplyFor(sql, threadId, cutoff) : null
+    if (triage) {
+      return { reply: triage.text, urgent: true, waiting: true, assistente: true, message_id: triage.id }
+    }
     return { reply: '', urgent: true, waiting: true }
   }
 
@@ -325,11 +327,19 @@ export async function urgentVisitorAction(sql, req, { conversationId, lang, text
     SET activated_after_id = ${cutoff}, updated_at = now()
     WHERE id = ${threadId}::uuid`
 
-  const triage = clean ? await triageReplyFor(sql, threadId, cutoff) : ''
+  const triage = clean ? await triageReplyFor(sql, threadId, cutoff) : null
   const reply = triage
-    ? `${urgentTexts(lang).triggered(code)}\n\n${triage}`
+    ? `${urgentTexts(lang).triggered(code)}\n\n${triage.text}`
     : urgentTexts(lang).triggered(code)
-  return { reply, urgent: true, activated: true, token: code, assistente: Boolean(triage) }
+  return {
+    reply,
+    urgent: true,
+    activated: true,
+    token: code,
+    assistente: Boolean(triage),
+    message_id: triage ? triage.id : cutoff,
+    muza_replied: false,
+  }
 }
 
 /** Finds an urgent thread by its short code, with the visitor and Mikael messages. */
@@ -337,9 +347,15 @@ export async function urgentThreadByToken(sql, rawToken) {
   const token = cleanUrgentToken(rawToken)
   if (!token) return null
   const threads = await sql`
-    SELECT id, conversation_id, lang, status, created_at, updated_at
-    FROM public.nb_urgent_threads
-    WHERE token = ${token}
+    SELECT t.id, t.conversation_id, t.lang, t.status, t.created_at, t.updated_at,
+      COALESCE(t.activated_after_id, 0) AS activated_after_id,
+      EXISTS (
+        SELECT 1 FROM public.nb_urgent_messages m
+        WHERE m.thread_id = t.id AND m.role = 'mikael'
+          AND m.id > COALESCE(t.activated_after_id, 0)
+      ) AS muza_replied
+    FROM public.nb_urgent_threads t
+    WHERE t.token = ${token}
     LIMIT 1`
   if (!threads.length) return null
   const messages = await sql`
@@ -351,6 +367,7 @@ export async function urgentThreadByToken(sql, rawToken) {
   return {
     thread: threads[0],
     token,
+    muzaReplied: Boolean(threads[0].muza_replied),
     messages: messages.map((row) => ({
       id: Number(row.id),
       role: row.role,

@@ -28,27 +28,37 @@ export default async function handler(req, res) {
     if (urgentId || urgentToken) {
       const after = Math.max(0, Math.floor(Number(req.query?.after) || 0))
       const threads = await sql`
-        SELECT id, status, lang FROM public.nb_urgent_threads
-        WHERE (${urgentId} <> '' AND conversation_id = ${urgentId})
-           OR (${urgentToken} <> '' AND token = ${urgentToken})
-        ORDER BY (${urgentToken} <> '' AND token = ${urgentToken}) DESC
+        SELECT t.id, t.status, t.lang,
+          COALESCE(t.activated_after_id, 0) AS activated_after_id,
+          EXISTS (
+            SELECT 1 FROM public.nb_urgent_messages m
+            WHERE m.thread_id = t.id AND m.role = 'mikael'
+              AND m.id > COALESCE(t.activated_after_id, 0)
+          ) AS muza_replied
+        FROM public.nb_urgent_threads t
+        WHERE (${urgentId} <> '' AND t.conversation_id = ${urgentId})
+           OR (${urgentToken} <> '' AND t.token = ${urgentToken})
+        ORDER BY (${urgentToken} <> '' AND t.token = ${urgentToken}) DESC
         LIMIT 1`
       if (!threads.length) {
-        payload.urgent = { active: false, status: 'none', messages: [] }
+        payload.urgent = { active: false, status: 'none', messages: [], muza_replied: false }
       } else {
         // Leak keeps watching: after 30s without Muza, leaves one reassurance notice.
         await urgentWatchdog(sql, threads[0])
+        const cutoff = Number(threads[0].activated_after_id) || 0
         const messages = await sql`
           SELECT id, role, content, created_at
           FROM public.nb_urgent_messages
           WHERE thread_id = ${threads[0].id}
             AND role IN ('mikael', 'assistente')
             AND id > ${after}
+            AND id > ${cutoff}
           ORDER BY id ASC
           LIMIT 50`
         payload.urgent = {
           active: threads[0].status === 'open',
           status: threads[0].status,
+          muza_replied: Boolean(threads[0].muza_replied),
           messages: messages.map((row) => ({
             id: Number(row.id),
             role: row.role,
