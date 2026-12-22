@@ -27,10 +27,10 @@ O botão **visite meu portfólio**, no topo do chat público, abre <https://data
 
 O plano Hobby da Vercel aceita no máximo **12 Serverless Functions** por deploy. Cada arquivo `.js` dentro de `api/`, fora de `api/_lib/`, vira uma função.
 
-Contagem atual: **11 funções** (folga de 1).
+Contagem atual: **12 funções** (teto atingido, sem folga).
 
 - Painel (7): `api/activities.js`, `api/ai.js`, `api/attachments.js`, `api/notes.js`, `api/files/[id].js`, `api/health.js`, `api/setup.js`
-- Chat público (1): `api/chat-status.js` — estado do chat e respostas do Mikael no chat urgente.
+- Chat público (2): `api/chat-status.js` — estado do chat e respostas do Mikael no chat urgente; `api/urgent-status.js` — status público e leve das conversas urgentes pendentes (sem autenticação), para um vigia externo.
 - API v1 (2): `api/v1/[...slug].js` — roteia `me`, `activities`, `attachments`, `notes` e `urgent`; `api/v1/files/[id].js` — rota própria de download, só reexporta o handler de `api/_lib/v1/files.js`. O catch-all `[...slug]` em função Node pura só casa um segmento, por isso `files/:id` precisa de arquivo próprio. Os demais handlers ficam em `api/_lib/v1/`.
 - Admin (1): `api/admin/[...slug].js` — roteia `keys`, `users`, `chat` e `urgent`. Os handlers ficam em `api/_lib/admin/`.
 
@@ -41,7 +41,7 @@ O chat público **não** cria função nova: ele usa `api/ai.js` com `visitor: t
 1. Rota nova da v1 com um segmento (`/api/v1/nome`): crie o handler em `api/_lib/v1/` e registre no roteador `api/v1/[...slug].js`.
 2. Rota nova da v1 com dois ou mais segmentos (`/api/v1/nome/:id`): crie um arquivo próprio em `api/v1/nome/[id].js` que só reexporta o handler de `api/_lib/v1/`, como em `api/v1/files/[id].js`.
 3. Rota nova do admin: crie o handler em `api/_lib/admin/` e registre no roteador `api/admin/[...slug].js`.
-4. Nunca crie um arquivo `.js` solto em `api/` sem contar antes. O total precisa ficar em 11, com teto de 12. A pasta `api/_lib/` não gera função na Vercel.
+4. Nunca crie um arquivo `.js` solto em `api/` sem contar antes. O total não pode passar de 12. A pasta `api/_lib/` não gera função na Vercel.
 
 ## API v1: chat urgente
 
@@ -89,6 +89,23 @@ Todas as rotas `/api/v1/*` usam a chave de API no cabeçalho `Authorization: Bea
 - `DELETE /api/v1/urgent?id=<thread_id>` — apaga a thread e todas as mensagens dela (`ON DELETE CASCADE`). Resposta `200`: `{ "ok": true, "deleted": { "id": "..." } }`. Thread inexistente: `404`. O painel admin só encerra e reabre a conversa; a API apaga de vez.
 
 As respostas não expõem o `token` curto nem o `conversation_id` do visitante.
+
+## Status público: chat urgente (sem autenticação)
+
+Rota leve para um vigia externo (script sem IA) checar se há conversa urgente pendente, sem gastar token de API nem expor conteúdo. Não exige chave.
+
+- `GET /api/urgent-status` — responde só:
+
+```json
+{ "pending_count": 0, "last_pending_at": null }
+```
+
+  - `pending_count`: número de threads urgentes com status `open` que têm ao menos uma mensagem do visitante posterior à última resposta do Mikael (mesma regra de `pending` do `GET /api/v1/urgent`).
+  - `last_pending_at`: timestamp ISO (UTC) da mensagem pendente mais recente, ou `null` se não houver pendência.
+  - Nada além disso: sem `thread_id`, `preview`, nome ou conteúdo. Só diz se há pendência e desde quando.
+  - Cabeçalho `Cache-Control: no-store` em toda resposta, para o vigia receber o estado real a cada chamada (a cada 20 s).
+  - Consulta leve: `count` distinto de threads + `max(created_at)`, sem varrer mensagens inteiras.
+  - Método diferente de `GET`: `405`.
 
 ## Proteções
 
