@@ -67,7 +67,7 @@ const I18N = {
     pausedTitle: 'Chat pausado',
     pausedDefault: 'O chat com o Overthinker está pausado no momento. Volte mais tarde.',
     greeting:
-      'Olá! Eu sou o **Overthinker**, o agente pessoal e social do Mikael.\n\nCuido da agenda, dos contatos e dos recados dele, sempre com atenção. Pode me contar o que você precisa: anoto o seu pedido de agendamento, entrevista ou recado, e o Mikael mesmo responde pelo contato que você informar.\n\nFique à vontade para começar.',
+      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Você pode deixar um recado, tirar alguma dúvida ou, se for MUITO URGENTE, usar a palavra de segurança (scrr) que ele me notifica e gera um token de chave pro chat. Ainda é possível que quem te atenda no chat urgente seja a Muza, minha agente-secretaria, ela é muito precisa e só vai me chamar se for urgente pra valer.',
     helloTitle: 'Olá, eu sou o Overthinker',
     heroSub:
       'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Você pode deixar um recado, tirar alguma dúvida ou, se for MUITO URGENTE, usar a palavra de segurança (scrr) que ele me notifica e gera um token de chave pro chat.',
@@ -105,7 +105,7 @@ const I18N = {
     pausedTitle: 'Chat paused',
     pausedDefault: 'The chat with Overthinker is paused right now. Come back later.',
     greeting:
-      "Hi! I am the **Overthinker**, Mikael's personal and social agent.\n\nI take care of his schedule, contacts and messages, always with care. Tell me what you need: I note your request for a meeting, an interview or a message, and Mikael himself replies through the contact you give.\n\nFeel free to start.",
+      "Hi! This is my personal agent. It helps me keep the house in order day to day. You can leave a message, ask a question or, if it is VERY URGENT, use the safety word (scrr) and it notifies me and creates a key token for the chat. Also, the person who replies in the urgent chat may be Muza, my secretary agent. She is very precise and will only call me if it is truly urgent.",
     helloTitle: 'Hi, I am the Overthinker',
     heroSub:
       "Hi! This is my personal agent. It helps me keep the house in order day to day. You can leave a message, ask a question or, if it is VERY URGENT, use the safety word (scrr) and it notifies me and creates a key token for the chat.",
