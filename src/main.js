@@ -195,123 +195,155 @@ const AGENTS = {
   muza: { name: 'Muza', color: '#fbbf24' },
 }
 
-function leakMascotArt() {
-  return `<defs>
-      <radialGradient id="leak-shell" cx="36%" cy="26%" r="82%">
-        <stop offset="0%" stop-color="#a6faf3"/>
-        <stop offset="42%" stop-color="#4bddd9"/>
-        <stop offset="100%" stop-color="#169aae"/>
-      </radialGradient>
-      <linearGradient id="leak-pod" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#86f3ec"/>
-        <stop offset="100%" stop-color="#1ea6b9"/>
-      </linearGradient>
-    </defs>
-    <ellipse class="ot-bot-shadow" cx="60" cy="118" rx="29" ry="5.5" fill="#000" opacity="0.38"/>
-    <g class="ot-bot-antenna">
-      <path d="M66 44 C67 34 69 26 73 19" fill="none" stroke="#0a2a31" stroke-width="4.2" stroke-linecap="round"/>
-      <circle cx="74" cy="17" r="6.5" fill="#77f2e8" stroke="#0a2a31" stroke-width="3"/>
-      <circle cx="72" cy="15" r="2" fill="#e4fffc" opacity="0.9"/>
-    </g>
-    <g class="ot-bot-ear">
-      <circle cx="23" cy="74" r="11.5" fill="#7ff1e9" stroke="#0a2a31" stroke-width="3"/>
-      <circle cx="23" cy="74" r="6" fill="#0a2a31"/>
-      <circle cx="23" cy="74" r="2.6" fill="#6fe8e2"/>
-    </g>
-    <circle class="ot-bot-shell" cx="60" cy="74" r="36" fill="url(#leak-shell)" stroke="#0a2a31" stroke-width="3.5"/>
-    <path d="M31 65 C35 52 46 42 60 41 C52 48 44 56 40 68 Z" fill="#d9fffb" opacity="0.38"/>
-    <path d="M42 49 C50 42 63 39 73 42" fill="none" stroke="#0a2a31" stroke-width="2" opacity="0.35" stroke-linecap="round"/>
-    <path d="M82 50 C89 58 91 68 89 78" fill="none" stroke="#0a2a31" stroke-width="2" opacity="0.28" stroke-linecap="round"/>
-    <circle cx="86" cy="55" r="1.6" fill="#0a2a31" opacity="0.5"/>
-    <circle cx="38" cy="96" r="1.6" fill="#0a2a31" opacity="0.4"/>
-    <g class="ot-bot-face">
-      <g class="ot-bot-eyes">
-        <path d="M35 64 L55 69 L53 80 Q42 81 37 74 Z" fill="#062128"/>
-        <path d="M85 64 L65 69 L67 80 Q78 81 83 74 Z" fill="#062128"/>
-        <ellipse cx="48" cy="73" rx="3.2" ry="2.2" fill="#d9fffb" transform="rotate(18 48 73)"/>
-        <ellipse cx="72" cy="73" rx="3.2" ry="2.2" fill="#d9fffb" transform="rotate(-18 72 73)"/>
-      </g>
-      <path class="ot-bot-mouth" d="M53 92 Q60 96 67 91" fill="none" stroke="#062128" stroke-width="3" stroke-linecap="round"/>
-    </g>
-    <g class="ot-bot-feet">
-      <g transform="rotate(-8 42 112)"><ellipse cx="42" cy="112" rx="11" ry="8" fill="url(#leak-pod)" stroke="#0a2a31" stroke-width="3"/><ellipse cx="39" cy="109" rx="4" ry="2" fill="#e4fffc" opacity="0.5"/></g>
-      <g transform="rotate(8 78 112)"><ellipse cx="78" cy="112" rx="11" ry="8" fill="url(#leak-pod)" stroke="#0a2a31" stroke-width="3"/><ellipse cx="75" cy="109" rx="4" ry="2" fill="#e4fffc" opacity="0.5"/></g>
-    </g>
-    <g class="ot-bot-arms">
-      <g class="ot-bot-arm ot-bot-arm-l">
-        <path d="M40 90 C34 98 38 105 47 105" fill="none" stroke="#0a2a31" stroke-width="11" stroke-linecap="round"/>
-        <path d="M40 90 C34 98 38 105 47 105" fill="none" stroke="#3fd2cf" stroke-width="5.5" stroke-linecap="round"/>
-        <circle cx="50" cy="105" r="8.5" fill="#4bdcd7" stroke="#0a2a31" stroke-width="2.8"/>
-        <path d="M52 98.5 L56 101 M55 103 L57 106" fill="none" stroke="#0a2a31" stroke-width="2" stroke-linecap="round"/>
-      </g>
-      <g class="ot-bot-arm ot-bot-arm-r">
-        <path d="M80 90 C86 98 82 105 73 105" fill="none" stroke="#0a2a31" stroke-width="11" stroke-linecap="round"/>
-        <path d="M80 90 C86 98 82 105 73 105" fill="none" stroke="#3fd2cf" stroke-width="5.5" stroke-linecap="round"/>
-        <circle cx="70" cy="105" r="8.5" fill="#4bdcd7" stroke="#0a2a31" stroke-width="2.8"/>
-        <path d="M68 98.5 L64 101 M65 103 L63 106" fill="none" stroke="#0a2a31" stroke-width="2" stroke-linecap="round"/>
-      </g>
-    </g>`
+let mascotUid = 0
+
+const MASCOT_PALETTES = {
+  leak: {
+    line: '#08242b', seam: '#0a2a31',
+    shell0: '#d6fffb', shell1: '#48dcd8', shell2: '#0e8aa3',
+    pod0: '#b3fcf5', pod1: '#1a9fb4',
+    arm: '#3fd0cd', claw: '#55e0da', clawDark: '#1d9fb0',
+    eye: '#04202a', shine: '#e9fffd', mouth: '#062128',
+    glow: '#7bf7ee', rim: '#f2fffe', bounce: '#2fd6d2',
+  },
+  muza: {
+    line: '#3a2606', seam: '#3a2606',
+    shell0: '#fff6b8', shell1: '#ffc93c', shell2: '#d17f0c',
+    pod0: '#ffec9a', pod1: '#df9214',
+    arm: '#f5b42c', claw: '#ffd254', clawDark: '#dd9214',
+    eye: '#2c1a02', shine: '#fff9e2', mouth: '#341d02',
+    glow: '#ffe071', rim: '#fffbe8', bounce: '#ffb92e',
+  },
 }
 
-function muzaMascotArt() {
+function mascotStar(cx, cy, r) {
+  const k = Math.round(r * 0.3 * 100) / 100
+  return `M${cx} ${cy - r} L${cx + k} ${cy - k} L${cx + r} ${cy} L${cx + k} ${cy + k} L${cx} ${cy + r} L${cx - k} ${cy + k} L${cx - r} ${cy} L${cx - k} ${cy - k} Z`
+}
+
+/* Shared robot art. `p` prefixes the gradient ids so several mascots can live
+   on the same page without sharing defs. Both agents share the shell, face,
+   arms, feet and effects; only their head gear and colors differ. */
+function mascotArt(kind, p) {
+  const m = kind === 'muza'
+  const c = MASCOT_PALETTES[kind] || MASCOT_PALETTES.leak
+  const headgear = m
+    ? `<g class="ot-bot-antenna ot-bot-crown">
+        <path d="M48 41 L41 21 M60 38 L60 12 M72 41 L79 21" fill="none" stroke="${c.line}" stroke-width="5" stroke-linecap="round"/>
+        <path d="M48 41 L41 21 M60 38 L60 12 M72 41 L79 21" fill="none" stroke="${c.arm}" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="40" cy="19" r="5.2" fill="${c.claw}" stroke="${c.line}" stroke-width="2.8"/>
+        <circle cx="80" cy="19" r="5.2" fill="${c.claw}" stroke="${c.line}" stroke-width="2.8"/>
+        <circle cx="60" cy="10" r="6.2" fill="${c.glow}" stroke="${c.line}" stroke-width="2.8"/>
+        <circle cx="58" cy="8" r="2" fill="#ffffff" opacity="0.9"/>
+        <path d="M45 40 Q60 33 75 40 L73 47 Q60 41 47 47 Z" fill="${c.claw}" stroke="${c.line}" stroke-width="2.8" stroke-linejoin="round"/>
+        <path d="M51 41 Q60 37 69 41" fill="none" stroke="${c.rim}" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+        <circle class="ot-bot-gem" cx="60" cy="42.6" r="2.7" fill="${c.glow}"/>
+      </g>`
+    : `<g class="ot-bot-antenna">
+        <path d="M68 37 C68 28 70 20 75 13" fill="none" stroke="${c.line}" stroke-width="4.6" stroke-linecap="round"/>
+        <path d="M68 37 C68 28 70 20 75 13" fill="none" stroke="${c.arm}" stroke-width="2" stroke-linecap="round"/>
+        <circle class="ot-bot-ball-halo" cx="76" cy="11" r="10" fill="none" stroke="${c.glow}" stroke-width="2"/>
+        <circle class="ot-bot-ping ot-bot-ping-1" cx="76" cy="11" r="10" fill="none" stroke="${c.glow}" stroke-width="2"/>
+        <circle class="ot-bot-ping ot-bot-ping-2" cx="76" cy="11" r="10" fill="none" stroke="${c.glow}" stroke-width="2"/>
+        <circle cx="76" cy="11" r="7" fill="${c.glow}" stroke="${c.line}" stroke-width="3"/>
+        <circle cx="74" cy="9" r="2.4" fill="#ffffff" opacity="0.9"/>
+      </g>`
+  const earCx = m ? 98 : 22
   return `<defs>
-      <radialGradient id="muza-shell" cx="36%" cy="26%" r="82%">
-        <stop offset="0%" stop-color="#ffe88f"/>
-        <stop offset="42%" stop-color="#ffc93c"/>
-        <stop offset="100%" stop-color="#db8c10"/>
+      <radialGradient id="${p}-shell" cx="34%" cy="24%" r="86%">
+        <stop offset="0%" stop-color="${c.shell0}"/>
+        <stop offset="42%" stop-color="${c.shell1}"/>
+        <stop offset="100%" stop-color="${c.shell2}"/>
       </radialGradient>
-      <linearGradient id="muza-pod" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#ffe071"/>
-        <stop offset="100%" stop-color="#e39a18"/>
+      <linearGradient id="${p}-pod" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${c.pod0}"/>
+        <stop offset="100%" stop-color="${c.pod1}"/>
+      </linearGradient>
+      <linearGradient id="${p}-arm" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${c.claw}"/>
+        <stop offset="100%" stop-color="${c.arm}"/>
       </linearGradient>
     </defs>
-    <ellipse class="ot-bot-shadow" cx="60" cy="118" rx="29" ry="5.5" fill="#000" opacity="0.38"/>
-    <g class="ot-bot-antenna ot-bot-crown">
-      <path d="M50 45 L44 27 M60 42 L60 19 M70 45 L76 27" fill="none" stroke="#3a2606" stroke-width="4.6" stroke-linecap="round"/>
-      <path d="M50 45 L44 27 M60 42 L60 19 M70 45 L76 27" fill="none" stroke="#ffd75e" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="43" cy="25" r="4.8" fill="#ffd75e" stroke="#3a2606" stroke-width="2.6"/>
-      <circle cx="60" cy="17" r="5.4" fill="#ffe071" stroke="#3a2606" stroke-width="2.6"/>
-      <circle cx="77" cy="25" r="4.8" fill="#ffd75e" stroke="#3a2606" stroke-width="2.6"/>
-      <path d="M47 44 Q60 37 73 44 L71 50 Q60 45 49 50 Z" fill="#ffcc3d" stroke="#3a2606" stroke-width="2.6" stroke-linejoin="round"/>
-      <circle cx="42" cy="23.5" r="1.5" fill="#fff6d6" opacity="0.85"/>
-      <circle cx="59" cy="15.5" r="1.7" fill="#fff6d6" opacity="0.85"/>
-    </g>
-    <g class="ot-bot-ear">
-      <circle cx="97" cy="74" r="11.5" fill="#ffd75e" stroke="#3a2606" stroke-width="3"/>
-      <circle cx="97" cy="74" r="6" fill="#3a2606"/>
-      <circle cx="97" cy="74" r="2.6" fill="#ffd75e"/>
-    </g>
-    <circle class="ot-bot-shell" cx="60" cy="74" r="36" fill="url(#muza-shell)" stroke="#3a2606" stroke-width="3.5"/>
-    <path d="M31 65 C35 52 46 42 60 41 C52 48 44 56 40 68 Z" fill="#fff6d6" opacity="0.4"/>
-    <path d="M42 49 C50 42 63 39 73 42" fill="none" stroke="#3a2606" stroke-width="2" opacity="0.35" stroke-linecap="round"/>
-    <path d="M82 50 C89 58 91 68 89 78" fill="none" stroke="#3a2606" stroke-width="2" opacity="0.28" stroke-linecap="round"/>
-    <circle cx="86" cy="55" r="1.6" fill="#3a2606" opacity="0.5"/>
-    <circle cx="38" cy="96" r="1.6" fill="#3a2606" opacity="0.4"/>
-    <g class="ot-bot-face">
-      <g class="ot-bot-eyes">
-        <path d="M35 64 L55 69 L53 80 Q42 81 37 74 Z" fill="#3a2204"/>
-        <path d="M85 64 L65 69 L67 80 Q78 81 83 74 Z" fill="#3a2204"/>
-        <ellipse cx="48" cy="73" rx="3.2" ry="2.2" fill="#fff3c4" transform="rotate(18 48 73)"/>
-        <ellipse cx="72" cy="73" rx="3.2" ry="2.2" fill="#fff3c4" transform="rotate(-18 72 73)"/>
+    <ellipse class="ot-bot-shadow" cx="60" cy="119" rx="30" ry="5.4" fill="#000" opacity="0.36"/>
+    <ellipse class="ot-bot-ring" cx="60" cy="118" rx="33" ry="6.4" fill="none" stroke="${c.glow}" stroke-width="1.6" stroke-dasharray="5 7"/>
+    <g class="ot-bot-body">
+      <g class="ot-bot-feet">
+        <g class="ot-bot-foot ot-bot-foot-l"><g transform="rotate(-8 41 110)">
+          <ellipse cx="41" cy="110" rx="12.5" ry="8.5" fill="url(#${p}-pod)" stroke="${c.line}" stroke-width="3.2"/>
+          <ellipse cx="37.5" cy="107" rx="4.6" ry="2.1" fill="${c.rim}" opacity="0.6" transform="rotate(-8 37.5 107)"/>
+          <path d="M33 115 Q41 118 49 114" fill="none" stroke="${c.line}" stroke-width="1.8" stroke-linecap="round" opacity="0.35"/>
+        </g></g>
+        <g class="ot-bot-foot ot-bot-foot-r"><g transform="rotate(8 79 110)">
+          <ellipse cx="79" cy="110" rx="12.5" ry="8.5" fill="url(#${p}-pod)" stroke="${c.line}" stroke-width="3.2"/>
+          <ellipse cx="75.5" cy="107" rx="4.6" ry="2.1" fill="${c.rim}" opacity="0.6" transform="rotate(-8 75.5 107)"/>
+          <path d="M71 114 Q79 118 87 115" fill="none" stroke="${c.line}" stroke-width="1.8" stroke-linecap="round" opacity="0.35"/>
+        </g></g>
       </g>
-      <path class="ot-bot-mouth" d="M54 93 Q60 89 66 93" fill="none" stroke="#3a2204" stroke-width="3" stroke-linecap="round"/>
-    </g>
-    <g class="ot-bot-feet">
-      <g transform="rotate(-8 42 112)"><ellipse cx="42" cy="112" rx="11" ry="8" fill="url(#muza-pod)" stroke="#3a2606" stroke-width="3"/><ellipse cx="39" cy="109" rx="4" ry="2" fill="#fff6d6" opacity="0.55"/></g>
-      <g transform="rotate(8 78 112)"><ellipse cx="78" cy="112" rx="11" ry="8" fill="url(#muza-pod)" stroke="#3a2606" stroke-width="3"/><ellipse cx="75" cy="109" rx="4" ry="2" fill="#fff6d6" opacity="0.55"/></g>
-    </g>
-    <g class="ot-bot-arms">
-      <g class="ot-bot-arm ot-bot-arm-l">
-        <path d="M40 90 C34 98 38 105 47 105" fill="none" stroke="#3a2606" stroke-width="11" stroke-linecap="round"/>
-        <path d="M40 90 C34 98 38 105 47 105" fill="none" stroke="#f5b42c" stroke-width="5.5" stroke-linecap="round"/>
-        <circle cx="50" cy="105" r="8.5" fill="#ffcc3d" stroke="#3a2606" stroke-width="2.8"/>
-        <path d="M52 98.5 L56 101 M55 103 L57 106" fill="none" stroke="#3a2606" stroke-width="2" stroke-linecap="round"/>
+      <g class="ot-bot-ear">
+        <circle cx="${earCx}" cy="72" r="11.5" fill="${c.arm}" stroke="${c.line}" stroke-width="3"/>
+        <circle cx="${earCx}" cy="72" r="7" fill="${c.line}" opacity="0.92"/>
+        <circle class="ot-bot-ear-led" cx="${earCx}" cy="72" r="3.4" fill="${c.glow}"/>
+        <path d="M${earCx - 5} 65 C${earCx - 8} 68 ${earCx - 9} 71 ${earCx - 8} 75" fill="none" stroke="${c.rim}" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
       </g>
-      <g class="ot-bot-arm ot-bot-arm-r">
-        <path d="M80 90 C86 98 82 105 73 105" fill="none" stroke="#3a2606" stroke-width="11" stroke-linecap="round"/>
-        <path d="M80 90 C86 98 82 105 73 105" fill="none" stroke="#f5b42c" stroke-width="5.5" stroke-linecap="round"/>
-        <circle cx="70" cy="105" r="8.5" fill="#ffcc3d" stroke="#3a2606" stroke-width="2.8"/>
-        <path d="M68 98.5 L64 101 M65 103 L63 106" fill="none" stroke="#3a2606" stroke-width="2" stroke-linecap="round"/>
+      <circle class="ot-bot-shell" cx="60" cy="68" r="37" fill="url(#${p}-shell)" stroke="${c.line}" stroke-width="3.8"/>
+      <path class="ot-bot-gloss" d="M30 59 C33 45 45 34 61 33 C50 40 42 49 38 63 Z" fill="${c.rim}" opacity="0.5"/>
+      <circle class="ot-bot-gloss" cx="43" cy="39" r="2.8" fill="${c.rim}" opacity="0.55"/>
+      <path d="M39 95 C49 103 70 104 84 93" fill="none" stroke="${c.bounce}" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
+      <path d="M82 48 C89 57 91 67 89 78" fill="none" stroke="${c.seam}" stroke-width="2" stroke-linecap="round" opacity="0.28"/>
+      <path d="M44 46 C52 39 64 36 74 39" fill="none" stroke="${c.seam}" stroke-width="2" stroke-linecap="round" opacity="0.3"/>
+      <circle cx="86" cy="55" r="1.7" fill="${c.seam}" opacity="0.45"/>
+      <circle cx="38" cy="90" r="1.7" fill="${c.seam}" opacity="0.35"/>
+      ${headgear}
+      <g class="ot-bot-face">
+        <g class="ot-bot-eyes">
+          <path d="M35 62 C42 63 49 65 55 67 L53 79 C47 81 40 80 37 74 Z" fill="${c.eye}"/>
+          <path d="M85 62 C78 63 71 65 65 67 L67 79 C73 81 80 80 83 74 Z" fill="${c.eye}"/>
+          <g class="ot-bot-pupils">
+            <ellipse cx="47" cy="72" rx="4" ry="2.6" fill="${c.shine}" opacity="0.92" transform="rotate(20 47 72)"/>
+            <ellipse cx="73" cy="72" rx="4" ry="2.6" fill="${c.shine}" opacity="0.92" transform="rotate(-20 73 72)"/>
+            <circle cx="50.5" cy="70" r="1.2" fill="#ffffff"/>
+            <circle cx="69.5" cy="70" r="1.2" fill="#ffffff"/>
+          </g>
+        </g>
+        <g class="ot-bot-eyes-happy">
+          <path d="M36 73 Q45 64 54 72" fill="none" stroke="${c.eye}" stroke-width="3.6" stroke-linecap="round"/>
+          <path d="M66 72 Q75 64 84 73" fill="none" stroke="${c.eye}" stroke-width="3.6" stroke-linecap="round"/>
+        </g>
+        <path class="ot-bot-mouth ot-bot-mouth-idle" d="M52 91 Q60 95.5 68 90.5" fill="none" stroke="${c.mouth}" stroke-width="3" stroke-linecap="round"/>
+        <path class="ot-bot-mouth ot-bot-mouth-work" d="M52 89 Q60 86.5 68 89 Q67 98 60 98 Q53 98 52 89 Z" fill="${c.mouth}"/>
+        <path class="ot-bot-mouth ot-bot-mouth-wait" d="M54 92 Q60 90 66 92" fill="none" stroke="${c.mouth}" stroke-width="3" stroke-linecap="round"/>
+        <path class="ot-bot-mouth ot-bot-mouth-happy" d="M49 87 Q60 100 71 87" fill="none" stroke="${c.mouth}" stroke-width="3.4" stroke-linecap="round"/>
+      </g>
+      <g class="ot-bot-arms">
+        <g class="ot-bot-arm ot-bot-arm-l">
+          <circle cx="37" cy="87" r="6.6" fill="${c.clawDark}" stroke="${c.line}" stroke-width="2.8"/>
+          <path d="M37 88 C31 96 35 103 45 105" fill="none" stroke="${c.line}" stroke-width="11.5" stroke-linecap="round"/>
+          <path d="M37 88 C31 96 35 103 45 105" fill="none" stroke="url(#${p}-arm)" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="49" cy="105" r="9" fill="${c.claw}" stroke="${c.line}" stroke-width="2.8"/>
+          <circle cx="49" cy="105" r="3.4" fill="${c.clawDark}"/>
+          <path d="M53 98.5 L57 101.5 M56 103 L58.5 105.5" fill="none" stroke="${c.line}" stroke-width="2.2" stroke-linecap="round"/>
+          <ellipse cx="45.5" cy="101.5" rx="2.8" ry="1.7" fill="${c.rim}" opacity="0.6" transform="rotate(-24 45.5 101.5)"/>
+          <circle cx="34.5" cy="84.5" r="2" fill="${c.rim}" opacity="0.7"/>
+        </g>
+        <g class="ot-bot-arm ot-bot-arm-r">
+          <circle cx="83" cy="87" r="6.6" fill="${c.clawDark}" stroke="${c.line}" stroke-width="2.8"/>
+          <path d="M83 88 C89 96 85 103 75 105" fill="none" stroke="${c.line}" stroke-width="11.5" stroke-linecap="round"/>
+          <path d="M83 88 C89 96 85 103 75 105" fill="none" stroke="url(#${p}-arm)" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="71" cy="105" r="9" fill="${c.claw}" stroke="${c.line}" stroke-width="2.8"/>
+          <circle cx="71" cy="105" r="3.4" fill="${c.clawDark}"/>
+          <path d="M67 98.5 L63 101.5 M64 103 L61.5 105.5" fill="none" stroke="${c.line}" stroke-width="2.2" stroke-linecap="round"/>
+          <ellipse cx="74.5" cy="101.5" rx="2.8" ry="1.7" fill="${c.rim}" opacity="0.6" transform="rotate(24 74.5 101.5)"/>
+          <circle cx="85.5" cy="84.5" r="2" fill="${c.rim}" opacity="0.7"/>
+        </g>
+      </g>
+      <g class="ot-bot-fx">
+        <circle class="ot-bot-spark ot-bot-spark-1" cx="30" cy="104" r="2.4" fill="${c.glow}"/>
+        <circle class="ot-bot-spark ot-bot-spark-2" cx="90" cy="104" r="2.1" fill="${c.glow}"/>
+        <circle class="ot-bot-spark ot-bot-spark-3" cx="60" cy="99" r="1.9" fill="${c.glow}"/>
+        <path class="ot-bot-star ot-bot-star-1" d="${mascotStar(14, 52, 5.6)}" fill="${c.glow}"/>
+        <path class="ot-bot-star ot-bot-star-2" d="${mascotStar(106, 48, 5)}" fill="${c.glow}"/>
+        <path class="ot-bot-star ot-bot-star-3" d="${mascotStar(26, 24, 4.4)}" fill="${c.glow}"/>
+        <path class="ot-bot-star ot-bot-star-4" d="${mascotStar(98, 22, 4)}" fill="${c.glow}"/>
       </g>
     </g>`
 }
@@ -319,7 +351,8 @@ function muzaMascotArt() {
 /* Inline SVG mascot for any size and state. */
 function agentMascotSVG(agentKey = 'leak', state = 'idle', size = 24) {
   const key = AGENTS[agentKey] ? agentKey : 'leak'
-  const art = key === 'muza' ? muzaMascotArt() : leakMascotArt()
+  const uid = `otm${++mascotUid}`
+  const art = mascotArt(key, uid)
   return `<svg class="ot-bot ot-bot-${key}" xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 120 128" data-state="${state}" role="img" aria-label="${AGENTS[key].name}">${art}</svg>`
 }
 
