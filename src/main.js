@@ -182,8 +182,10 @@ const SHIP_ROWS = [
   '##........',
 ]
 const BURST_ROWS = ['.#.#.', '#.#.#', '.#.#.', '#.#.#', '.#.#.']
-const LCD_BG = '#b6b493'
-const LCD_INK = '#3b3b29'
+const ENEMY_ROWS = ['#...#', '.#.#.', '#####', '.#.#.']
+const STAR_PIXELS = [[8, 6], [18, 40], [30, 8], [38, 40], [48, 6], [56, 40], [68, 4], [74, 36], [44, 16], [34, 32]]
+const LCD_BG = '#c9f26b'
+const LCD_INK = '#16260a'
 
 /* Turn a pixel grid into merged SVG rects (one rect per horizontal run). */
 function pixelRects(rows, x, y, cell) {
@@ -217,13 +219,55 @@ function mascotSceneSVG(thinking = false) {
   mascotUid += 1
   const clip = `ot-trail-${mascotUid}`
   const shots = [26, 34, 42, 50, 58].map((x) => `<rect x="${x}" y="24" width="2" height="2"/>`).join('')
+  const stars = STAR_PIXELS.map(([x, y]) => `<rect x="${x}" y="${y}" width="2" height="2"/>`).join('')
   return `<svg viewBox="0 0 80 50" class="ot-mascot-svg ot-mascot-scene${thinking ? ' thinking' : ''}" aria-hidden="true" shape-rendering="crispEdges">
     <defs><clipPath id="${clip}"><rect x="24" y="22" width="38" height="6"/></clipPath></defs>
     <rect width="80" height="50" rx="3" fill="${LCD_BG}"/>
+    <g class="ot-mascot-stars" fill="${LCD_INK}" opacity="0.5">${stars}</g>
+    <g class="ot-mascot-enemy" fill="${LCD_INK}">${pixelRects(ENEMY_ROWS, 66, 4, 2)}</g>
     <g class="ot-mascot-bob"><g fill="${LCD_INK}">${pixelRects(SHIP_ROWS, 3, 18, 2)}</g></g>
     <g clip-path="url(#${clip})"><g class="ot-mascot-trail" fill="${LCD_INK}">${shots}</g></g>
     <g class="ot-mascot-burst" fill="${LCD_INK}">${pixelRects(BURST_ROWS, 63, 20, 2)}</g>
   </svg>`
+}
+
+/* Random tricks the ship does on its own while the page stays open. */
+const MASCOT_ACTS = [
+  { name: 'roll', ms: 900 },
+  { name: 'dash', ms: 700 },
+  { name: 'hop', ms: 800 },
+  { name: 'shake', ms: 550 },
+  { name: 'zoom', ms: 900 },
+  { name: 'flip', ms: 900 },
+  { name: 'blink', ms: 700 },
+  { name: 'boost', ms: 900 },
+  { name: 'flee', ms: 1100 },
+  { name: 'enemy', ms: 900 },
+]
+let mascotPlayTimer = null
+let mascotLastAct = -1
+
+function mascotActOnce() {
+  if (document.hidden) return
+  const svg = document.querySelector('.overthinker-hero-mascot .ot-mascot-scene')
+  if (!svg || svg.classList.contains('thinking') || svg.classList.contains('playing')) return
+  let pick = Math.floor(Math.random() * MASCOT_ACTS.length)
+  if (pick === mascotLastAct) pick = (pick + 1) % MASCOT_ACTS.length
+  mascotLastAct = pick
+  const act = MASCOT_ACTS[pick]
+  svg.classList.add('playing', `play-${act.name}`)
+  setTimeout(() => svg.classList.remove('playing', `play-${act.name}`), act.ms)
+}
+
+function startMascotPlay() {
+  if (mascotPlayTimer) return
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')
+  if (reduce && reduce.matches) return
+  const loop = () => {
+    mascotActOnce()
+    mascotPlayTimer = setTimeout(loop, 2400 + Math.random() * 3600)
+  }
+  mascotPlayTimer = setTimeout(loop, 1800)
 }
 
 function loadChatMessages() {
@@ -1849,6 +1893,18 @@ function apiDocsHTML() {
           examples: [
             `curl ${base}/urgent ${auth}`,
             `# resposta\n{"pending":[{"thread_id":"ID","last_visitor_message_at":"2026-12-22T12:00:00.000Z","unanswered_count":1,"preview":"Oi, preciso falar com você..."}],"pending_count":1}`,
+          ],
+        },
+        {
+          method: 'GET',
+          path: '/urgent?all=1',
+          note: 'Lista todas as conversas urgentes abertas, respondidas ou não, pela última mensagem (mais recente primeiro, até 50).',
+          params: [
+            ['all', '1', 'Opcional. Devolve threads e threads_count. Em cada item: thread_id, status, pending (true quando há mensagem do visitante sem resposta do Mikael), unanswered_count, last_message_at, last_message_role (visitor ou mikael) e preview com os primeiros 200 caracteres da última mensagem.'],
+          ],
+          examples: [
+            `curl "${base}/urgent?all=1" ${auth}`,
+            `# resposta\n{"threads":[{"thread_id":"ID","status":"open","pending":false,"unanswered_count":0,"last_message_at":"2026-12-22T12:05:00.000Z","last_message_role":"mikael","preview":"Oi! Já estou vendo aqui."}],"threads_count":1}`,
           ],
         },
         {
@@ -3496,4 +3552,5 @@ window.addEventListener('nb:unauthorized', () => {
 })
 
 blockZoom()
+startMascotPlay()
 init()

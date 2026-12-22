@@ -26,6 +26,12 @@ function idFromQuery(req) {
   return searchParams(req).get('id') || ''
 }
 
+function wantsAll(req) {
+  const fromQuery = req.query && req.query.all
+  const value = fromQuery ? String(fromQuery) : searchParams(req).get('all')
+  return value === '1' || value === 'true'
+}
+
 function messageView(row) {
   return {
     id: Number(row.id),
@@ -73,6 +79,58 @@ export default async function handler(req, res) {
           thread: { id: threads[0].id, status: threads[0].status },
           messages: messages.reverse().map(messageView),
         })
+      }
+
+      if (wantsAll(req)) {
+        const rows = await sql`
+          WITH last_mikael AS (
+            SELECT thread_id, max(id) AS id
+            FROM public.nb_urgent_messages
+            WHERE role = 'mikael'
+            GROUP BY thread_id
+          ),
+          last_msg AS (
+            SELECT DISTINCT ON (m.thread_id)
+                   m.thread_id, m.role, m.content, m.created_at
+            FROM public.nb_urgent_messages m
+            JOIN public.nb_urgent_threads t ON t.id = m.thread_id
+            WHERE t.status = 'open'
+            ORDER BY m.thread_id, m.id DESC
+          ),
+          unanswered AS (
+            SELECT m.thread_id, count(*)::int AS n
+            FROM public.nb_urgent_messages m
+            JOIN public.nb_urgent_threads t ON t.id = m.thread_id
+            LEFT JOIN last_mikael lm ON lm.thread_id = m.thread_id
+            WHERE t.status = 'open' AND m.role = 'visitor' AND m.id > COALESCE(lm.id, 0)
+            GROUP BY m.thread_id
+          )
+          SELECT t.id AS thread_id,
+                 t.status,
+                 COALESCE(u.n, 0)::int AS unanswered_count,
+                 COALESCE(last.role, '') AS last_message_role,
+                 last.content,
+                 COALESCE(last.created_at, t.updated_at, t.created_at) AS last_message_at
+          FROM public.nb_urgent_threads t
+          LEFT JOIN last_msg last ON last.thread_id = t.id
+          LEFT JOIN unanswered u ON u.thread_id = t.id
+          WHERE t.status = 'open'
+          ORDER BY last_message_at DESC, t.updated_at DESC
+          LIMIT 50`
+
+        const threads = rows.map((row) => {
+          const unansweredCount = Number(row.unanswered_count) || 0
+          return {
+            thread_id: row.thread_id,
+            status: row.status,
+            pending: unansweredCount > 0,
+            unanswered_count: unansweredCount,
+            last_message_at: row.last_message_at,
+            last_message_role: row.last_message_role || '',
+            preview: previewOf(row.content),
+          }
+        })
+        return json(res, 200, { threads, threads_count: threads.length })
       }
 
       const rows = await sql`

@@ -2747,16 +2747,107 @@ details.endpoint {
   display: block;
   overflow: visible;
   flex-shrink: 0;
-  filter: drop-shadow(0 0 8px rgba(182, 180, 147, 0.32));
+  filter: drop-shadow(0 0 10px rgba(201, 242, 107, 0.5));
 }
 
 .ot-mascot-bob { animation: otMascotBob 2.4s steps(1) infinite; }
 .ot-mascot-trail { animation: otMascotTrail 0.8s steps(4) infinite; }
 .ot-mascot-burst { animation: otMascotBurst 0.8s steps(1) infinite; }
+.ot-mascot-stars { animation: otMascotStars 1.7s steps(1) infinite; }
+.ot-mascot-enemy { animation: otMascotEnemy 1.9s steps(1) infinite; transform-box: fill-box; transform-origin: center; }
+.ot-mascot-burst { transform-box: fill-box; transform-origin: center; }
+.ot-mascot-scene { transform-origin: center; }
 
 .ot-mascot-svg.thinking .ot-mascot-bob { animation-duration: 1.2s; }
 .ot-mascot-svg.thinking .ot-mascot-trail { animation-duration: 0.4s; }
 .ot-mascot-svg.thinking .ot-mascot-burst { animation-duration: 0.4s; }
+.ot-mascot-svg.thinking .ot-mascot-stars { animation-duration: 0.5s; }
+.ot-mascot-svg.thinking .ot-mascot-enemy { animation-duration: 0.6s; }
+
+/* Random tricks on the hero ship. */
+.ot-mascot-scene.play-roll { animation: otMascotRoll 0.9s linear; }
+.ot-mascot-scene.play-dash { animation: otMascotDash 0.7s ease-in-out; }
+.ot-mascot-scene.play-hop { animation: otMascotHop 0.8s steps(4); }
+.ot-mascot-scene.play-shake { animation: otMascotShake 0.55s steps(1); }
+.ot-mascot-scene.play-zoom { animation: otMascotZoom 0.9s ease-in-out; }
+.ot-mascot-scene.play-flip { animation: otMascotFlip 0.9s steps(1); }
+.ot-mascot-scene.play-blink { animation: otMascotBlink 0.7s steps(1); }
+.ot-mascot-scene.play-boost { animation: otMascotBoost 0.9s ease-in-out; }
+.ot-mascot-scene.play-flee { animation: otMascotFlee 1.1s ease-in-out; }
+.ot-mascot-scene.play-enemy { animation: otMascotEnemyHit 0.9s steps(1); }
+.ot-mascot-scene.play-boost .ot-mascot-trail { animation-duration: 0.18s; }
+.ot-mascot-scene.play-enemy .ot-mascot-burst { transform: scale(1.4); }
+
+@keyframes otMascotStars {
+  0%, 100% { opacity: 0.5; }
+  33% { opacity: 0.15; }
+  66% { opacity: 0.85; }
+}
+
+@keyframes otMascotEnemy {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
+
+@keyframes otMascotRoll {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(-180deg) scale(1.08); }
+  100% { transform: rotate(-360deg) scale(1); }
+}
+
+@keyframes otMascotDash {
+  0% { transform: translateX(0) skewX(0); }
+  35% { transform: translateX(16px) skewX(-10deg); }
+  70% { transform: translateX(-4px) skewX(4deg); }
+  100% { transform: translateX(0) skewX(0); }
+}
+
+@keyframes otMascotHop {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-10px); }
+  70% { transform: translateY(2px); }
+}
+
+@keyframes otMascotShake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-3px, 1px); }
+  40% { transform: translate(3px, -1px); }
+  60% { transform: translate(-2px, -2px); }
+  80% { transform: translate(2px, 2px); }
+}
+
+@keyframes otMascotZoom {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.16); }
+}
+
+@keyframes otMascotFlip {
+  0%, 45%, 100% { transform: scaleX(1); }
+  50%, 95% { transform: scaleX(-1); }
+}
+
+@keyframes otMascotBlink {
+  0%, 100% { opacity: 1; }
+  20%, 60% { opacity: 0.25; }
+  40%, 80% { opacity: 0.9; }
+}
+
+@keyframes otMascotBoost {
+  0%, 100% { transform: translateX(0) scale(1); }
+  50% { transform: translateX(8px) scale(1.06); }
+}
+
+@keyframes otMascotFlee {
+  0%, 100% { transform: translate(0, 0); }
+  40%, 60% { transform: translate(-26px, -14px); }
+}
+
+@keyframes otMascotEnemyHit {
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(1.03) rotate(2deg); }
+  50% { transform: scale(0.98); }
+  75% { transform: scale(1.03) rotate(-2deg); }
+}
 
 @keyframes otMascotBob {
   0%, 100% { transform: translateY(0); }
@@ -2970,12 +3061,13 @@ details.endpoint {
 }
 
 .overthinker-hero-mascot {
-  width: 144px;
-  height: 90px;
+  width: 152px;
+  height: 95px;
   border-radius: 10px;
   overflow: hidden;
-  box-shadow: 0 18px 40px -22px rgba(182, 180, 147, 0.7);
-  border: 1px solid rgba(240, 240, 240, 0.16);
+  background: #c9f26b;
+  box-shadow: 0 0 0 2px #e6ff9c, 0 16px 42px -14px rgba(201, 242, 107, 0.75);
+  border: 1px solid #f4ffd0;
 }
 
 .overthinker-hero-mascot .ot-mascot-svg {
@@ -3411,9 +3503,12 @@ details.endpoint {
   .ot-mascot-bob,
   .ot-mascot-trail,
   .ot-mascot-burst,
+  .ot-mascot-stars,
+  .ot-mascot-enemy,
+  .ot-mascot-scene,
   .overthinker-thinking-dots span,
   .ot-type-caret {
-    animation: none;
+    animation: none !important;
   }
 }
 

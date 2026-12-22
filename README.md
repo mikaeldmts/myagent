@@ -64,6 +64,26 @@ Todas as rotas `/api/v1/*` usam a chave de API no cabeçalho `Authorization: Bea
 ```
 
   Sem pendências: `{ "pending": [], "pending_count": 0 }`. Até 50 threads por resposta, as mais recentes primeiro.
+- `GET /api/v1/urgent?all=1` — lista todas as threads urgentes com status `open`, respondidas ou não, ordenadas pela última mensagem (mais recente primeiro, até 50). `pending` segue a mesma regra da listagem padrão: `true` quando há mensagem do visitante posterior à última resposta do Mikael. `last_message_at` e `preview` (200 primeiros caracteres) são da última mensagem da thread, de qualquer papel:
+
+```json
+{
+  "threads": [
+    {
+      "thread_id": "uuid",
+      "status": "open",
+      "pending": false,
+      "unanswered_count": 0,
+      "last_message_at": "2026-12-22T12:05:00.000Z",
+      "last_message_role": "mikael",
+      "preview": "primeiros 200 caracteres da última mensagem"
+    }
+  ],
+  "threads_count": 1
+}
+```
+
+  Sem threads abertas: `{ "threads": [], "threads_count": 0 }`. Thread sem mensagens aparece com `pending: false`, `unanswered_count: 0`, `last_message_role: ""` e `preview: ""`.
 - `GET /api/v1/urgent?id=<thread_id>` — mensagens da thread (as 50 mais recentes, em ordem cronológica): `{ "thread": { "id": "...", "status": "open" }, "messages": [{ "id": 1, "role": "visitor", "content": "...", "created_at": "..." }] }`. Thread inexistente: `404`.
 - `POST /api/v1/urgent` — body `{ "thread_id": "...", "content": "texto da resposta" }`. Grava uma mensagem com `role: 'mikael'` em `public.nb_urgent_messages` e atualiza `updated_at` e `admin_seen_at` da thread, como o painel admin. O visitante vê pelo polling de `/api/chat-status`. Validações: `content` não vazio (até 2000 caracteres, `400` se vazio), thread inexistente (`404`), thread fechada (`409`, com a mesma mensagem do painel). Resposta `201`: `{ "ok": true, "message": { "id": 1, "role": "mikael", "content": "...", "created_at": "..." } }`.
 - `DELETE /api/v1/urgent?id=<thread_id>` — apaga a thread e todas as mensagens dela (`ON DELETE CASCADE`). Resposta `200`: `{ "ok": true, "deleted": { "id": "..." } }`. Thread inexistente: `404`. O painel admin só encerra e reabre a conversa; a API apaga de vez.
