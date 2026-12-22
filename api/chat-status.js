@@ -43,7 +43,7 @@ export default async function handler(req, res) {
       if (!threads.length) {
         payload.urgent = { active: false, status: 'none', messages: [], muza_replied: false }
       } else {
-        // Leak keeps watching: after 30s without Muza, leaves one reassurance notice.
+        // Leak keeps watching: after 1 minute without Muza, Groq reads the conversation and Leak intervenes.
         await urgentWatchdog(sql, threads[0])
         const cutoff = Number(threads[0].activated_after_id) || 0
         const messages = await sql`

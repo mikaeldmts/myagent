@@ -1,6 +1,7 @@
 import test, { afterEach, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  LEAK_INTERVENTION_PROMPT,
   TRIAGE_SYSTEM_PROMPT,
   URGENT_MUZA_WAIT_MS,
   URGENT_TRIAGE_LIMIT,
@@ -70,26 +71,43 @@ function createFakeDb() {
       return [{ id: row.id }]
     }
 
-    if (text.includes('WITH last_visitor AS') && text.includes("'acompanhamento'")) {
-      const [threadId, , content, waitMs] = values
+    if (text.startsWith('SELECT m.id, m.created_at <=') && text.includes('AS already')) {
+      const [waitMs, threadId] = values
       const visitors = state.messages.filter((m) => m.thread_id === threadId && m.role === 'visitor')
       const lastVisitor = visitors[visitors.length - 1]
       if (!lastVisitor) return []
-      if (state.now - lastVisitor.created_ms < waitMs) return []
+      return [
+        {
+          id: lastVisitor.id,
+          due: state.now - lastVisitor.created_ms >= waitMs,
+          unanswered: !state.messages.some(
+            (m) => m.thread_id === threadId && m.role === 'mikael' && m.id > lastVisitor.id,
+          ),
+          already: state.messages.some(
+            (m) =>
+              m.thread_id === threadId &&
+              m.kind === 'acompanhamento' &&
+              m.reply_to_id === lastVisitor.id,
+          ),
+        },
+      ]
+    }
+
+    if (text.startsWith('INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind, reply_to_id)')) {
+      const [threadId, content, replyTo] = values
       const answered = state.messages.some(
-        (m) => m.thread_id === threadId && m.role === 'mikael' && m.id > lastVisitor.id,
+        (m) => m.thread_id === threadId && m.role === 'mikael' && m.id > replyTo,
       )
-      if (answered) return []
       const duplicate = state.messages.some(
         (m) =>
           m.thread_id === threadId &&
           m.kind === 'acompanhamento' &&
-          m.reply_to_id === lastVisitor.id,
+          m.reply_to_id === replyTo,
       )
-      if (duplicate) return []
+      if (answered || duplicate) return []
       const row = addMessage(threadId, 'assistente', content, {
         kind: 'acompanhamento',
-        reply_to_id: lastVisitor.id,
+        reply_to_id: replyTo,
       })
       return [{ id: row.id, role: row.role, content: row.content, created_at: createdIso(row) }]
     }
@@ -558,25 +576,46 @@ test('retomada ignora resposta da Muza anterior à última ativação', async ()
   assert.equal(found.messages.length, 2)
 })
 
-test('watchdog: após 30s sem Muza o Leak avisa uma vez, inclusive depois da Muza ter assumido', async () => {
+test('watchdog: após 1 minuto sem Muza a Groq lê o contexto e o Leak intervém uma vez, inclusive depois da Muza ter assumido', async () => {
   const db = createFakeDb()
   const t0 = Date.parse('2026-12-22T12:00:00Z')
   db.setNow(t0)
   const thread = db.addThread({ lang: 'pt' })
   const first = db.addMessage(thread.id, 'visitor', 'Oi, preciso falar com a Muza')
+  db.addMessage(thread.id, 'assistente', 'Qual seu nome e o assunto?', { kind: 'triagem' })
+  db.addMessage(thread.id, 'visitor', 'Sou Ana, entrevista urgente até amanhã')
+  const calls = mockGroq('A Muza está ocupada com muitas atividades. Você já disse que é Ana e que a entrevista é urgente até amanhã; falta só o seu contato.')
 
+  assert.equal(URGENT_MUZA_WAIT_MS, 60000)
   db.setNow(t0 + URGENT_MUZA_WAIT_MS - 1000)
   assert.equal(await urgentWatchdog(db.sql, thread), null)
+  assert.equal(calls.length, 0)
 
   db.setNow(t0 + URGENT_MUZA_WAIT_MS)
   const notice = await urgentWatchdog(db.sql, thread)
   assert.ok(notice)
   assert.equal(notice.role, 'assistente')
-  assert.equal(notice.content, urgentTexts('pt').muzaBusy)
+  assert.equal(
+    notice.content,
+    'A Muza está ocupada com muitas atividades. Você já disse que é Ana e que a entrevista é urgente até amanhã; falta só o seu contato.',
+  )
   assert.equal(db.state.messages.at(-1).kind, 'acompanhamento')
-  assert.equal(db.state.messages.at(-1).reply_to_id, first.id)
+  assert.equal(db.state.messages.at(-1).reply_to_id, first.id + 2)
+
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].body.tools, undefined)
+  assert.equal(calls[0].body.messages[0].content, LEAK_INTERVENTION_PROMPT)
+  assert.deepEqual(
+    calls[0].body.messages.slice(1).map((m) => [m.role, m.content]),
+    [
+      ['user', 'Oi, preciso falar com a Muza'],
+      ['assistant', 'Qual seu nome e o assunto?'],
+      ['user', 'Sou Ana, entrevista urgente até amanhã'],
+    ],
+  )
 
   assert.equal(await urgentWatchdog(db.sql, thread), null)
+  assert.equal(calls.length, 1)
   assert.equal(db.state.messages.filter((m) => m.kind === 'acompanhamento').length, 1)
 
   db.addMessage(thread.id, 'mikael', 'Cheguei, Muza aqui')
@@ -584,15 +623,58 @@ test('watchdog: após 30s sem Muza o Leak avisa uma vez, inclusive depois da Muz
   db.setNow(t0 + URGENT_MUZA_WAIT_MS * 3)
   const afterTakeover = await urgentWatchdog(db.sql, thread)
   assert.ok(afterTakeover)
-  assert.equal(afterTakeover.content, urgentTexts('pt').muzaBusy)
+  assert.equal(afterTakeover.content, notice.content)
   assert.equal(db.state.messages.at(-1).reply_to_id, nextVisitor.id)
+  assert.equal(calls.length, 2)
+  assert.equal(calls[1].body.messages.some((m) => m.content === 'Cheguei, Muza aqui'), true)
 
   const enThread = db.addThread({ id: '00000000-0000-4000-8000-000000000099', lang: 'en' })
   db.setNow(t0)
   db.addMessage(enThread.id, 'visitor', 'Hello')
   db.setNow(t0 + URGENT_MUZA_WAIT_MS + 1000)
   const enNotice = await urgentWatchdog(db.sql, enThread)
-  assert.equal(enNotice.content, urgentTexts('en').muzaBusy)
+  assert.equal(enNotice.content, notice.content)
+})
+
+test('watchdog sem Groq ou com erro usa o aviso fixo de que a Muza realiza muitas atividades', async () => {
+  const db = createFakeDb()
+  const t0 = Date.parse('2026-12-22T12:00:00Z')
+  db.setNow(t0)
+  const thread = db.addThread({ lang: 'pt' })
+  db.addMessage(thread.id, 'visitor', 'Oi, preciso falar com a Muza')
+  globalThis.fetch = async () => {
+    throw new Error('network down')
+  }
+
+  db.setNow(t0 + URGENT_MUZA_WAIT_MS)
+  const notice = await urgentWatchdog(db.sql, thread)
+  assert.equal(notice.content, urgentTexts('pt').muzaBusy)
+
+  const db2 = createFakeDb()
+  db2.setNow(t0)
+  const thread2 = db2.addThread({ lang: 'en' })
+  db2.addMessage(thread2.id, 'visitor', 'Hello')
+  delete process.env.GROQ_API_KEY
+  db2.setNow(t0 + URGENT_MUZA_WAIT_MS)
+  const notice2 = await urgentWatchdog(db2.sql, thread2)
+  assert.equal(notice2.content, urgentTexts('en').muzaBusy)
+})
+
+test('watchdog descarta a intervenção se a Muza responder durante a chamada à Groq', async () => {
+  const db = createFakeDb()
+  const t0 = Date.parse('2026-12-22T12:00:00Z')
+  db.setNow(t0)
+  const thread = db.addThread({ lang: 'pt' })
+  db.addMessage(thread.id, 'visitor', 'Oi, preciso falar com a Muza')
+  mockGroq('Intervenção que não deve aparecer', {
+    onCall: async () => {
+      db.addMessage(thread.id, 'mikael', 'Oi, aqui é a Muza')
+    },
+  })
+  db.setNow(t0 + URGENT_MUZA_WAIT_MS)
+
+  assert.equal(await urgentWatchdog(db.sql, thread), null)
+  assert.equal(db.state.messages.some((m) => m.kind === 'acompanhamento'), false)
 })
 
 test('watchdog não avisa quando a Muza respondeu, quando a thread fechou ou sem visitante', async () => {

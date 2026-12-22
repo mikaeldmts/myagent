@@ -31,7 +31,7 @@ const sql = async (strings, ...values) => {
     return [{ id: 't1', status: 'open', lang: 'pt', activated_after_id: 5, muza_replied: muzaReplied }]
   }
 
-  if (text.startsWith('WITH last_visitor AS')) return []
+  if (text.startsWith('SELECT m.id, m.created_at <=') && text.includes('AS already')) return []
 
   if (text.startsWith('SELECT id, role, content, created_at FROM public.nb_urgent_messages')) {
     const [, after, cutoff] = values

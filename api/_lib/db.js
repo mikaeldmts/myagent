@@ -136,7 +136,7 @@ export async function ensureSchema() {
       created_at timestamptz NOT NULL DEFAULT now()
     )`
 
-  // 'triagem' (Groq) and 'acompanhamento' (Leak 30s notice) for role 'assistente'.
+  // 'triagem' (Groq) and 'acompanhamento' (Leak intervention after 1 minute) for role 'assistente'.
   await sql`ALTER TABLE public.nb_urgent_messages ADD COLUMN IF NOT EXISTS kind text`
   // Visitor message answered by an 'acompanhamento' notice, so each burst gets one notice.
   await sql`ALTER TABLE public.nb_urgent_messages ADD COLUMN IF NOT EXISTS reply_to_id bigint`
