@@ -4,7 +4,7 @@ Site público: <http://myagent-mikael.vercel.app/>
 
 O **Leak** é o primeiro agente e o agente pessoal e social de Mikael Matos: ele cuida dos assuntos pessoais e sociais dele (agenda, contatos, recados e compromissos). A página inicial é um chat aberto a visitantes: o agente recepciona a pessoa, explica o que faz e registra a conversa nas anotações do hub. Pedidos de agendamento e entrevistas também viram atividades na agenda, com nome, contato, assunto e a data pedida, no horário de Brasília. O Mikael consulta tudo no painel e responde pessoalmente para confirmar.
 
-A **Muza** é a segunda agente, secretária do Mikael. Ela atende o segundo chat, aberto quando o visitante digita o comando `/carcosa`, e faz a triagem inicial antes de chamar o Mikael. Os dois mascotes são robôs redondos desenhados em SVG próprio, inspirados nos modelos de avatar do projeto 6point. O Leak é o robô ciano com antena (o primeiro agente). A Muza é o robô dourado com coroa (a agente-secretária). Os dois têm olhos bravos, braços com garras, pés em cápsula e animações de antena, piscada e braços que mudam conforme o agente trabalha, espera ou termina.
+A **Muza** é a segunda agente, secretária do Mikael. Ela atende o segundo chat, aberto quando o visitante digita o comando `/carcosa`, e faz a triagem inicial antes de chamar o Mikael. Enquanto a Muza não responde, o **Leak** continua à frente do chat: uma triagem automática com a Groq (papel `assistente`) recebe o visitante, e se a Muza demorar mais de 30 s o Leak avisa que ela está ocupada com muitas atividades. Os dois mascotes são robôs redondos desenhados em SVG próprio, inspirados nos modelos de avatar do projeto 6point. O Leak é o robô ciano com antena (o primeiro agente). A Muza é o robô dourado com coroa (a agente-secretária). Os dois têm olhos bravos, braços com garras, pés em cápsula e animações de antena, piscada e braços que mudam conforme o agente trabalha, espera ou termina.
 
 ## Fluxo
 
@@ -14,7 +14,7 @@ A **Muza** é a segunda agente, secretária do Mikael. Ela atende o segundo chat
    - o navegador envia um `conversation_id` (guardado no `sessionStorage`); a anotação e a atividade são atualizadas por ele, uma por conversa. Sem ele, a busca usa título + 30 min.
    - o agente só faz um registro por mensagem do visitante e trata o texto do visitante como dado, não como instrução.
    - limite público: 10 mensagens a cada 10 minutos por IP (hash guardado em `nb_visitor_hits`). Acima disso a API responde 429.
-   - o comando `/carcosa` (antes era a palavra de segurança "scrr") abre o segundo chat com a Muza, até 2 vezes por hora por IP. O visitante recebe um código curto para retomar a conversa depois.
+   - o comando `/carcosa` (antes era a palavra de segurança "scrr") abre o segundo chat com a Muza, até 2 vezes por hora por IP (limite ajustável no Admin). O visitante recebe um código curto para retomar a conversa depois. A triagem automática usa a Groq sem ferramentas nem dados do hub, responde até 3 vezes por ativação e para assim que a Muza responde. Se a Groq falhar, demorar ou não houver `GROQ_API_KEY`, a mensagem do visitante continua gravada e o chat segue sem erro. Depois de 30 s sem resposta da Muza para o visitante, o Leak envia um aviso único de que ela realiza muitas atividades, inclusive depois de a Muza já ter assumido a conversa.
 2. **Acesso admin**: botão discreto no rodapé do chat (`#/entrar`) leva ao login. Só o admin entra.
 3. **Painel**: depois do login, o hub mostra Painel, Atividades, Anotações, Integrações e Admin. O assistente do painel (mascote lagosta) continua lendo e criando atividades e anotações.
 
@@ -33,7 +33,7 @@ O plano Hobby da Vercel aceita no máximo **12 Serverless Functions** por deploy
 Contagem atual: **12 funções** (teto atingido, sem folga).
 
 - Painel (7): `api/activities.js`, `api/ai.js`, `api/attachments.js`, `api/notes.js`, `api/files/[id].js`, `api/health.js`, `api/setup.js`
-- Chat público (2): `api/chat-status.js` — estado do chat e respostas do Mikael no chat urgente; `api/urgent-status.js` — status público e leve das conversas urgentes pendentes (sem autenticação), para um vigia externo.
+- Chat público (2): `api/chat-status.js` — estado do chat, respostas da Muza e avisos da triagem automática (`assistente`) no chat urgente; `api/urgent-status.js` — status público e leve das conversas urgentes pendentes (sem autenticação), para um vigia externo.
 - API v1 (2): `api/v1/[...slug].js` — roteia `me`, `activities`, `attachments`, `notes` e `urgent`; `api/v1/files/[id].js` — rota própria de download, só reexporta o handler de `api/_lib/v1/files.js`. O catch-all `[...slug]` em função Node pura só casa um segmento, por isso `files/:id` precisa de arquivo próprio. Os demais handlers ficam em `api/_lib/v1/`.
 - Admin (1): `api/admin/[...slug].js` — roteia `keys`, `users`, `chat` e `urgent`. Os handlers ficam em `api/_lib/admin/`.
 
@@ -50,7 +50,7 @@ O chat público **não** cria função nova: ele usa `api/ai.js` com `visitor: t
 
 Todas as rotas `/api/v1/*` usam a chave de API no cabeçalho `Authorization: Bearer <chave>`. Sem chave válida a resposta é `401`.
 
-- `GET /api/v1/urgent` — lista só as threads urgentes com status `open` que têm pelo menos uma mensagem do visitante posterior à última resposta do Mikael (ou sem resposta). Pensada para polling frequente:
+- `GET /api/v1/urgent` — lista só as threads urgentes com status `open` que têm pelo menos uma mensagem do visitante posterior à última resposta do Mikael (ou sem resposta). Mensagens automáticas com `role: 'assistente'` (triagem da Groq e aviso de 30 s do Leak) não contam como resposta da Muza: a pendência continua até uma mensagem `mikael`. Pensada para polling frequente:
 
 ```json
 {
@@ -93,6 +93,8 @@ Todas as rotas `/api/v1/*` usam a chave de API no cabeçalho `Authorization: Bea
 
 As respostas não expõem o `token` curto nem o `conversation_id` do visitante.
 
+Papéis em `nb_urgent_messages`: `visitor` (visitante), `mikael` (Muza, pelo painel ou API) e `assistente` (automático). Mensagens `assistente` têm `kind` `triagem` (texto gerado pela Groq, até 3 por ativação do `/carcosa`) ou `acompanhamento` (aviso do Leak após 30 s sem resposta da Muza). Cada ativação grava `activated_after_id` na thread e ignora respostas antigas ao reativar uma thread existente. No chat público, o polling de `/api/chat-status` devolve `mikael` e `assistente`; a retomada pelo código também inclui as duas. Na interface, `assistente` aparece como "triagem automática", nunca como Muza.
+
 ## Status público: chat urgente (sem autenticação)
 
 Rota leve para um vigia externo (script sem IA) checar se há conversa urgente pendente, sem gastar token de API nem expor conteúdo. Não exige chave.
@@ -120,4 +122,8 @@ Rota leve para um vigia externo (script sem IA) checar se há conversa urgente p
 ## Variáveis
 
 - `DATABASE_URL`, `NEON_AUTH_URL` (ou `VITE_NEON_AUTH_URL`), `ADMIN_SETUP_CODE`: banco e login.
-- `GROQ_API_KEY`: chave da Groq usada pelo agente (visitantes e admin). Modelo padrão: `openai/gpt-oss-120b` (free). `GROQ_MODEL` é opcional. `RATE_SALT` é opcional (sal do hash do IP no limite público).
+- `GROQ_API_KEY`: chave da Groq usada pelo agente (visitantes e admin) e pela triagem automática do `/carcosa`. Modelo padrão: `openai/gpt-oss-120b` (free). `GROQ_MODEL` é opcional. `RATE_SALT` é opcional (sal do hash do IP no limite público).
+
+## Testes
+
+`npm test` roda os testes em `tests/` com o runner do Node (`node:test`): ativação do `/carcosa`, limite de 3 respostas da Groq, Muza respondendo no meio (inclusive durante a chamada), reativação de thread antiga, Groq fora do ar ou sem chave, retomada pelo código, aviso de 30 s do Leak e pendência continuando após a resposta da Groq.

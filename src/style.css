@@ -3523,6 +3523,15 @@ details.endpoint {
   color: #fbbf24;
 }
 
+.overthinker-msg.assistente {
+  border-left-color: #7dd3fc;
+  background: rgba(125, 211, 252, 0.06);
+}
+
+.overthinker-msg.assistente .ot-msg-prompt b {
+  color: #7dd3fc;
+}
+
 .ot-msg-prompt {
   display: block;
   font-family: var(--font-mono);

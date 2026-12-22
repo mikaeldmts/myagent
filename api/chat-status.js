@@ -1,12 +1,12 @@
 import { db, ensureSchema } from './_lib/db.js'
 import { getChatState } from './_lib/chatState.js'
-import { cleanConversationId, cleanUrgentToken } from './_lib/urgent.js'
+import { cleanConversationId, cleanUrgentToken, urgentWatchdog } from './_lib/urgent.js'
 import { json, methodNotAllowed } from './_lib/http.js'
 
 /**
  * Public status of the visitor chat: enabled or paused, with the warning message.
- * With ?urgent=<conversation_id>&after=<message_id>, also returns the Mikael replies
- * from the urgent chat (Muza) opened with the /carcosa command.
+ * With ?urgent=<conversation_id>&after=<message_id>, also returns the Muza replies
+ * and automatic triage notices from the urgent chat opened with the /carcosa command.
  */
 export default async function handler(req, res) {
   if (req.method !== 'GET') return methodNotAllowed(res, ['GET'])
@@ -28,7 +28,7 @@ export default async function handler(req, res) {
     if (urgentId || urgentToken) {
       const after = Math.max(0, Math.floor(Number(req.query?.after) || 0))
       const threads = await sql`
-        SELECT id, status FROM public.nb_urgent_threads
+        SELECT id, status, lang FROM public.nb_urgent_threads
         WHERE (${urgentId} <> '' AND conversation_id = ${urgentId})
            OR (${urgentToken} <> '' AND token = ${urgentToken})
         ORDER BY (${urgentToken} <> '' AND token = ${urgentToken}) DESC
@@ -36,10 +36,14 @@ export default async function handler(req, res) {
       if (!threads.length) {
         payload.urgent = { active: false, status: 'none', messages: [] }
       } else {
+        // Leak keeps watching: after 30s without Muza, leaves one reassurance notice.
+        await urgentWatchdog(sql, threads[0])
         const messages = await sql`
           SELECT id, role, content, created_at
           FROM public.nb_urgent_messages
-          WHERE thread_id = ${threads[0].id} AND role = 'mikael' AND id > ${after}
+          WHERE thread_id = ${threads[0].id}
+            AND role IN ('mikael', 'assistente')
+            AND id > ${after}
           ORDER BY id ASC
           LIMIT 50`
         payload.urgent = {

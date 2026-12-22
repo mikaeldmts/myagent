@@ -452,16 +452,6 @@ export default async function handler(req, res) {
     }
   }
 
-  const key = String(process.env.GROQ_API_KEY || '').trim()
-  if (!key) {
-    return json(res, 400, {
-      error: pick(
-        'A variável GROQ_API_KEY não está configurada no servidor. Salve a chave no Vercel e faça um novo deploy.',
-        'The GROQ_API_KEY variable is not set on the server. Save the key on Vercel and deploy again.',
-      ),
-    })
-  }
-
   const messages = Array.isArray(body.messages) ? body.messages : []
   const clean = messages
     .filter((item) => item && (item.role === 'user' || item.role === 'assistant') && item.content)
@@ -470,27 +460,14 @@ export default async function handler(req, res) {
 
   if (!clean.length) return json(res, 400, { error: pick('Envie uma pergunta.', 'Send a question.') })
 
-  const now = new Date()
-  const today = now.toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', {
-    timeZone: SP_TZ,
-    weekday: 'long',
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  })
-  const todayIso = now.toLocaleDateString('en-CA', { timeZone: SP_TZ })
-  const nowSp = spLabel(now)
   const conversationId = cleanConversationId(body.conversation_id)
-
-  let rows = []
-  let notes = []
   let sql = null
-  let system = ''
 
-  try {
-    await ensureSchema()
-    sql = db()
-    if (visitor) {
+  // The urgent chat (/carcosa) works even without GROQ_API_KEY: messages are saved and triage is skipped.
+  if (visitor) {
+    try {
+      await ensureSchema()
+      sql = db()
       // Security lock: while paused, no visitor can talk to the agent.
       const chat = await getChatState(sql, lang)
       if (!chat.enabled) {
@@ -512,6 +489,43 @@ export default async function handler(req, res) {
         token: cleanUrgentToken(body.urgent_token),
       })
       if (urgent) return json(res, 200, urgent)
+    } catch (error) {
+      console.error('[ai] visitor check failed', error)
+      return json(res, 500, {
+        error: pick('Não consegui falar com o Leak agora. Tente de novo.', 'I could not talk to Leak now. Try again.'),
+      })
+    }
+  }
+
+  const key = String(process.env.GROQ_API_KEY || '').trim()
+  if (!key) {
+    return json(res, 400, {
+      error: pick(
+        'A variável GROQ_API_KEY não está configurada no servidor. Salve a chave no Vercel e faça um novo deploy.',
+        'The GROQ_API_KEY variable is not set on the server. Save the key on Vercel and deploy again.',
+      ),
+    })
+  }
+
+  const now = new Date()
+  const today = now.toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', {
+    timeZone: SP_TZ,
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  })
+  const todayIso = now.toLocaleDateString('en-CA', { timeZone: SP_TZ })
+  const nowSp = spLabel(now)
+
+  let rows = []
+  let notes = []
+  let system = ''
+
+  try {
+    await ensureSchema()
+    sql = db()
+    if (visitor) {
       system = visitorSystem(today, todayIso, nowSp, lang)
     } else {
       rows = await sql`

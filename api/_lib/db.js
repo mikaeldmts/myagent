@@ -118,6 +118,10 @@ export async function ensureSchema() {
 
   // Short code the visitor uses to resume the urgent chat later.
   await sql`ALTER TABLE public.nb_urgent_threads ADD COLUMN IF NOT EXISTS token text`
+  // Last /carcosa activation message id; older Muza replies and triage answers are ignored.
+  await sql`
+    ALTER TABLE public.nb_urgent_threads
+    ADD COLUMN IF NOT EXISTS activated_after_id bigint NOT NULL DEFAULT 0`
   await sql`
     CREATE UNIQUE INDEX IF NOT EXISTS nb_urgent_threads_token_idx
     ON public.nb_urgent_threads (token)
@@ -132,9 +136,17 @@ export async function ensureSchema() {
       created_at timestamptz NOT NULL DEFAULT now()
     )`
 
+  // 'triagem' (Groq) and 'acompanhamento' (Leak 30s notice) for role 'assistente'.
+  await sql`ALTER TABLE public.nb_urgent_messages ADD COLUMN IF NOT EXISTS kind text`
+  // Visitor message answered by an 'acompanhamento' notice, so each burst gets one notice.
+  await sql`ALTER TABLE public.nb_urgent_messages ADD COLUMN IF NOT EXISTS reply_to_id bigint`
   await sql`
     CREATE INDEX IF NOT EXISTS nb_urgent_messages_thread_idx
     ON public.nb_urgent_messages (thread_id, id)`
+  await sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS nb_urgent_messages_ack_idx
+    ON public.nb_urgent_messages (thread_id, reply_to_id)
+    WHERE kind = 'acompanhamento'`
 
   schemaReady = true
 }
