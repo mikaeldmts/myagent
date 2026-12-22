@@ -2784,7 +2784,7 @@ details.endpoint {
 .ot-bot .ot-bot-body {
   transform-box: view-box;
   transform-origin: 64px 158px;
-  animation: otBotFloat 3.8s ease-in-out infinite;
+  animation: otBotFloat 4.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
   will-change: transform;
 }
 .ot-bot-muza .ot-bot-body { transform-origin: 56px 158px; }
@@ -2792,7 +2792,7 @@ details.endpoint {
 .ot-bot .ot-bot-shadow {
   transform-box: view-box;
   transform-origin: 65px 160px;
-  animation: otBotShadow 3.8s ease-in-out infinite;
+  animation: otBotShadow 4.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 .ot-bot-muza .ot-bot-shadow { transform-origin: 50px 160px; }
 
@@ -2808,15 +2808,30 @@ details.endpoint {
 .ot-bot .ot-bot-antenna {
   transform-box: view-box;
   transform-origin: 60px 38px;
-  animation: otBotAntenna 3.6s ease-in-out infinite;
+  animation: otBotAntenna 4.4s ease-in-out infinite;
+  will-change: transform;
 }
 
-.ot-bot-muza .ot-bot-antenna { transform-origin: 69px 44px; }
+.ot-bot-muza .ot-bot-antenna {
+  transform-origin: 69px 44px;
+  animation: otBotCrownSway 4.4s ease-in-out infinite;
+}
+
+.ot-bot .ot-bot-ear {
+  transform-box: view-box;
+  transform-origin: 17.8px 92.8px;
+  animation: otBotEarIdle 6.8s ease-in-out infinite;
+  will-change: transform;
+}
+.ot-bot-muza .ot-bot-ear {
+  transform-origin: 112.6px 89.6px;
+  animation-delay: 1.3s;
+}
 
 .ot-bot .ot-bot-ball-halo {
   transform-box: view-box;
   transform-origin: 44px 11px;
-  animation: otBotHalo 2.2s ease-in-out infinite;
+  animation: otBotHalo 2.6s ease-in-out infinite;
 }
 .ot-bot-muza .ot-bot-ball-halo { transform-origin: 87.4px 11.6px; }
 
@@ -2830,7 +2845,7 @@ details.endpoint {
 .ot-bot .ot-bot-eyes {
   transform-box: view-box;
   transform-origin: 86px 86px;
-  animation: otBotBlink 5.4s ease-in-out infinite;
+  animation: otBotBlink 5.8s ease-in-out infinite;
 }
 .ot-bot-muza .ot-bot-eyes { transform-origin: 44px 87px; }
 
@@ -2844,7 +2859,7 @@ details.endpoint {
 .ot-bot .ot-bot-pupils {
   transform-box: view-box;
   transform-origin: 86px 86px;
-  animation: otBotIdleLook 6.8s ease-in-out infinite;
+  animation: otBotIdleLook 7.6s ease-in-out infinite;
 }
 .ot-bot-muza .ot-bot-pupils { transform-origin: 44px 87px; }
 
@@ -2852,28 +2867,28 @@ details.endpoint {
   transform-box: view-box;
   will-change: transform;
 }
-.ot-bot .ot-bot-arm-l { transform-origin: 33px 122px; animation: otBotArmIdleL 3.8s ease-in-out infinite; }
-.ot-bot .ot-bot-arm-r { transform-origin: 118px 121px; animation: otBotArmIdleR 3.8s ease-in-out infinite; }
+.ot-bot .ot-bot-arm-l { transform-origin: 33px 122px; animation: otBotArmIdleL 4.4s ease-in-out infinite; }
+.ot-bot .ot-bot-arm-r { transform-origin: 118px 121px; animation: otBotArmIdleR 6.8s ease-in-out infinite; }
 .ot-bot-muza .ot-bot-arm-l { transform-origin: 10.2px 114.6px; }
 .ot-bot-muza .ot-bot-arm-r { transform-origin: 91.4px 115.4px; }
 
-.ot-bot .ot-bot-foot { transform-box: view-box; }
-.ot-bot .ot-bot-foot-l { transform-origin: 61.4px 145px; }
-.ot-bot .ot-bot-foot-r { transform-origin: 108px 148px; }
+.ot-bot .ot-bot-foot { transform-box: view-box; will-change: transform; }
+.ot-bot .ot-bot-foot-l { transform-origin: 61.4px 145px; animation: otBotFootIdleL 4.4s ease-in-out infinite; }
+.ot-bot .ot-bot-foot-r { transform-origin: 108px 148px; animation: otBotFootIdleR 4.4s ease-in-out -2.2s infinite; }
 .ot-bot-muza .ot-bot-foot-l { transform-origin: 17px 145.8px; }
 .ot-bot-muza .ot-bot-foot-r { transform-origin: 68.8px 148.2px; }
 
 .ot-bot .ot-bot-ear-led {
   transform-box: view-box;
   transform-origin: 17.8px 92px;
-  animation: otBotLed 2.2s ease-in-out infinite;
+  animation: otBotLed 2.4s ease-in-out infinite;
 }
 .ot-bot-muza .ot-bot-ear-led { transform-origin: 112.6px 89px; }
 
 .ot-bot .ot-bot-gem {
   transform-box: view-box;
   transform-origin: 68.4px 44.2px;
-  animation: otBotLed 1.8s ease-in-out infinite;
+  animation: otBotLed 2s ease-in-out infinite;
 }
 
 .ot-bot .ot-bot-spark,
@@ -2896,6 +2911,18 @@ details.endpoint {
 .ot-bot-muza .ot-bot-star-3 { transform-origin: 24px 22px; }
 .ot-bot-muza .ot-bot-star-4 { transform-origin: 112px 20px; }
 
+/* Idle: slow breathing sway, antenna pendulum, ear twitch, glance, double blink,
+   tiny heel bounce, a friendly arm wave, and rare signal pings / sparkles. */
+.ot-bot[data-state="idle"] .ot-bot-ping { animation: otBotPingIdle 6.4s ease-out infinite; }
+.ot-bot[data-state="idle"] .ot-bot-ping-2 { animation-delay: 3.2s; }
+.ot-bot[data-state="idle"] .ot-bot-spark { animation: otBotSparkIdle 6.8s ease-out infinite; }
+.ot-bot[data-state="idle"] .ot-bot-spark-2 { animation-delay: 2.25s; }
+.ot-bot[data-state="idle"] .ot-bot-spark-3 { animation-delay: 4.5s; }
+.ot-bot[data-state="idle"] .ot-bot-star { animation: otBotStarIdle 5.6s ease-in-out infinite; }
+.ot-bot[data-state="idle"] .ot-bot-star-2 { animation-delay: 1.4s; }
+.ot-bot[data-state="idle"] .ot-bot-star-3 { animation-delay: 2.8s; }
+.ot-bot[data-state="idle"] .ot-bot-star-4 { animation-delay: 4.2s; }
+
 /* Working: fast bob, typing claws, focused eyes, tapping feet, sparks and pings. */
 .ot-bot[data-state="working"] .ot-bot-body,
 .ot-bot[data-state="thinking"] .ot-bot-body { animation: otBotWorkBob 0.78s ease-in-out infinite; }
@@ -2905,43 +2932,60 @@ details.endpoint {
 .ot-bot[data-state="thinking"] .ot-bot-arm-l { animation: otBotTypeL 0.3s ease-in-out infinite alternate; }
 .ot-bot[data-state="working"] .ot-bot-arm-r,
 .ot-bot[data-state="thinking"] .ot-bot-arm-r { animation: otBotTypeR 0.3s ease-in-out 0.15s infinite alternate; }
-.ot-bot[data-state="working"] .ot-bot-foot-l { animation: otBotTapL 0.52s ease-in-out infinite alternate; }
-.ot-bot[data-state="working"] .ot-bot-foot-r { animation: otBotTapR 0.52s ease-in-out 0.26s infinite alternate; }
+.ot-bot[data-state="working"] .ot-bot-foot-l { animation: otBotTapL 0.44s ease-in-out infinite alternate; }
+.ot-bot[data-state="working"] .ot-bot-foot-r { animation: otBotTapR 0.44s ease-in-out 0.22s infinite alternate; }
 .ot-bot[data-state="working"] .ot-bot-eyes,
 .ot-bot[data-state="thinking"] .ot-bot-eyes { animation: otBotFocus 1.2s ease-in-out infinite; }
 .ot-bot[data-state="working"] .ot-bot-pupils,
 .ot-bot[data-state="thinking"] .ot-bot-pupils { animation: otBotScan 1.3s ease-in-out infinite; }
 .ot-bot[data-state="working"] .ot-bot-antenna,
 .ot-bot[data-state="thinking"] .ot-bot-antenna { animation: otBotAntennaFast 0.78s ease-in-out infinite; }
-.ot-bot[data-state="working"] .ot-bot-ball-halo { animation-duration: 0.7s; }
+.ot-bot-muza[data-state="working"] .ot-bot-antenna,
+.ot-bot-muza[data-state="thinking"] .ot-bot-antenna { animation: otBotCrownFast 0.78s ease-in-out infinite; }
+.ot-bot[data-state="working"] .ot-bot-ear,
+.ot-bot[data-state="thinking"] .ot-bot-ear { animation: otBotEarWork 0.78s ease-in-out infinite; }
+.ot-bot[data-state="working"] .ot-bot-ball-halo,
+.ot-bot[data-state="thinking"] .ot-bot-ball-halo { animation-duration: 0.7s; }
 .ot-bot[data-state="working"] .ot-bot-ear-led,
 .ot-bot[data-state="working"] .ot-bot-gem { animation-duration: 0.7s; }
-.ot-bot[data-state="working"] .ot-bot-ring { opacity: 0.8; animation-duration: 1.4s; }
+.ot-bot[data-state="working"] .ot-bot-ring,
+.ot-bot[data-state="thinking"] .ot-bot-ring { opacity: 0.8; animation-duration: 1.4s; }
 .ot-bot[data-state="working"] .ot-bot-ping,
 .ot-bot[data-state="thinking"] .ot-bot-ping { animation: otBotPing 1.3s ease-out infinite; }
-.ot-bot[data-state="working"] .ot-bot-ping-2 { animation-delay: 0.65s; }
+.ot-bot[data-state="working"] .ot-bot-ping-2,
+.ot-bot[data-state="thinking"] .ot-bot-ping-2 { animation-delay: 0.65s; }
 .ot-bot[data-state="working"] .ot-bot-spark,
 .ot-bot[data-state="thinking"] .ot-bot-spark { animation: otBotSpark 1.05s ease-out infinite; }
-.ot-bot[data-state="working"] .ot-bot-spark-2 { animation-delay: 0.35s; }
-.ot-bot[data-state="working"] .ot-bot-spark-3 { animation-delay: 0.7s; }
+.ot-bot[data-state="working"] .ot-bot-spark-2,
+.ot-bot[data-state="thinking"] .ot-bot-spark-2 { animation-delay: 0.35s; }
+.ot-bot[data-state="working"] .ot-bot-spark-3,
+.ot-bot[data-state="thinking"] .ot-bot-spark-3 { animation-delay: 0.7s; }
 
-/* Waiting: soft sway, eyes that look around and a slow foot tap. */
-.ot-bot[data-state="waiting"] .ot-bot-body { animation: otBotWaitSway 3s ease-in-out infinite; }
-.ot-bot[data-state="waiting"] .ot-bot-shadow { animation-duration: 3s; }
-.ot-bot[data-state="waiting"] .ot-bot-pupils { animation: otBotLookAround 2.6s ease-in-out infinite; }
+/* Waiting: soft sway, eyes that look around, a slow foot tap on each side,
+   a listening ear and a quiet signal pulse. */
+.ot-bot[data-state="waiting"] .ot-bot-body { animation: otBotWaitSway 3.6s ease-in-out infinite; }
+.ot-bot[data-state="waiting"] .ot-bot-shadow { animation-duration: 3.6s; }
+.ot-bot[data-state="waiting"] .ot-bot-pupils { animation: otBotLookAround 2.8s ease-in-out infinite; }
 .ot-bot[data-state="waiting"] .ot-bot-eyes { animation-duration: 3.2s; }
-.ot-bot[data-state="waiting"] .ot-bot-antenna { animation-duration: 4.4s; }
-.ot-bot[data-state="waiting"] .ot-bot-arm-l,
-.ot-bot[data-state="waiting"] .ot-bot-arm-r { animation-duration: 3s; }
+.ot-bot[data-state="waiting"] .ot-bot-antenna { animation-duration: 4.8s; }
+.ot-bot[data-state="waiting"] .ot-bot-ear { animation: otBotEarWait 3.6s ease-in-out infinite; }
+.ot-bot[data-state="waiting"] .ot-bot-arm-l { animation: otBotArmWaitL 3.6s ease-in-out infinite; }
+.ot-bot[data-state="waiting"] .ot-bot-arm-r { animation: otBotArmWaitR 3.6s ease-in-out infinite; }
 .ot-bot[data-state="waiting"] .ot-bot-foot-l { animation: otBotTapSlow 1.7s ease-in-out infinite alternate; }
+.ot-bot[data-state="waiting"] .ot-bot-foot-r { animation: otBotTapSlowR 1.7s ease-in-out -0.85s infinite alternate; }
 .ot-bot[data-state="waiting"] .ot-bot-ring { opacity: 0.45; animation-duration: 4s; }
+.ot-bot[data-state="waiting"] .ot-bot-ping { animation: otBotPingIdle 4.8s ease-out infinite; }
+.ot-bot[data-state="waiting"] .ot-bot-ping-2 { animation-delay: 2.4s; }
 
 /* Done: jump, raised claws, happy eyes and sparkles. */
 .ot-bot[data-state="done"] .ot-bot-body { animation: otBotCheerJump 0.72s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
 .ot-bot[data-state="done"] .ot-bot-shadow { animation: otBotShadowCheer 0.72s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
 .ot-bot[data-state="done"] .ot-bot-arm-l { animation: otBotCheerL 0.36s ease-in-out infinite alternate; }
 .ot-bot[data-state="done"] .ot-bot-arm-r { animation: otBotCheerR 0.36s ease-in-out 0.18s infinite alternate; }
+.ot-bot[data-state="done"] .ot-bot-foot-l { animation: otBotCheerFeetL 0.36s ease-in-out infinite alternate; }
+.ot-bot[data-state="done"] .ot-bot-foot-r { animation: otBotCheerFeetR 0.36s ease-in-out 0.18s infinite alternate; }
 .ot-bot[data-state="done"] .ot-bot-antenna { animation: otBotCheerCrown 0.36s ease-in-out infinite; }
+.ot-bot[data-state="done"] .ot-bot-ear { animation: otBotEarCheer 0.36s ease-in-out infinite alternate; }
 .ot-bot[data-state="done"] .ot-bot-eyes { opacity: 0; animation: none; }
 .ot-bot[data-state="done"] .ot-bot-eyes-happy { opacity: 1; animation: otBotHappyEyes 0.72s ease-in-out infinite; }
 .ot-bot[data-state="done"] .ot-bot-star { animation: otBotStar 0.9s ease-in-out infinite; }
@@ -2955,23 +2999,82 @@ details.endpoint {
 .ot-bot[data-state="done"] .ot-bot-gem { animation-duration: 0.5s; }
 
 @keyframes otBotFloat {
-  0%, 100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
-  50% { transform: translateY(-2.6px) rotate(-1.2deg) scale(1.008, 0.996); }
+  0%, 100% { transform: translateY(0) rotate(-0.5deg) scale(1, 1); }
+  25% { transform: translateY(-1.8px) rotate(-1.4deg) scale(1.006, 0.996); }
+  50% { transform: translateY(-3.4px) rotate(0deg) scale(1.014, 0.989); }
+  75% { transform: translateY(-1.5px) rotate(1.4deg) scale(1.006, 0.996); }
 }
 
 @keyframes otBotShadow {
   0%, 100% { transform: scaleX(1); opacity: 0.38; }
-  50% { transform: scaleX(0.9); opacity: 0.27; }
+  25%, 75% { transform: scaleX(0.95); opacity: 0.32; }
+  50% { transform: scaleX(0.86); opacity: 0.25; }
 }
 
 @keyframes otBotAntenna {
-  0%, 100% { transform: rotate(-5deg); }
-  50% { transform: rotate(6deg); }
+  0%, 100% { transform: rotate(-6deg); }
+  22% { transform: rotate(5deg); }
+  44% { transform: rotate(7deg); }
+  66% { transform: rotate(-2deg); }
+  82% { transform: rotate(-8deg); }
+}
+
+@keyframes otBotCrownSway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(2deg); }
 }
 
 @keyframes otBotAntennaFast {
-  0%, 100% { transform: rotate(-9deg); }
-  50% { transform: rotate(9deg); }
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(10deg); }
+}
+
+@keyframes otBotCrownFast {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@keyframes otBotEarIdle {
+  0%, 54%, 100% { transform: rotate(0deg) scale(1); }
+  60% { transform: rotate(-7deg) scale(1.03, 0.97); }
+  65% { transform: rotate(4deg) scale(0.98, 1.02); }
+  71% { transform: rotate(-2.5deg) scale(1.01, 0.99); }
+  78% { transform: rotate(0deg) scale(1); }
+  86% { transform: rotate(0deg) scale(1); }
+  88% { transform: rotate(3deg) scale(1.01, 0.99); }
+  90% { transform: rotate(-1deg) scale(1); }
+  93% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes otBotEarWork {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-6deg) scale(1.02, 0.98); }
+}
+
+@keyframes otBotEarWait {
+  0%, 58%, 100% { transform: rotate(0deg) scale(1); }
+  70% { transform: rotate(-6deg) scale(1.04, 0.97); }
+  82% { transform: rotate(3deg) scale(0.99, 1.01); }
+  91% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes otBotEarCheer {
+  from { transform: rotate(-7deg) scale(1.03, 0.98); }
+  to { transform: rotate(7deg) scale(0.98, 1.03); }
+}
+
+@keyframes otBotFootIdleL {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-4deg) translateY(-0.6px); }
+  50% { transform: rotate(1.5deg) translateY(0.3px); }
+  75% { transform: rotate(-3deg) translateY(-0.4px); }
+}
+
+@keyframes otBotFootIdleR {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(4deg) translateY(-0.6px); }
+  50% { transform: rotate(-1.5deg) translateY(0.3px); }
+  75% { transform: rotate(3deg) translateY(-0.4px); }
 }
 
 @keyframes otBotHalo {
@@ -2989,62 +3092,84 @@ details.endpoint {
 }
 
 @keyframes otBotBlink {
-  0%, 89%, 100% { transform: scaleY(1); }
-  93% { transform: scaleY(0.1); }
-  96% { transform: scaleY(1); }
+  0%, 82%, 100% { transform: scaleY(1); }
+  84.5% { transform: scaleY(0.08); }
+  87% { transform: scaleY(1); }
+  89.5% { transform: scaleY(0.12); }
+  92% { transform: scaleY(1); }
 }
 
 @keyframes otBotIdleLook {
-  0%, 18%, 100% { transform: translateX(0); }
-  32%, 46% { transform: translateX(-2.2px); }
-  62%, 78% { transform: translateX(2.2px); }
+  0%, 14%, 100% { transform: translate(0, 0); }
+  20%, 30% { transform: translate(-2.4px, -0.5px); }
+  36%, 44% { transform: translate(0, 0.4px); }
+  50%, 60% { transform: translate(2.3px, 0.9px); }
+  66%, 72% { transform: translate(0.4px, -1.4px); }
+  78%, 86% { transform: translate(0, 0); }
 }
 
 @keyframes otBotArmIdleL {
   0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-3deg); }
+  30% { transform: rotate(-4deg); }
+  65% { transform: rotate(1.5deg); }
 }
 
 @keyframes otBotArmIdleR {
   0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(3deg); }
+  10% { transform: rotate(2.5deg); }
+  20% { transform: rotate(-1.5deg); }
+  30% { transform: rotate(3deg); }
+  40% { transform: rotate(-1.5deg); }
+  50% { transform: rotate(0deg); }
+  58% { transform: rotate(0deg); }
+  64% { transform: rotate(22deg) translateY(-1.5px); }
+  70% { transform: rotate(10deg) translateY(-0.8px); }
+  76% { transform: rotate(24deg) translateY(-1.8px); }
+  82% { transform: rotate(9deg) translateY(-0.7px); }
+  88% { transform: rotate(20deg) translateY(-1.4px); }
+  94% { transform: rotate(4deg) translateY(-0.2px); }
 }
 
 @keyframes otBotWorkBob {
   0%, 100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
-  25% { transform: translateY(-1px) rotate(-0.8deg) scale(1.015, 0.985); }
-  50% { transform: translateY(-3.2px) rotate(0deg) scale(0.985, 1.02); }
-  75% { transform: translateY(-1px) rotate(0.8deg) scale(1.015, 0.985); }
+  25% { transform: translateY(-1.4px) rotate(-1.4deg) scale(1.018, 0.982); }
+  50% { transform: translateY(-3.8px) rotate(0deg) scale(0.98, 1.025); }
+  75% { transform: translateY(-1.4px) rotate(1.4deg) scale(1.018, 0.982); }
 }
 
 @keyframes otBotShadowWork {
   0%, 100% { transform: scaleX(1); opacity: 0.36; }
-  50% { transform: scaleX(0.86); opacity: 0.24; }
+  50% { transform: scaleX(0.84); opacity: 0.23; }
 }
 
 @keyframes otBotTypeL {
-  from { transform: rotate(5deg) translateY(0); }
-  to { transform: rotate(-20deg) translateY(-1.6px); }
+  from { transform: rotate(6deg) translateY(0); }
+  to { transform: rotate(-24deg) translateY(-2.4px); }
 }
 
 @keyframes otBotTypeR {
-  from { transform: rotate(-5deg) translateY(0); }
-  to { transform: rotate(20deg) translateY(-1.6px); }
+  from { transform: rotate(-6deg) translateY(0); }
+  to { transform: rotate(24deg) translateY(-2.4px); }
 }
 
 @keyframes otBotTapL {
   from { transform: rotate(0deg); }
-  to { transform: rotate(-7deg); }
+  to { transform: rotate(-9deg); }
 }
 
 @keyframes otBotTapR {
   from { transform: rotate(0deg); }
-  to { transform: rotate(7deg); }
+  to { transform: rotate(9deg); }
 }
 
 @keyframes otBotTapSlow {
   from { transform: rotate(0deg); }
-  to { transform: rotate(-4deg); }
+  to { transform: rotate(-5deg); }
+}
+
+@keyframes otBotTapSlowR {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(5deg); }
 }
 
 @keyframes otBotFocus {
@@ -3053,15 +3178,17 @@ details.endpoint {
 }
 
 @keyframes otBotScan {
-  0%, 100% { transform: translateX(-1.5px); }
-  50% { transform: translateX(1.5px); }
+  0%, 100% { transform: translate(-1.6px, 0); }
+  50% { transform: translate(1.6px, 0.5px); }
 }
 
 @keyframes otBotLookAround {
-  0%, 8%, 100% { transform: translateX(0); }
-  22%, 38% { transform: translateX(-2.8px); }
-  58%, 74% { transform: translateX(2.8px); }
-  88% { transform: translateX(0); }
+  0%, 8%, 100% { transform: translate(0, 0); }
+  20%, 32% { transform: translate(-2.8px, -0.4px); }
+  38%, 46% { transform: translate(0, 0); }
+  52%, 64% { transform: translate(2.6px, 0.6px); }
+  70%, 76% { transform: translate(0, -1.4px); }
+  84%, 92% { transform: translate(0, 0); }
 }
 
 @keyframes otBotSpark {
@@ -3070,9 +3197,23 @@ details.endpoint {
   100% { opacity: 0; transform: translateY(-20px) scale(0.95); }
 }
 
+@keyframes otBotSparkIdle {
+  0%, 78% { opacity: 0; transform: translateY(0) scale(0.5); }
+  82% { opacity: 0.75; transform: translateY(-2px) scale(0.8); }
+  94% { opacity: 0.35; transform: translateY(-13px) scale(0.95); }
+  100% { opacity: 0; transform: translateY(-20px) scale(0.9); }
+}
+
 @keyframes otBotStar {
   0%, 100% { opacity: 0; transform: scale(0.35) rotate(0deg); }
   50% { opacity: 1; transform: scale(1.15) rotate(45deg); }
+}
+
+@keyframes otBotStarIdle {
+  0%, 80%, 100% { opacity: 0; transform: scale(0.35) rotate(0deg); }
+  86% { opacity: 1; transform: scale(1.15) rotate(30deg); }
+  91% { opacity: 0.5; transform: scale(0.85) rotate(45deg); }
+  96% { opacity: 0; transform: scale(1) rotate(50deg); }
 }
 
 @keyframes otBotPing {
@@ -3080,25 +3221,45 @@ details.endpoint {
   100% { opacity: 0; transform: scale(1.8); }
 }
 
+@keyframes otBotPingIdle {
+  0% { opacity: 0.55; transform: scale(0.85); }
+  22% { opacity: 0; transform: scale(1.8); }
+  100% { opacity: 0; transform: scale(1.8); }
+}
+
+@keyframes otBotArmWaitL {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-3.5deg); }
+}
+
+@keyframes otBotArmWaitR {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(3.5deg); }
+}
+
 @keyframes otBotWaitSway {
-  0%, 100% { transform: rotate(-2.2deg) translateY(0); }
-  50% { transform: rotate(2.2deg) translateY(-1.4px); }
+  0%, 100% { transform: rotate(-2.6deg) translateY(0); }
+  25% { transform: rotate(-1deg) translateY(-1px); }
+  50% { transform: rotate(2.6deg) translateY(-1.6px); }
+  75% { transform: rotate(1deg) translateY(-0.6px); }
 }
 
 @keyframes otBotCheerJump {
   0%, 100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
-  16% { transform: translateY(1px) rotate(0deg) scale(1.06, 0.9); }
-  44% { transform: translateY(-12px) rotate(-3.5deg) scale(0.95, 1.07); }
-  62% { transform: translateY(-9px) rotate(3deg) scale(0.97, 1.04); }
-  82% { transform: translateY(1.5px) rotate(0deg) scale(1.05, 0.92); }
-  92% { transform: translateY(-1.5px) rotate(0deg) scale(0.99, 1.02); }
+  12% { transform: translateY(2px) rotate(0deg) scale(1.07, 0.9); }
+  36% { transform: translateY(-14px) rotate(-3.5deg) scale(0.94, 1.08); }
+  55% { transform: translateY(-11px) rotate(3deg) scale(0.96, 1.05); }
+  74% { transform: translateY(1.5px) rotate(0deg) scale(1.06, 0.91); }
+  86% { transform: translateY(-2px) rotate(0deg) scale(0.98, 1.03); }
+  94% { transform: translateY(0.4px) rotate(0deg) scale(1.02, 0.98); }
 }
 
 @keyframes otBotShadowCheer {
   0%, 100% { transform: scaleX(1); opacity: 0.34; }
-  16% { transform: scaleX(1.08); opacity: 0.4; }
-  44%, 62% { transform: scaleX(0.7); opacity: 0.18; }
-  82% { transform: scaleX(1.1); opacity: 0.42; }
+  12% { transform: scaleX(1.08); opacity: 0.4; }
+  36%, 55% { transform: scaleX(0.68); opacity: 0.17; }
+  74% { transform: scaleX(1.1); opacity: 0.42; }
+  86% { transform: scaleX(0.96); opacity: 0.32; }
 }
 
 @keyframes otBotCheerL {
@@ -3109,6 +3270,16 @@ details.endpoint {
 @keyframes otBotCheerR {
   from { transform: rotate(6deg) translateY(0); }
   to { transform: rotate(52deg) translateY(-2px); }
+}
+
+@keyframes otBotCheerFeetL {
+  from { transform: rotate(0deg) translateY(0); }
+  to { transform: rotate(-16deg) translateY(-3px); }
+}
+
+@keyframes otBotCheerFeetR {
+  from { transform: rotate(0deg) translateY(0); }
+  to { transform: rotate(16deg) translateY(-3px); }
 }
 
 @keyframes otBotCheerCrown {
