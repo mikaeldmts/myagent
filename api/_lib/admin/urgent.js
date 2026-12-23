@@ -1,5 +1,6 @@
 import { db, ensureSchema } from '../db.js'
 import { requireAdmin } from '../auth.js'
+import { urgentMuzaReply } from '../urgent.js'
 import { json, readBody, methodNotAllowed } from '../http.js'
 
 function searchParams(req) {
@@ -104,15 +105,11 @@ export default async function handler(req, res) {
         }
         const content = String(body.content ?? '').trim().slice(0, 2000)
         if (!content) return json(res, 400, { error: 'Escreva uma resposta.' })
-        await sql`
-          INSERT INTO public.nb_urgent_messages (thread_id, role, content)
-          VALUES (${id}::uuid, 'mikael', ${content})`
-        // Mikael answered: Muza relays the reply and may return the chat to Leak with @leak.
-        await sql`
-          UPDATE public.nb_urgent_threads
-          SET updated_at = now(), admin_seen_at = now(), needs_mikael = false
-          WHERE id = ${id}::uuid`
-        return json(res, 200, { ok: true })
+        // Reply from the Muza channel (external Muse agent / Mikael). @leak returns the chat to Leak.
+        const saved = await urgentMuzaReply(sql, id, content)
+        if (!saved) return json(res, 500, { error: 'Não consegui salvar a resposta agora. Tente de novo.' })
+        await sql`UPDATE public.nb_urgent_threads SET admin_seen_at = now() WHERE id = ${id}::uuid`
+        return json(res, 200, { ok: true, active_agent: saved.active_agent, command: saved.command || undefined })
       }
 
       if (action === 'close' || action === 'reopen') {

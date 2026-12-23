@@ -95,8 +95,8 @@ const I18N = {
     triageLabel: 'Leak',
     urgentClosed: 'A conversa urgente foi encerrada automaticamente pelo Leak. Pode continuar falando com o Leak.',
     leakEvaluating: 'lendo o contexto e avaliando a complexidade',
-    muzaAnalyzing: 'analisando o assunto · raciocínio mais lento',
-    waitMuza: 'Muza à frente · respondendo mais devagar',
+    muzaAnalyzing: 'Muza está à frente · aguardando a resposta dela',
+    waitMuza: 'Muza à frente · aguardando a resposta dela',
     waitingMikael: 'Muza chamou o Mikael · aguardando resposta',
     noteLeak:
       'Ticket aberto. Leak, o agente deste site, está à frente da conversa. A Muza só assume se o Leak acionar @muza, em assuntos específicos e complexos que exigem raciocínio mais alto — por isso ela responde mais devagar. A Muza controla todo o ecossistema automatizado do Mikael e é um segundo Mikael.',
@@ -147,8 +147,8 @@ const I18N = {
     triageLabel: 'Leak',
     urgentClosed: 'The urgent chat was closed automatically by Leak. You can keep talking to Leak.',
     leakEvaluating: 'reading the context and assessing complexity',
-    muzaAnalyzing: 'reviewing the matter · slower higher reasoning',
-    waitMuza: 'Muza in front · answering more slowly',
+    muzaAnalyzing: 'Muza is in front · waiting for her reply',
+    waitMuza: 'Muza in front · waiting for her reply',
     waitingMikael: 'Muza called Mikael · waiting for reply',
     noteLeak:
       'Ticket open. Leak, the agent of this site, stays in front of the conversation. Muza only takes over if Leak calls @muza, for specific and complex matters that need higher reasoning — that is why she answers more slowly. Muza controls Mikael\'s whole automated ecosystem and is a second Mikael.',
@@ -2915,13 +2915,7 @@ function chatMsgHTML(message, index) {
   }
   const isBot = message.role === 'assistant'
   const fromAssistente = Boolean(message.fromAssistente)
-  const who = !isBot
-    ? 'visitor'
-    : agentRole === 'mikael'
-      ? 'mikael'
-      : agentRole === 'muza'
-        ? 'muza'
-        : t('triageLabel')
+  const who = !isBot ? 'visitor' : agentRole === 'mikael' || agentRole === 'muza' ? 'muza' : t('triageLabel')
   const prompt = `<span class="ot-msg-prompt" aria-hidden="true"><b>${who}</b>@nb:~$</span>`
   let body
   if (isBot && state.chatTyping && state.chatTyping.index === index) {
@@ -3096,7 +3090,7 @@ async function sendVisitor(question) {
     if (data.urgent) {
       state.urgentActive = !data.closed
       state.urgentAgent = data.active_agent === 'muza' ? 'muza' : 'leak'
-      state.urgentBusy = Boolean(data.waiting) && !reply && !data.closed
+      state.urgentBusy = false
       state.urgentNeedsMikael = Boolean(data.needs_mikael)
       if (data.activated) state.urgentMuzaReplied = false
       if (data.muza_replied) state.urgentMuzaReplied = true
@@ -3350,7 +3344,7 @@ async function pollUrgentOnce() {
       if (state.chatMessages.some((item) => item.urgentId === id)) continue
       const content = String(msg.content || '')
       if (!content) continue
-      const agentRole = msg.role === 'muza' || msg.role === 'mikael' ? msg.role : 'leak'
+      const agentRole = msg.role === 'muza' || msg.role === 'mikael' ? 'muza' : 'leak'
       if (msg.kind === 'comando') {
         state.chatMessages.push({ role: 'assistant', content, command: true, agentRole, urgentId: id })
       } else if (msg.role === 'sistema' || msg.kind === 'aviso') {
@@ -3426,7 +3420,7 @@ async function resumeUrgent(value) {
       if (msg.role === 'visitor') return { role: 'user', content }
       const id = Number(msg.id) || 0
       if (id > seen) seen = id
-      const agentRole = msg.role === 'muza' || msg.role === 'mikael' ? msg.role : 'leak'
+      const agentRole = msg.role === 'muza' || msg.role === 'mikael' ? 'muza' : 'leak'
       if (msg.kind === 'comando') {
         return { role: 'assistant', content, command: true, agentRole, urgentId: id || undefined }
       }
@@ -3522,7 +3516,7 @@ function urgentPageHTML() {
           <header class="overthinker-header" id="urg-chat-head"></header>
           <div class="overthinker-messages" id="urg-messages"></div>
           <form class="overthinker-input-bar" id="urg-form">
-            <textarea id="urg-input" rows="1" maxlength="2000" placeholder="Escreva a resposta ao visitante"></textarea>
+            <textarea id="urg-input" rows="1" maxlength="2000" placeholder="Resposta da Muza (use @leak para devolver ao Leak)"></textarea>
             <button type="submit" class="overthinker-send-btn" id="urg-send" aria-label="Enviar resposta">${icon('up')}</button>
           </form>
         </div>
@@ -3765,7 +3759,7 @@ function paintUrgChat() {
     const isMikael = msg.role === 'mikael'
     const isMuza = msg.role === 'muza' || isMikael
     const isLeak = msg.role === 'leak' || msg.role === 'assistente'
-    const who = isMikael ? 'mikael' : msg.role === 'muza' ? 'muza' : isLeak ? 'leak' : msg.role === 'visitor' ? 'visitante' : 'sistema'
+    const who = isMuza ? 'muza' : isLeak ? 'leak' : msg.role === 'visitor' ? 'visitante' : 'sistema'
     const prompt = `<span class="ot-msg-prompt" aria-hidden="true"><b>${who}</b>@nb:~$ <span class="urg-msg-time">${esc(urgTime(msg.created_at))}</span></span>`
     const content = isMikael || isMuza || isLeak
       ? mdHTML(String(msg.content || ''))
@@ -3784,7 +3778,7 @@ function paintUrgChat() {
   list.innerHTML = parts.join('')
   input.disabled = !open
   send.disabled = !open
-  input.placeholder = open ? 'Escreva a resposta ao visitante' : 'Conversa encerrada. Reabra para responder.'
+  input.placeholder = open ? 'Resposta da Muza (use @leak para devolver ao Leak)' : 'Conversa encerrada. Reabra para responder.'
 }
 
 async function sendUrgReply() {

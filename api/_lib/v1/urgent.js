@@ -1,5 +1,6 @@
 import { db, ensureSchema } from '../db.js'
 import { requireApiKey } from '../auth.js'
+import { urgentMuzaReply } from '../urgent.js'
 import { json, readBody, methodNotAllowed } from '../http.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -36,6 +37,7 @@ function messageView(row) {
   return {
     id: Number(row.id),
     role: row.role,
+    kind: row.kind || null,
     content: row.content,
     created_at: row.created_at,
   }
@@ -188,16 +190,11 @@ export default async function handler(req, res) {
       const content = String(body.content ?? '').trim().slice(0, MAX_REPLY)
       if (!content) return json(res, 400, { error: 'Escreva uma resposta.' })
 
-      const created = await sql`
-        INSERT INTO public.nb_urgent_messages (thread_id, role, content)
-        VALUES (${id}::uuid, 'mikael', ${content})
-        RETURNING id, role, content, created_at`
-      // Mikael answered: clears the @mikael call so Muza can relay and hand back with @leak.
-      await sql`
-        UPDATE public.nb_urgent_threads
-        SET updated_at = now(), admin_seen_at = now(), needs_mikael = false
-        WHERE id = ${id}::uuid`
-      return json(res, 201, { ok: true, message: messageView(created[0]) })
+      // Reply from the Muza channel (external Muse agent / Mikael). @leak returns the chat to Leak.
+      const saved = await urgentMuzaReply(sql, id, content)
+      if (!saved) return json(res, 500, { error: 'Não consegui salvar a resposta agora. Tente de novo.' })
+      await sql`UPDATE public.nb_urgent_threads SET admin_seen_at = now() WHERE id = ${id}::uuid`
+      return json(res, 201, { ok: true, message: messageView(saved.message) })
     }
 
     if (req.method === 'DELETE') {

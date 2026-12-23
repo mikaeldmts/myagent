@@ -6,12 +6,12 @@ import {
   CMD_MIKAEL,
   CMD_MUZA,
   LEAK_URGENT_PROMPT,
-  MUZA_AGENT_PROMPT,
-  URGENT_MUZA_DELAY_MS,
+  MUZA_COMMANDS,
   agentAllowedCommands,
   extractCommands,
   urgentAgentBusy,
   urgentAgentStep,
+  urgentMuzaReply,
   urgentThreadByToken,
   urgentVisitorAction,
   urgentWatchdog,
@@ -127,8 +127,8 @@ function createFakeDb() {
     }
 
     if (text.startsWith('INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind) VALUES')) {
-      const [threadId, role, content] = values
-      const row = addMessage(threadId, role, content, { kind: 'comando' })
+      const [threadId, role, content, kind] = values
+      const row = addMessage(threadId, role, content, { kind: kind ?? 'comando' })
       return [{ id: row.id, role: row.role, content: row.content, created_at: createdIso(row) }]
     }
 
@@ -337,13 +337,9 @@ test('ativação do /carcosa mantém o Leak à frente e explica a Muza ao visita
   assert.deepEqual(calls[0].body.messages.at(-1), { role: 'user', content: '/carcosa preciso de ajuda' })
 })
 
-test('Leak chama a Muza com @muza: o comando aparece no chat e a Muza só responde depois da demora', async () => {
+test('Leak chama a Muza com @muza: comando fica no chat e o site NÃO gera resposta da Muza', async () => {
   const db = createFakeDb()
-  const t0 = db.state.now
-  const calls = mockGroq([
-    'Isso é complexo. Vou chamar a Muza, que responde mais devagar.\n@muza',
-    'Aqui é a Muza. Passei pelo seu caso e já resolvi: seu horário está ajustado.',
-  ])
+  const calls = mockGroq('Isso é complexo. Vou chamar a Muza, que responde mais devagar.\n@muza')
 
   const result = await activate(db)
 
@@ -364,64 +360,76 @@ test('Leak chama a Muza com @muza: o comando aparece no chat e a Muza só respon
   assert.equal(thread.active_agent, 'muza')
   assert.equal(result.message_id, db.state.messages[2].id)
 
-  // Muza is slower on purpose: she only answers after the handoff delay.
-  assert.equal(await urgentAgentBusy(db.sql, thread.id), true)
-  db.setNow(t0 + URGENT_MUZA_DELAY_MS - 1)
+  // Muza is an external agent (Muse): nothing is auto-generated for her.
+  assert.equal(await urgentAgentBusy(db.sql, thread.id), false)
+  assert.equal(await urgentWatchdog(db.sql, thread), null)
+  db.setNow(db.state.now + 60000)
   assert.equal(await urgentWatchdog(db.sql, thread), null)
   assert.equal(calls.length, 1)
 
-  db.setNow(t0 + URGENT_MUZA_DELAY_MS)
-  const muza = await urgentWatchdog(db.sql, thread)
-  assert.ok(muza)
-  assert.equal(muza.agent, 'muza')
-  assert.equal(muza.active_agent, 'muza')
-  assert.ok(muza.text.startsWith('Aqui é a Muza'))
-  assert.equal(calls.length, 2)
-  assert.equal(calls[1].body.messages[0].content, MUZA_AGENT_PROMPT)
-  assert.ok(calls[1].body.messages[0].content.includes('segundo Mikael'))
-  assert.ok(calls[1].body.messages[0].content.includes('@leak'))
-  const sent = calls[1].body.messages.slice(1).map((m) => [m.role, m.content])
-  assert.deepEqual(sent, [
-    ['user', '/carcosa preciso de ajuda'],
-    ['assistant', 'Leak: Isso é complexo. Vou chamar a Muza, que responde mais devagar.'],
-    ['assistant', 'Leak: @muza'],
-  ])
-  assert.equal(db.state.messages.at(-1).role, 'muza')
-  assert.equal(db.state.messages.at(-1).kind, 'agente')
-  assert.equal(await urgentWatchdog(db.sql, thread), null)
-  assert.equal(calls.length, 2)
+  // While Muza is in front, Leak does not answer the visitor either.
+  const waiting = await urgentVisitorAction(db.sql, req, {
+    conversationId,
+    lang: 'pt',
+    text: 'Continuo precisando de ajuda',
+    transcript: '',
+    token: '',
+  })
+  assert.equal(waiting.reply, '')
+  assert.equal(waiting.active_agent, 'muza')
+  assert.equal(waiting.agent, undefined)
+  assert.equal(calls.length, 1)
+  assert.equal(thread.active_agent, 'muza')
+  assert.equal(db.state.messages.at(-1).role, 'visitor')
 })
 
-test('Muza devolve @leak: Leak lê o contexto, pergunta se quer mais ajuda e fecha sozinho quando o visitante confirma', async () => {
+test('resposta da Muza com @leak devolve ao Leak, que lê o contexto, pergunta se quer mais ajuda e fecha sozinho', async () => {
   const db = createFakeDb()
-  const t0 = db.state.now
-  const calls = mockGroq([
-    'Vou chamar a Muza.\n@muza',
-    'Resolvi o seu caso. Devolvo a conversa para o Leak.\n@leak',
-    'Li o contexto: a Muza resolveu o seu caso. Quer ajuda com mais alguma coisa?',
-    'Ótimo! Vou encerrar a conversa por aqui.\n@encerrar',
-  ])
+  mockGroq('Vou chamar a Muza.\n@muza')
   await activate(db)
   const thread = db.state.threads[0]
-  db.setNow(t0 + URGENT_MUZA_DELAY_MS)
+  assert.equal(thread.active_agent, 'muza')
 
-  const back = await urgentWatchdog(db.sql, thread)
-  assert.equal(back.agent, 'muza')
-  assert.equal(back.command, '@leak')
-  assert.equal(back.active_agent, 'leak')
+  // External Muza posts the reply through the panel/API.
+  const muza = await urgentMuzaReply(
+    db.sql,
+    thread.id,
+    'Resolvi o seu caso. Devolvo a conversa para o Leak.\n@leak',
+  )
+  assert.equal(muza.command, '@leak')
+  assert.equal(muza.active_agent, 'leak')
+  assert.equal(muza.needs_mikael, false)
+  assert.deepEqual(
+    muza.messages.map((m) => [m.role, m.kind, m.content]),
+    [
+      ['mikael', 'agente', 'Resolvi o seu caso. Devolvo a conversa para o Leak.'],
+      ['mikael', 'comando', '@leak'],
+    ],
+  )
+  assert.equal(thread.active_agent, 'leak')
   assert.equal(db.state.messages.at(-1).kind, 'comando')
   assert.equal(db.state.messages.at(-1).content, '@leak')
-  assert.equal(calls[1].body.messages[0].content, MUZA_AGENT_PROMPT)
 
-  // As soon as Muza types @leak, Leak reads the context on the next step.
+  // As soon as Muza types @leak, Leak reads the context and asks if the visitor needs anything else.
+  const calls = mockGroq('Li o contexto: a Muza resolveu o seu caso. Quer ajuda com mais alguma coisa?')
   const leakBack = await urgentWatchdog(db.sql, thread)
   assert.ok(leakBack)
   assert.equal(leakBack.agent, 'leak')
   assert.equal(leakBack.active_agent, 'leak')
   assert.equal(leakBack.text, 'Li o contexto: a Muza resolveu o seu caso. Quer ajuda com mais alguma coisa?')
-  assert.equal(calls[2].body.messages[0].content, LEAK_URGENT_PROMPT)
-  assert.equal(calls[2].body.messages.some((m) => m.content === 'Muza: @leak'), true)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].body.messages[0].content, LEAK_URGENT_PROMPT)
+  const sent = calls[0].body.messages.slice(1).map((m) => [m.role, m.content])
+  assert.deepEqual(sent, [
+    ['user', '/carcosa preciso de ajuda'],
+    ['assistant', 'Leak: Vou chamar a Muza.'],
+    ['assistant', 'Leak: @muza'],
+    ['assistant', 'Muza: Resolvi o seu caso. Devolvo a conversa para o Leak.'],
+    ['assistant', 'Muza: @leak'],
+  ])
 
+  // Visitor confirms it is resolved: Leak closes the chat automatically with the internal @encerrar.
+  const closingCalls = mockGroq('Ótimo! Vou encerrar a conversa por aqui.\n@encerrar')
   const resolved = await urgentVisitorAction(db.sql, req, {
     conversationId,
     lang: 'pt',
@@ -435,24 +443,20 @@ test('Muza devolve @leak: Leak lê o contexto, pergunta se quer mais ajuda e fec
   assert.equal(resolved.command, undefined)
   assert.equal(thread.status, 'closed')
   assert.equal(thread.active_agent, 'leak')
+  assert.equal(closingCalls.length, 1)
   // @encerrar is internal: it is not saved as a command line in the chat.
   assert.equal(db.state.messages.some((m) => m.kind === 'comando' && m.content === CMD_CLOSE), false)
-  assert.equal(calls.length, 4)
 })
 
 test('Leak pode chamar a Muza de novo depois de retomar a conversa', async () => {
   const db = createFakeDb()
-  mockGroq([
-    'Vou chamar a Muza.\n@muza',
-    'Resolvi.\n@leak',
-    'A Muza resolveu. Mais alguma coisa?',
-    'Esse ponto é complexo. Vou chamar a Muza novamente.\n@muza',
-  ])
+  mockGroq('Vou chamar a Muza.\n@muza')
   await activate(db)
   const thread = db.state.threads[0]
-  db.setNow(Date.parse('2026-12-22T12:00:10Z'))
+  await urgentMuzaReply(db.sql, thread.id, 'Caso novo, vou devolver.\n@leak')
+  mockGroq('A Muza resolveu. Mais alguma coisa?')
   await urgentWatchdog(db.sql, thread)
-  await urgentWatchdog(db.sql, thread)
+  mockGroq('Esse ponto é complexo. Vou chamar a Muza novamente.\n@muza')
   const again = await urgentVisitorAction(db.sql, req, {
     conversationId,
     lang: 'pt',
@@ -466,7 +470,7 @@ test('Leak pode chamar a Muza de novo depois de retomar a conversa', async () =>
   assert.equal(db.state.messages.filter((m) => m.kind === 'comando' && m.content === CMD_MUZA).length, 2)
 })
 
-test('segurança: visitante não executa @muza, @leak ou outro comando; só /carcosa abre ticket', async () => {
+test('segurança: visitante não executa comandos; Leak não escreve @leak e a Muza não escreve @muza', async () => {
   assert.equal(
     await urgentVisitorAction(createFakeDb().sql, req, {
       conversationId: 'conv-87654321',
@@ -489,7 +493,7 @@ test('segurança: visitante não executa @muza, @leak ou outro comando; só /car
   )
 
   const db = createFakeDb()
-  const calls = mockGroq('Certo, anotado.')
+  const calls = mockGroq('Certo, anotado. Só o Leak por aqui.')
   await activate(db)
   const thread = db.state.threads[0]
   for (const text of ['@muza', '@leak', '/leak', '/muza', '@mikael']) {
@@ -505,12 +509,29 @@ test('segurança: visitante não executa @muza, @leak ou outro comando; só /car
     assert.equal(result.active_agent, 'leak')
     assert.equal(thread.active_agent, 'leak')
   }
-  // Visitor texts stay as plain messages and never become command lines.
   assert.equal(db.state.messages.filter((m) => m.kind === 'comando').length, 0)
   assert.equal(db.state.messages.filter((m) => m.role === 'visitor').length, 6)
   const lastHistory = calls.at(-1).body.messages
   assert.equal(lastHistory.at(-1).role, 'user')
   assert.equal(lastHistory.at(-1).content, '@mikael')
+
+  // If Leak's text contains @leak (Muza's command), it is removed and ignored.
+  mockGroq('Vou pular para @leak agora.')
+  const reply = await urgentVisitorAction(db.sql, req, {
+    conversationId,
+    lang: 'pt',
+    text: 'Ok',
+    transcript: '',
+    token: '',
+  })
+  assert.equal(reply.command, undefined)
+  assert.equal(reply.active_agent, 'leak')
+  assert.equal(reply.reply.includes('@leak'), false)
+
+  // Muza's channel accepts only @leak and @mikael: @muza is removed and never accepted.
+  assert.equal(await urgentMuzaReply(db.sql, thread.id, '@muza'), null)
+  assert.equal(thread.active_agent, 'leak')
+  assert.deepEqual(MUZA_COMMANDS, [CMD_LEAK, CMD_MIKAEL])
 })
 
 test('cada agente só emite os próprios comandos; comandos errados são removidos e ignorados', () => {
@@ -530,18 +551,11 @@ test('cada agente só emite os próprios comandos; comandos errados são removid
 
 test('Muza chama o Mikael com @mikael, espera a resposta humana e depois devolve ao Leak', async () => {
   const db = createFakeDb()
-  const t0 = db.state.now
-  const calls = mockGroq([
-    'Vou chamar a Muza.\n@muza',
-    'Preciso do Mikael para isso. Vou chamá-lo agora.\n@mikael',
-    'O Mikael respondeu e resolveu. Devolvo a conversa ao Leak.\n@leak',
-  ])
+  mockGroq('Vou chamar a Muza.\n@muza')
   await activate(db)
   const thread = db.state.threads[0]
-  db.setNow(t0 + URGENT_MUZA_DELAY_MS)
 
-  const called = await urgentWatchdog(db.sql, thread)
-  assert.equal(called.agent, 'muza')
+  const called = await urgentMuzaReply(db.sql, thread.id, 'Preciso do Mikael para isso. Vou chamá-lo agora.\n@mikael')
   assert.equal(called.command, '@mikael')
   assert.equal(called.needs_mikael, true)
   assert.equal(called.active_agent, 'muza')
@@ -550,26 +564,31 @@ test('Muza chama o Mikael com @mikael, espera a resposta humana e depois devolve
   assert.equal(await urgentAgentBusy(db.sql, thread.id), false)
 
   // While waiting for Mikael, nobody auto-replies.
-  db.setNow(t0 + URGENT_MUZA_DELAY_MS + 60000)
+  db.setNow(db.state.now + 60000)
   assert.equal(await urgentWatchdog(db.sql, thread), null)
-  assert.equal(calls.length, 2)
 
-  // Mikael answers in the panel: admin clears needs_mikael and Muza resumes.
-  db.addMessage(thread.id, 'mikael', 'Mikael aqui: pode resolver assim.')
-  thread.needs_mikael = false
-  db.setNow(t0 + URGENT_MUZA_DELAY_MS + 120000)
-  const back = await urgentWatchdog(db.sql, thread)
-  assert.ok(back)
-  assert.equal(back.agent, 'muza')
-  assert.equal(back.command, '@leak')
-  assert.equal(back.active_agent, 'leak')
-  assert.equal(calls.length, 3)
-  assert.equal(calls[2].body.messages.some((m) => m.content === 'Muza: Mikael aqui: pode resolver assim.'), true)
+  // Mikael answers in the panel: his reply clears needs_mikael and returns to Leak with @leak.
+  const answer = await urgentMuzaReply(
+    db.sql,
+    thread.id,
+    'Mikael aqui: pode resolver assim. Devolvo a conversa ao Leak.\n@leak',
+  )
+  assert.equal(answer.command, '@leak')
+  assert.equal(answer.active_agent, 'leak')
+  assert.equal(answer.needs_mikael, false)
+  assert.equal(thread.active_agent, 'leak')
+
+  const calls = mockGroq('O Mikael respondeu e resolveu. Quer ajuda com mais alguma coisa?')
+  const leakBack = await urgentWatchdog(db.sql, thread)
+  assert.ok(leakBack)
+  assert.equal(leakBack.agent, 'leak')
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].body.messages.some((m) => m.content === 'Muza: Mikael aqui: pode resolver assim. Devolvo a conversa ao Leak.'), true)
+  assert.equal(calls[0].body.messages.some((m) => m.content === 'Muza: @leak'), true)
 })
 
-test('Groq fora do ar ou sem chave: o fluxo não quebra e usa o texto fixo de cada agente', async () => {
+test('Groq fora do ar ou sem chave: o fluxo não quebra e o Leak usa o texto fixo', async () => {
   const db = createFakeDb()
-  const t0 = db.state.now
   globalThis.fetch = async () => {
     throw new Error('network down')
   }
@@ -584,17 +603,21 @@ test('Groq fora do ar ou sem chave: o fluxo não quebra e usa o texto fixo de ca
     ['leak', 'agente'],
   ])
 
-  // Force a handoff command manually (as an earlier Leak reply would have done).
-  const thread = db.state.threads[0]
-  thread.active_agent = 'muza'
-  db.addMessage(thread.id, 'leak', '@muza', { kind: 'comando' })
+  const db2 = createFakeDb()
   delete process.env.GROQ_API_KEY
-  db.setNow(t0 + URGENT_MUZA_DELAY_MS)
-  const muza = await urgentWatchdog(db.sql, thread)
-  assert.ok(muza)
-  assert.equal(muza.agent, 'muza')
-  assert.ok(muza.text.includes('Aqui é a Muza'))
-  assert.ok(muza.text.includes('raciocínio mais alto'))
+  const noKey = await urgentVisitorAction(db2.sql, req, {
+    conversationId: 'conv-87654321',
+    lang: 'en',
+    text: '/carcosa help me',
+    transcript: '',
+    token: '',
+  })
+  assert.equal(noKey.urgent, true)
+  assert.equal(noKey.activated, true)
+  assert.equal(noKey.agent, 'leak')
+  assert.ok(noKey.reply.includes('Command /carcosa received'))
+  assert.equal(db2.state.messages[1].role, 'leak')
+  assert.ok(db2.state.messages[1].content.includes('I am Leak'))
 })
 
 test('retomada pelo código devolve comandos, papéis, agente ativo e aviso de Mikael', async () => {
@@ -603,26 +626,25 @@ test('retomada pelo código devolve comandos, papéis, agente ativo e aviso de M
   const v = db.addMessage(thread.id, 'visitor', '/carcosa oi')
   const leak = db.addMessage(thread.id, 'leak', 'Vou chamar a Muza.', { kind: 'agente' })
   const cmd = db.addMessage(thread.id, 'leak', '@muza', { kind: 'comando' })
-  const muza = db.addMessage(thread.id, 'muza', 'Preciso do Mikael.', { kind: 'agente' })
-  const call = db.addMessage(thread.id, 'muza', '@mikael', { kind: 'comando' })
+  const muza = db.addMessage(thread.id, 'mikael', 'Preciso do Mikael.', { kind: 'agente' })
+  const call = db.addMessage(thread.id, 'mikael', '@mikael', { kind: 'comando' })
 
   const found = await urgentThreadByToken(db.sql, 'wxyz2345')
 
   assert.equal(found.thread.id, thread.id)
   assert.equal(found.activeAgent, 'muza')
   assert.equal(found.needsMikael, true)
-  assert.equal(found.muzaReplied, false)
+  assert.equal(found.muzaReplied, true)
   assert.deepEqual(
     found.messages.map((row) => [row.id, row.role, row.kind, row.content]),
     [
       [v.id, 'visitor', null, '/carcosa oi'],
       [leak.id, 'leak', 'agente', 'Vou chamar a Muza.'],
       [cmd.id, 'leak', 'comando', '@muza'],
-      [muza.id, 'muza', 'agente', 'Preciso do Mikael.'],
-      [call.id, 'muza', 'comando', '@mikael'],
+      [muza.id, 'mikael', 'agente', 'Preciso do Mikael.'],
+      [call.id, 'mikael', 'comando', '@mikael'],
     ],
   )
-  assert.equal(found.messages[2].kind, 'comando')
 
   const other = db.addThread({ token: 'WXYZ-2346' })
   db.addMessage(other.id, 'mikael', 'resposta antiga')
@@ -633,9 +655,8 @@ test('retomada pelo código devolve comandos, papéis, agente ativo e aviso de M
   assert.equal(second.messages.length, 2)
 })
 
-test('watchdog ignora thread fechada, thread sem visitante e não duplica turno', async () => {
+test('watchdog ignora thread fechada, thread sem visitante, Muza à frente e não duplica turno', async () => {
   const db = createFakeDb()
-  const t0 = db.state.now
   const calls = mockGroq('Pergunta do Leak')
   const closed = db.addThread({ status: 'closed' })
   db.addMessage(closed.id, 'visitor', 'Oi')
@@ -646,8 +667,14 @@ test('watchdog ignora thread fechada, thread sem visitante e não duplica turno'
   assert.equal(await urgentWatchdog(db.sql, empty), null)
   assert.equal(calls.length, 0)
 
+  const muzaFront = db.addThread({ active_agent: 'muza' })
+  db.addMessage(muzaFront.id, 'visitor', 'Oi')
+  assert.equal(await urgentWatchdog(db.sql, muzaFront), null)
+  assert.equal(await urgentAgentStep(db.sql, muzaFront.id), null)
+  assert.equal(calls.length, 0)
+
   const thread = db.addThread()
-  const visitor = db.addMessage(thread.id, 'visitor', 'Oi')
+  db.addMessage(thread.id, 'visitor', 'Oi')
   const first = await urgentWatchdog(db.sql, thread)
   assert.ok(first)
   assert.equal(await urgentAgentStep(db.sql, thread.id), null)
@@ -655,7 +682,7 @@ test('watchdog ignora thread fechada, thread sem visitante e não duplica turno'
   assert.equal(await urgentAgentBusy(db.sql, thread.id), false)
 
   db.addMessage(thread.id, 'mikael', 'Resposta humana')
-  db.setNow(t0 + 1000)
+  db.setNow(db.state.now + 1000)
   assert.equal(await urgentAgentStep(db.sql, thread.id), null)
 
   const answered = db.addThread()
@@ -663,5 +690,4 @@ test('watchdog ignora thread fechada, thread sem visitante e não duplica turno'
   db.addMessage(answered.id, 'leak', 'Já respondi', { kind: 'agente' })
   assert.equal(await urgentWatchdog(db.sql, answered), null)
   assert.equal(db.state.messages.filter((m) => m.role === 'leak').length, 2)
-  assert.ok(visitor.id > 0)
 })
