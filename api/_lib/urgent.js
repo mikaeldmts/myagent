@@ -821,13 +821,14 @@ export async function urgentMuzaPending(sql, threadId) {
           last_muza_cmd_id > COALESCE(last_mikael_id, 0)
           OR EXISTS (
             SELECT 1 FROM public.nb_urgent_messages v
-            WHERE v.thread_id = (SELECT id FROM target)
+            WHERE v.thread_id = target.id
               AND v.role = 'visitor'
               AND v.id >= cutoff
               AND v.id > GREATEST(last_muza_cmd_id, COALESCE(last_mikael_id, 0))
           )
         )
-      ) AS pending`
+      ) AS pending
+      FROM target`
     return Boolean(rows[0]?.pending)
   } catch {
     return false

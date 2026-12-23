@@ -951,6 +951,33 @@ test('muza_pending só fica true enquanto a Muza deve resposta', async () => {
   assert.equal(await urgentMuzaPending(db.sql, returned.id), false)
 })
 
+test('visitor manda mensagem com a Muza à frente depois da resposta: retorno já marca muza_pending', async () => {
+  const db = createFakeDb()
+  mockGroq('Vou chamar a Muza.\n@muza')
+  await activate(db)
+  const thread = db.state.threads[0]
+  await urgentMuzaReply(db.sql, thread.id, 'oi, sou a muza, agente-secretária do mikael. como posso ajudar?')
+  assert.equal(await urgentMuzaPending(db.sql, thread.id), false)
+  assert.equal(await urgentMuzaPending(db.sql, thread.id), false)
+
+  const calls = mockGroq('Não deveria chamar a Groq com a Muza à frente.')
+  const result = await urgentVisitorAction(db.sql, req, {
+    conversationId,
+    lang: 'pt',
+    text: 'quero falar diretamente com o mikael',
+    transcript: '',
+    token: '',
+  })
+  assert.equal(calls.length, 0)
+  assert.equal(result.urgent, true)
+  assert.equal(result.reply, '')
+  assert.equal(result.active_agent, 'muza')
+  assert.equal(result.muza_pending, true)
+  assert.equal(thread.active_agent, 'muza')
+  assert.equal(db.state.messages.at(-1).role, 'visitor')
+  assert.equal(db.state.messages.at(-1).content, 'quero falar diretamente com o mikael')
+})
+
 test('watchdog ignora thread fechada, thread sem visitante, Muza à frente e não duplica turno', async () => {
   const db = createFakeDb()
   const calls = mockGroq('Pergunta do Leak')
