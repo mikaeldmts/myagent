@@ -64,6 +64,7 @@ mock.module(new URL('../api/_lib/urgent.js', import.meta.url).href, {
     cleanConversationId: (value) => String(value ?? '').trim(),
     cleanUrgentToken: (value) => String(value ?? '').trim(),
     urgentWatchdog: async () => null,
+    urgentAutoClose: async () => 0,
     urgentAgentBusy: async () => agentBusy,
   },
 })

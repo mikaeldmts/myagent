@@ -4,6 +4,7 @@ import {
   cleanConversationId,
   cleanUrgentToken,
   urgentAgentBusy,
+  urgentAutoClose,
   urgentWatchdog,
 } from './_lib/urgent.js'
 import { json, methodNotAllowed } from './_lib/http.js'
@@ -59,6 +60,8 @@ export default async function handler(req, res) {
       } else {
         // Runs the next agent turn when due: Leak always in front; Muza after @muza.
         await urgentWatchdog(sql, threads[0])
+        // Closes the thread when the visitor stays silent after Leak's closing question.
+        await urgentAutoClose(sql, threads[0].id)
         const fresh = await sql`
           SELECT id, status, lang,
             COALESCE(activated_after_id, 0) AS activated_after_id,

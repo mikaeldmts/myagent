@@ -2029,7 +2029,7 @@ function apiDocsHTML() {
         {
           method: 'GET',
           path: '/urgent',
-          note: 'Lista só as conversas urgentes abertas com mensagem do visitante sem resposta humana (mikael). Mensagens automáticas (leak, muza, sistema) não contam como resposta.',
+          note: 'Lista só as conversas urgentes pendentes para a Muza: abertas, com a Muza à frente, com @muza do Leak sem resposta ou nova mensagem do visitante depois da resposta da Muza. Conversa devolvida ao Leak com @leak não conta.',
           params: [
             ['—', '', 'Sem parâmetro. Devolve pending (até 50), pending_count e, em cada item, thread_id, last_visitor_message_at, unanswered_count e preview com os primeiros 200 caracteres da última mensagem do visitante.'],
           ],
@@ -2059,14 +2059,31 @@ function apiDocsHTML() {
         },
         {
           method: 'POST',
-          path: '/urgent',
-          note: 'Responde como Mikael. O visitante recebe pelo polling do chat. A conversa precisa estar aberta.',
+          path: '/urgent-claim',
+          note: 'Reivindica uma pendência da Muza de forma atômica. Só um verificador vence e recebe claim_token (vale 3 minutos); quem perde recebe 409 e não responde.',
           params: [
             ['thread_id', 'uuid', 'Obrigatório. Id da conversa urgente.'],
-            ['content', 'texto', 'Obrigatório. Texto da resposta, até 2000 caracteres.'],
+            ['trigger_message_id', 'inteiro', 'Obrigatório. Id da mensagem que gerou a pendência: o @muza do Leak ou a última mensagem do visitante depois dele.'],
+            ['worker_id', 'texto', 'Opcional. Identificação do verificador.'],
           ],
           examples: [
-            `curl -X POST ${base}/urgent \\\n  ${auth} \\\n  -H "Content-Type: application/json" \\\n  -d '{"thread_id":"ID","content":"Oi! Já estou vendo aqui."}'`,
+            `curl -X POST ${base}/urgent-claim \\\n  ${auth} \\\n  -H "Content-Type: application/json" \\\n  -d '{"thread_id":"ID","trigger_message_id":123,"worker_id":"vigia-1"}'`,
+            `# venceu\n{"ok":true,"claimed":true,"claim_token":"...","expires_at":"..."}`,
+          ],
+        },
+        {
+          method: 'POST',
+          path: '/urgent',
+          note: 'Responde como Muza/Mikael. Aceita claim_token e/ou idempotency_key (ou cabeçalho Idempotency-Key): post repetido com a mesma chave devolve 200 duplicate e não cria outra mensagem nem outro @leak. O visitante recebe pelo polling do chat. A conversa precisa estar aberta.',
+          params: [
+            ['thread_id', 'uuid', 'Obrigatório. Id da conversa urgente.'],
+            ['content', 'texto', 'Obrigatório. Texto da resposta, até 2000 caracteres. @leak devolve ao Leak; @mikael chama o Mikael.'],
+            ['claim_token', 'texto', 'Opcional. Token recebido em POST /urgent-claim. Sem idempotency_key, a chave sai de thread_id + trigger_message_id.'],
+            ['trigger_message_id', 'inteiro', 'Opcional. Id da mensagem de acionamento, para derivar a idempotency-key.'],
+            ['idempotency_key', 'texto', 'Opcional. Chave de idempotência. Também aceita no cabeçalho Idempotency-Key.'],
+          ],
+          examples: [
+            `curl -X POST ${base}/urgent \\\n  ${auth} \\\n  -H "Content-Type: application/json" \\\n  -d '{"thread_id":"ID","content":"Oi! Já estou vendo aqui.","claim_token":"TOKEN"}'`,
           ],
         },
         {

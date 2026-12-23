@@ -11,6 +11,7 @@ import {
   extractCommands,
   urgentAgentBusy,
   urgentAgentStep,
+  urgentAutoClose,
   urgentMuzaReply,
   urgentThreadByToken,
   urgentVisitorAction,
@@ -35,6 +36,7 @@ function createFakeDb() {
       role,
       content,
       kind: extra.kind ?? null,
+      idempotency_key: extra.idempotency_key ?? null,
       created_ms: extra.created_ms ?? state.now,
     }
     state.messages.push(row)
@@ -116,6 +118,87 @@ function createFakeDb() {
         .sort((a, b) => a.id - b.id)
         .slice(0, 100)
         .map((m) => ({ id: m.id, role: m.role, content: m.content, kind: m.kind }))
+    }
+
+    if (
+      text.startsWith('SELECT id, role, content, kind, created_at FROM public.nb_urgent_messages') &&
+      text.includes('idempotency_key = ?')
+    ) {
+      const [threadId, key] = values
+      const msg = state.messages.find((m) => m.thread_id === threadId && m.idempotency_key === key)
+      return msg
+        ? [{ id: msg.id, role: msg.role, content: msg.content, kind: msg.kind, created_at: createdIso(msg) }]
+        : []
+    }
+
+    if (
+      text.startsWith('SELECT content FROM public.nb_urgent_messages') &&
+      text.includes('idempotency_key = ?')
+    ) {
+      const [threadId, key] = values
+      const msg = state.messages.find((m) => m.thread_id === threadId && m.idempotency_key === key)
+      return msg ? [{ content: msg.content }] : []
+    }
+
+    if (text.startsWith('SELECT (SELECT max(id) FROM public.nb_urgent_messages')) {
+      const [threadId, muzaCmd, , leakCmd] = values
+      const muzaIds = state.messages
+        .filter((m) => m.thread_id === threadId && m.role === 'leak' && m.kind === 'comando' && m.content === muzaCmd)
+        .map((m) => m.id)
+      const leakIds = state.messages
+        .filter((m) => m.thread_id === threadId && m.role === 'mikael' && m.kind === 'comando' && m.content === leakCmd)
+        .map((m) => m.id)
+      return [
+        {
+          muza_id: muzaIds.length ? Math.max(...muzaIds) : null,
+          leak_id: leakIds.length ? Math.max(...leakIds) : null,
+        },
+      ]
+    }
+
+    if (text.startsWith('INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind, idempotency_key) VALUES')) {
+      const [threadId, role, content, kind, key] = values
+      if (state.messages.some((m) => m.thread_id === threadId && m.idempotency_key === key)) return []
+      const row = addMessage(threadId, role, content, { kind: kind ?? 'agente', idempotency_key: key })
+      return [{ id: row.id, role: row.role, content: row.content, created_at: createdIso(row) }]
+    }
+
+    if (text.startsWith('WITH last_msg AS (')) {
+      const [leakCmd, minutes] = values
+      const out = []
+      for (const t of state.threads) {
+        if (t.status !== 'open' || (t.active_agent || 'leak') !== 'leak' || t.needs_mikael) continue
+        const msgs = state.messages.filter((m) => m.thread_id === t.id).sort((a, b) => a.id - b.id)
+        const last = msgs[msgs.length - 1]
+        if (!last || last.role !== 'leak' || last.kind !== 'agente') continue
+        const leakCmds = msgs.filter((m) => m.role === 'mikael' && m.kind === 'comando' && m.content === leakCmd)
+        const lastLeakCmd = leakCmds[leakCmds.length - 1]
+        if (!lastLeakCmd || lastLeakCmd.id <= (t.activated_after_id || 0) || last.id <= lastLeakCmd.id) continue
+        if (state.now - last.created_ms < minutes * 60 * 1000) continue
+        out.push({ id: t.id, lang: t.lang, last_message_id: last.id })
+      }
+      return out.slice(0, 20)
+    }
+
+    if (text.startsWith('INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind) SELECT') && text.includes('WHERE EXISTS (')) {
+      const [threadId, role, content, , , lastId] = values
+      const thread = state.threads.find((t) => t.id === threadId)
+      if (!thread || thread.status !== 'open' || (thread.active_agent || 'leak') !== 'leak') return []
+      if (state.messages.some((m) => m.thread_id === threadId && m.id > lastId)) return []
+      const row = addMessage(threadId, role, content, { kind: 'agente' })
+      return [{ id: row.id }]
+    }
+
+    if (text.startsWith("UPDATE public.nb_urgent_threads SET status = 'closed'")) {
+      const [threadId] = values
+      const thread = state.threads.find((t) => t.id === threadId)
+      if (thread && thread.status === 'open') {
+        thread.status = 'closed'
+        thread.active_agent = 'leak'
+        thread.needs_mikael = false
+        thread.updated_ms = state.now
+      }
+      return []
     }
 
     if (text.startsWith('INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind) SELECT')) {
@@ -690,4 +773,99 @@ test('watchdog ignora thread fechada, thread sem visitante, Muza à frente e nã
   db.addMessage(answered.id, 'leak', 'Já respondi', { kind: 'agente' })
   assert.equal(await urgentWatchdog(db.sql, answered), null)
   assert.equal(db.state.messages.filter((m) => m.role === 'leak').length, 2)
+})
+
+test('dois posts simultâneos com a mesma idempotency-key: uma resposta da Muza e um único @leak', async () => {
+  const db = createFakeDb()
+  const thread = db.addThread({ active_agent: 'muza' })
+  db.addMessage(thread.id, 'visitor', '/carcosa preciso de ajuda')
+  db.addMessage(thread.id, 'leak', 'Vou chamar a Muza.', { kind: 'agente' })
+  db.addMessage(thread.id, 'leak', '@muza', { kind: 'comando' })
+
+  const [a, b] = await Promise.all([
+    urgentMuzaReply(db.sql, thread.id, 'Resolvi o seu caso.\n@leak', { idempotencyKey: 'thread:1' }),
+    urgentMuzaReply(db.sql, thread.id, 'Resolvi o seu caso.\n@leak', { idempotencyKey: 'thread:1' }),
+  ])
+  assert.equal([a, b].filter((r) => r && !r.duplicate).length, 1)
+  assert.equal([a, b].filter((r) => r && r.duplicate).length, 1)
+  assert.equal(db.state.messages.filter((m) => m.role === 'mikael' && m.kind === 'agente').length, 1)
+  assert.equal(
+    db.state.messages.filter((m) => m.role === 'mikael' && m.kind === 'comando' && m.content === '@leak').length,
+    1,
+  )
+  assert.equal(thread.active_agent, 'leak')
+
+  // Retry after the first post: the same key returns the saved message and changes nothing.
+  const retry = await urgentMuzaReply(db.sql, thread.id, 'Resolvi o seu caso.\n@leak', { idempotencyKey: 'thread:1' })
+  assert.equal(retry.duplicate, true)
+  assert.equal(db.state.messages.filter((m) => m.role === 'mikael' && m.kind === 'agente').length, 1)
+  assert.equal(db.state.messages.filter((m) => m.content === '@leak').length, 1)
+})
+
+test('novo @muza depois da resposta abre um novo ciclo e um novo @leak', async () => {
+  const db = createFakeDb()
+  const thread = db.addThread({ active_agent: 'muza' })
+  db.addMessage(thread.id, 'visitor', '/carcosa preciso de ajuda')
+  db.addMessage(thread.id, 'leak', 'Vou chamar a Muza.', { kind: 'agente' })
+  db.addMessage(thread.id, 'leak', '@muza', { kind: 'comando' })
+
+  const first = await urgentMuzaReply(db.sql, thread.id, 'Resolvi o primeiro ponto.\n@leak', { idempotencyKey: 'k1' })
+  assert.equal(first.command, '@leak')
+  assert.equal(thread.active_agent, 'leak')
+
+  db.addMessage(thread.id, 'visitor', 'Preciso de outro ponto do ecossistema.')
+  db.addMessage(thread.id, 'leak', 'Esse ponto é complexo. Vou chamar a Muza de novo.', { kind: 'agente' })
+  db.addMessage(thread.id, 'leak', '@muza', { kind: 'comando' })
+  thread.active_agent = 'muza'
+
+  const second = await urgentMuzaReply(db.sql, thread.id, 'Resolvi o segundo ponto.\n@leak', { idempotencyKey: 'k2' })
+  assert.equal(second.command, '@leak')
+  assert.equal(second.active_agent, 'leak')
+  assert.equal(db.state.messages.filter((m) => m.role === 'mikael' && m.kind === 'agente').length, 2)
+  assert.equal(db.state.messages.filter((m) => m.content === '@leak').length, 2)
+})
+
+test('thread devolvida ao Leak sem resposta do visitante é encerrada depois do tempo de espera, sem apagar', async () => {
+  const db = createFakeDb()
+  const thread = db.addThread({ active_agent: 'muza' })
+  db.addMessage(thread.id, 'visitor', '/carcosa preciso de ajuda')
+  db.addMessage(thread.id, 'leak', 'Vou chamar a Muza.', { kind: 'agente' })
+  db.addMessage(thread.id, 'leak', '@muza', { kind: 'comando' })
+  await urgentMuzaReply(db.sql, thread.id, 'Resolvi o seu caso.\n@leak')
+  mockGroq('A Muza resolveu. Quer ajuda com mais alguma coisa?')
+  const ask = await urgentWatchdog(db.sql, thread)
+  assert.ok(ask)
+  assert.equal(thread.status, 'open')
+
+  db.setNow(db.state.now + 29 * 60 * 1000)
+  assert.equal(await urgentAutoClose(db.sql, thread.id), 0)
+  assert.equal(thread.status, 'open')
+
+  db.setNow(db.state.now + 2 * 60 * 1000)
+  assert.equal(await urgentAutoClose(db.sql, thread.id), 1)
+  assert.equal(thread.status, 'closed')
+  assert.equal(db.state.threads.length, 1)
+  const last = db.state.messages.at(-1)
+  assert.equal(last.role, 'leak')
+  assert.equal(last.kind, 'agente')
+  assert.ok(last.content.includes('encerrar esta conversa'))
+
+  // A second sweep does not close or message twice.
+  assert.equal(await urgentAutoClose(db.sql, thread.id), 0)
+})
+
+test('visitante responde antes do tempo: a conversa continua aberta', async () => {
+  const db = createFakeDb()
+  const thread = db.addThread({ active_agent: 'muza' })
+  db.addMessage(thread.id, 'visitor', '/carcosa preciso de ajuda')
+  db.addMessage(thread.id, 'leak', 'Vou chamar a Muza.', { kind: 'agente' })
+  db.addMessage(thread.id, 'leak', '@muza', { kind: 'comando' })
+  await urgentMuzaReply(db.sql, thread.id, 'Resolvi o seu caso.\n@leak')
+  mockGroq('A Muza resolveu. Quer ajuda com mais alguma coisa?')
+  await urgentWatchdog(db.sql, thread)
+
+  db.addMessage(thread.id, 'visitor', 'Ainda tenho uma dúvida.')
+  db.setNow(db.state.now + 31 * 60 * 1000)
+  assert.equal(await urgentAutoClose(db.sql, thread.id), 0)
+  assert.equal(thread.status, 'open')
 })

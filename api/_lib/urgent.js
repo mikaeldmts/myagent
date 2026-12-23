@@ -16,6 +16,10 @@ export const CMD_CLOSE = '@encerrar'
 export const MUZA_COMMANDS = [CMD_LEAK, CMD_MIKAEL]
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
 const AGENT_TIMEOUT_MS = 9000
+/** Validade de um claim da Muza, em segundos. */
+export const CLAIM_TTL_SECONDS = 180
+/** Minutos de silêncio do visitante depois da pergunta de fechamento do Leak. */
+export const AUTO_CLOSE_MINUTES = 30
 
 /** Accepts a whole number between the allowed limits, else null. */
 export function cleanUrgentHourlyLimit(value) {
@@ -166,6 +170,11 @@ export function extractCommands(text, allowed = []) {
 
 export function agentAllowedCommands(agent) {
   return agent === 'muza' ? MUZA_COMMANDS : [CMD_MUZA, CMD_CLOSE]
+}
+
+/** Normalizes the idempotency key of a Muza reply. */
+export function cleanIdempotencyKey(value) {
+  return String(value ?? '').trim().slice(0, 200)
 }
 
 /**
@@ -359,21 +368,79 @@ export async function urgentAgentStep(sql, threadId) {
  * external agent that scans Mikael's systems; the site does not generate her
  * replies. Commands accepted from her reply: @leak (returns the chat to Leak)
  * and @mikael (calls Mikael). Any other @command is removed and ignored.
+ * With options.idempotencyKey, a retry with the same key never creates a second
+ * message or a second @leak command.
  */
-export async function urgentMuzaReply(sql, threadId, rawContent) {
+export async function urgentMuzaReply(sql, threadId, rawContent, options = {}) {
   const content = String(rawContent ?? '').trim().slice(0, 2000)
   if (!threadId || !content) return null
+  const idemKey = cleanIdempotencyKey(options.idempotencyKey)
+  const cmdKey = idemKey ? `${idemKey.slice(0, 190)}#cmd` : ''
   try {
     const thread = await threadForStep(sql, threadId)
     if (!thread || thread.status !== 'open') return null
-    const { clean, commands } = extractCommands(content, MUZA_COMMANDS)
-    const command = commands.includes(CMD_MIKAEL) ? CMD_MIKAEL : commands.includes(CMD_LEAK) ? CMD_LEAK : ''
-    const messages = []
-    if (clean) {
+
+    const readDuplicate = async () => {
+      if (!idemKey) return null
       const rows = await sql`
-        INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind)
-        VALUES (${threadId}::uuid, ${'mikael'}, ${clean}, ${'agente'})
-        RETURNING id, role, content, created_at`
+        SELECT id, role, content, kind, created_at
+        FROM public.nb_urgent_messages
+        WHERE thread_id = ${threadId}::uuid AND idempotency_key = ${idemKey}
+        LIMIT 1`
+      if (!rows.length) return null
+      const cmds = await sql`
+        SELECT content
+        FROM public.nb_urgent_messages
+        WHERE thread_id = ${threadId}::uuid AND idempotency_key = ${cmdKey}
+        LIMIT 1`
+      const command = cmds[0]?.content || ''
+      return {
+        ok: true,
+        duplicate: true,
+        threadId,
+        text: rows[0].content,
+        command,
+        active_agent: command === CMD_LEAK ? 'leak' : thread.active_agent === 'muza' ? 'muza' : 'leak',
+        needs_mikael: Boolean(thread.needs_mikael),
+        messages: [],
+        message: {
+          id: Number(rows[0].id),
+          role: rows[0].role,
+          kind: rows[0].kind || 'agente',
+          content: rows[0].content,
+          created_at: rows[0].created_at,
+        },
+      }
+    }
+
+    if (idemKey) {
+      const dup = await readDuplicate()
+      if (dup) return dup
+    }
+
+    const { clean, commands } = extractCommands(content, MUZA_COMMANDS)
+    let command = commands.includes(CMD_MIKAEL) ? CMD_MIKAEL : commands.includes(CMD_LEAK) ? CMD_LEAK : ''
+    const messages = []
+    let skippedCommand = false
+    if (clean) {
+      let rows
+      if (idemKey) {
+        rows = await sql`
+          INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind, idempotency_key)
+          VALUES (${threadId}::uuid, ${'mikael'}, ${clean}, ${'agente'}, ${idemKey})
+          ON CONFLICT (thread_id, idempotency_key) DO NOTHING
+          RETURNING id, role, content, created_at`
+        if (!rows.length) {
+          const dup = await readDuplicate()
+          if (dup) return dup
+          return null
+        }
+      } else {
+        rows = await sql`
+          INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind)
+          VALUES (${threadId}::uuid, ${'mikael'}, ${clean}, ${'agente'})
+          RETURNING id, role, content, created_at`
+      }
       if (rows.length) {
         messages.push({
           id: Number(rows[0].id),
@@ -385,21 +452,69 @@ export async function urgentMuzaReply(sql, threadId, rawContent) {
       }
     }
     if (command) {
-      const rows = await sql`
-        INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind)
-        VALUES (${threadId}::uuid, ${'mikael'}, ${command}, ${'comando'})
-        RETURNING id, role, content, created_at`
-      if (rows.length) {
-        messages.push({
-          id: Number(rows[0].id),
-          role: rows[0].role,
-          kind: 'comando',
-          content: rows[0].content,
-          created_at: rows[0].created_at,
-        })
+      // A handoff command already recorded since the last @muza must not be repeated.
+      let allowCommand = true
+      if (command === CMD_LEAK) {
+        const handoff = await sql`
+          SELECT
+            (SELECT max(id) FROM public.nb_urgent_messages
+              WHERE thread_id = ${threadId}::uuid AND role = 'leak' AND kind = 'comando' AND content = ${CMD_MUZA}) AS muza_id,
+            (SELECT max(id) FROM public.nb_urgent_messages
+              WHERE thread_id = ${threadId}::uuid AND role = 'mikael' AND kind = 'comando' AND content = ${CMD_LEAK}) AS leak_id`
+        const muzaId = Number(handoff[0]?.muza_id) || 0
+        const leakId = Number(handoff[0]?.leak_id) || 0
+        if (!(muzaId > leakId) && !(muzaId === 0 && thread.active_agent === 'muza')) allowCommand = false
+      }
+      if (allowCommand) {
+        let rows
+        if (cmdKey) {
+          rows = await sql`
+            INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind, idempotency_key)
+            VALUES (${threadId}::uuid, ${'mikael'}, ${command}, ${'comando'}, ${cmdKey})
+            ON CONFLICT (thread_id, idempotency_key) DO NOTHING
+            RETURNING id, role, content, created_at`
+        } else {
+          rows = await sql`
+            INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind)
+            VALUES (${threadId}::uuid, ${'mikael'}, ${command}, ${'comando'})
+            RETURNING id, role, content, created_at`
+        }
+        if (rows.length) {
+          messages.push({
+            id: Number(rows[0].id),
+            role: rows[0].role,
+            kind: 'comando',
+            content: rows[0].content,
+            created_at: rows[0].created_at,
+          })
+        } else if (cmdKey) {
+          skippedCommand = true
+        }
+      } else {
+        command = ''
+        skippedCommand = true
       }
     }
-    if (!messages.length) return null
+    if (!messages.length) {
+      if (idemKey) {
+        const dup = await readDuplicate()
+        if (dup) return dup
+      }
+      if (skippedCommand) {
+        return {
+          ok: true,
+          duplicate: true,
+          threadId,
+          text: '',
+          command: '',
+          active_agent: thread.active_agent === 'muza' ? 'muza' : 'leak',
+          needs_mikael: Boolean(thread.needs_mikael),
+          messages: [],
+          message: null,
+        }
+      }
+      return null
+    }
     const nextAgent = command === CMD_LEAK ? 'leak' : thread.active_agent === 'muza' ? 'muza' : 'leak'
     const nextNeeds = command === CMD_MIKAEL
     await sql`
@@ -419,6 +534,148 @@ export async function urgentMuzaReply(sql, threadId, rawContent) {
   } catch (error) {
     console.error('[urgent] muza reply failed', error?.message || error)
     return null
+  }
+}
+
+/**
+ * Muza pending threads: open, Muza in front, with an unanswered @muza from Leak
+ * or a new visitor message after Muza's last reply (waiting for a new claim).
+ * A thread returned to Leak with @leak is not a Muza pending thread.
+ */
+export async function urgentPendingThreads(sql, limit = 50) {
+  const rows = await sql`
+    WITH last_mikael AS (
+      SELECT thread_id, max(id) AS id
+      FROM public.nb_urgent_messages
+      WHERE role = 'mikael'
+      GROUP BY thread_id
+    ),
+    last_muza_cmd AS (
+      SELECT thread_id, max(id) AS id
+      FROM public.nb_urgent_messages
+      WHERE role = 'leak' AND kind = 'comando' AND content = ${CMD_MUZA}
+      GROUP BY thread_id
+    ),
+    base AS (
+      SELECT t.id AS thread_id,
+             t.lang,
+             COALESCE(t.activated_after_id, 0) AS cutoff,
+             COALESCE(lm.id, 0) AS last_mikael_id,
+             lz.id AS last_muza_cmd_id
+      FROM public.nb_urgent_threads t
+      LEFT JOIN last_mikael lm ON lm.thread_id = t.id
+      LEFT JOIN last_muza_cmd lz ON lz.thread_id = t.id
+      WHERE t.status = 'open'
+        AND COALESCE(t.active_agent, 'leak') = 'muza'
+        AND NOT COALESCE(t.needs_mikael, false)
+        AND lz.id IS NOT NULL
+        AND lz.id >= COALESCE(t.activated_after_id, 0)
+    ),
+    triggers AS (
+      SELECT b.*,
+        COALESCE(
+          (SELECT max(v.id) FROM public.nb_urgent_messages v
+           WHERE v.thread_id = b.thread_id
+             AND v.role = 'visitor'
+             AND v.id >= b.cutoff
+             AND v.id > GREATEST(b.last_muza_cmd_id, b.last_mikael_id)),
+          CASE WHEN b.last_muza_cmd_id > b.last_mikael_id THEN b.last_muza_cmd_id END
+        ) AS trigger_id,
+        COALESCE(
+          (SELECT v.content FROM public.nb_urgent_messages v
+           WHERE v.thread_id = b.thread_id
+             AND v.role = 'visitor'
+             AND v.id >= b.cutoff
+           ORDER BY v.id DESC LIMIT 1),
+          ''
+        ) AS preview,
+        (SELECT max(v.created_at) FROM public.nb_urgent_messages v
+         WHERE v.thread_id = b.thread_id AND v.role = 'visitor' AND v.id >= b.cutoff) AS last_visitor_message_at,
+        (SELECT count(*)::int FROM public.nb_urgent_messages v
+         WHERE v.thread_id = b.thread_id AND v.role = 'visitor'
+           AND v.id >= b.cutoff AND v.id > b.last_mikael_id) AS unanswered_count
+      FROM base b
+    )
+    SELECT tr.thread_id,
+           tr.trigger_id,
+           m.created_at AS last_pending_at,
+           tr.last_visitor_message_at,
+           tr.unanswered_count,
+           tr.preview
+    FROM triggers tr
+    JOIN public.nb_urgent_messages m ON m.id = tr.trigger_id
+    WHERE tr.trigger_id IS NOT NULL
+    ORDER BY m.created_at DESC, m.id DESC
+    LIMIT ${limit}`
+  return rows || []
+}
+
+function autoCloseText(lang = 'pt') {
+  return lang === 'en'
+    ? 'Since I did not hear back, I am closing this conversation here. If you need anything, just call Leak.'
+    : 'Como não tive resposta, vou encerrar esta conversa por aqui. Se precisar de algo, é só chamar o Leak.'
+}
+
+/**
+ * Closes open threads that Muza returned to Leak with @leak and that stayed
+ * without a visitor reply for AUTO_CLOSE_MINUTES after Leak's last message.
+ * Saves a short closing message from Leak; the thread is closed, not deleted.
+ */
+export async function urgentAutoClose(sql, threadId = null) {
+  try {
+    const rows = await sql`
+      WITH last_msg AS (
+        SELECT DISTINCT ON (m.thread_id)
+               m.thread_id, m.id, m.role, m.kind, m.created_at
+        FROM public.nb_urgent_messages m
+        ORDER BY m.thread_id, m.id DESC
+      ),
+      last_leak_cmd AS (
+        SELECT thread_id, max(id) AS id
+        FROM public.nb_urgent_messages
+        WHERE role = 'mikael' AND kind = 'comando' AND content = ${CMD_LEAK}
+        GROUP BY thread_id
+      )
+      SELECT t.id, t.lang, lm.id AS last_message_id
+      FROM public.nb_urgent_threads t
+      JOIN last_msg lm ON lm.thread_id = t.id
+      JOIN last_leak_cmd lc ON lc.thread_id = t.id
+      WHERE t.status = 'open'
+        AND COALESCE(t.active_agent, 'leak') = 'leak'
+        AND NOT COALESCE(t.needs_mikael, false)
+        AND lm.role = 'leak'
+        AND lm.kind = 'agente'
+        AND lc.id > COALESCE(t.activated_after_id, 0)
+        AND lm.id > lc.id
+        AND lm.created_at <= now() - (${AUTO_CLOSE_MINUTES}::int * interval '1 minute')
+        AND (${threadId}::uuid IS NULL OR t.id = ${threadId}::uuid)
+      LIMIT 20`
+    let closed = 0
+    for (const row of rows || []) {
+      const content = autoCloseText(row.lang)
+      const inserted = await sql`
+        INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind)
+        SELECT ${row.id}::uuid, ${'leak'}, ${content}, 'agente'
+        WHERE EXISTS (
+          SELECT 1 FROM public.nb_urgent_threads t
+          WHERE t.id = ${row.id}::uuid AND t.status = 'open' AND COALESCE(t.active_agent, 'leak') = 'leak'
+        )
+          AND NOT EXISTS (
+            SELECT 1 FROM public.nb_urgent_messages m
+            WHERE m.thread_id = ${row.id}::uuid AND m.id > ${Number(row.last_message_id)}
+          )
+        RETURNING id`
+      if (!inserted.length) continue
+      await sql`
+        UPDATE public.nb_urgent_threads
+        SET status = 'closed', active_agent = 'leak', needs_mikael = false, updated_at = now()
+        WHERE id = ${row.id}::uuid AND status = 'open'`
+      closed += 1
+    }
+    return closed
+  } catch (error) {
+    console.error('[urgent] auto close failed', error?.message || error)
+    return 0
   }
 }
 

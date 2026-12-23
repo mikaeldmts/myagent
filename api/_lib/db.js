@@ -155,6 +155,24 @@ export async function ensureSchema() {
     CREATE UNIQUE INDEX IF NOT EXISTS nb_urgent_messages_ack_idx
     ON public.nb_urgent_messages (thread_id, reply_to_id)
     WHERE kind = 'acompanhamento'`
+  // Idempotency key for agent replies: a retry with the same key never creates a second message.
+  await sql`ALTER TABLE public.nb_urgent_messages ADD COLUMN IF NOT EXISTS idempotency_key text`
+  await sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS nb_urgent_messages_idem_idx
+    ON public.nb_urgent_messages (thread_id, idempotency_key)`
+
+  // Atomic claim per Muza activation: only one verifier wins each (thread_id, trigger_message_id).
+  await sql`
+    CREATE TABLE IF NOT EXISTS public.nb_urgent_claims (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      thread_id uuid NOT NULL REFERENCES public.nb_urgent_threads(id) ON DELETE CASCADE,
+      trigger_message_id bigint NOT NULL,
+      worker_id text NOT NULL DEFAULT '',
+      claim_token text NOT NULL UNIQUE,
+      expires_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (thread_id, trigger_message_id)
+    )`
 
   schemaReady = true
 }
