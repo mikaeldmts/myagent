@@ -5763,56 +5763,273 @@ details.endpoint[open] .docs-body {
 .ot-live-dots i:nth-child(2) { animation-delay: 0.16s; }
 .ot-live-dots i:nth-child(3) { animation-delay: 0.32s; }
 
-/* The processing card stays pinned at the bottom of the message list,
-   above the input bar, so the visitor always sees the running activity. */
+/* Public chat: the conversation lives on the page, with no fixed window
+   and no inner scrollbar. Every message and the agent activity card flow
+   in the document, so the text is always fully visible. */
 
-.overthinker-messages .overthinker-thinking {
+.ot-page {
+  padding: 22px 20px 180px;
+}
+
+.ot-page .ot-panel {
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  animation: none;
+}
+
+.ot-page .ot-body {
+  height: auto;
+  min-height: 0;
+}
+
+.ot-page .overthinker-header {
   position: sticky;
-  bottom: 0;
-  z-index: 6;
-  margin-top: auto;
-  padding: 11px 13px;
-  border-color: rgba(var(--agent-rgb), 0.5);
-  background:
-    linear-gradient(90deg, rgba(var(--agent-rgb), 0.22), rgba(var(--agent-rgb), 0.06) 65%),
-    rgba(8, 8, 8, 0.97);
-  box-shadow: 0 0 36px -10px rgba(var(--agent-rgb), 0.95), 0 -12px 24px -14px rgba(0, 0, 0, 0.95);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(4, 4, 4, 0.86);
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+}
+
+.ot-page .overthinker-messages {
+  flex: none;
+  min-height: clamp(300px, calc(100dvh - 340px), 720px);
+  overflow: visible;
+  scrollbar-gutter: auto;
+  touch-action: auto;
+  padding: 22px 2px 26px;
+  background: transparent;
+}
+
+.ot-page .overthinker-hero {
+  padding: 18px 8px 20px;
+  gap: 12px;
+}
+
+/* Agent activity: an inline card in the message flow, never over the text. */
+
+.ot-page .overthinker-thinking {
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-color: rgba(var(--agent-rgb), 0.4);
+  background: linear-gradient(90deg, rgba(var(--agent-rgb), 0.16), rgba(var(--agent-rgb), 0.03) 72%);
+  box-shadow: 0 0 30px -16px rgba(var(--agent-rgb), 0.9);
+}
+
+.ot-page .overthinker-thinking-mascot {
+  box-shadow: 0 0 14px -4px rgba(var(--agent-rgb), 0.8);
 }
 
 .overthinker-thinking-line {
+  flex-wrap: wrap;
   font-weight: 600;
   animation: mxThinkLabel 1.4s ease-in-out infinite;
 }
 
-.overthinker-thinking-mascot {
-  box-shadow: 0 0 14px -4px rgba(var(--agent-rgb), 0.8);
+.ot-page .overthinker-thinking-line {
+  font-size: 0.76rem;
+  color: color-mix(in srgb, var(--agent) 72%, #ffffff);
 }
 
-/* Reserve room below the chat so the floating companion never covers the
-   messages or the activity card on short and narrow screens. */
+/* Send bar: a terminal command line docked to the bottom of the page.
+   No box around the text; the prompt, glowing rule and keycap show where
+   to type and how to send. */
 
-.ot-panel {
-  height: clamp(300px, calc(100dvh - 240px), 720px);
+.ot-composer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  padding: 20px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(
+    to top,
+    rgba(3, 3, 3, 0.98) 42%,
+    rgba(3, 3, 3, 0.88) 72%,
+    rgba(3, 3, 3, 0)
+  );
+  pointer-events: none;
+}
+
+.ot-composer-inner {
+  pointer-events: auto;
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ot-composer-line {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 4px 0 10px;
+}
+
+.ot-composer-line::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(var(--agent-rgb, 52, 211, 153), 0.75), rgba(var(--agent-rgb, 52, 211, 153), 0.06) 82%, transparent);
+  box-shadow: 0 0 12px rgba(var(--agent-rgb, 52, 211, 153), 0.35);
+  transform-origin: left center;
+  transition: height 200ms ease, box-shadow 240ms ease;
+}
+
+.ot-composer:focus-within .ot-composer-line::after {
+  height: 2px;
+  box-shadow: 0 0 20px rgba(var(--agent-rgb, 52, 211, 153), 0.85), 0 -4px 22px rgba(var(--agent-rgb, 52, 211, 153), 0.22);
+}
+
+.ot-composer-prompt {
+  flex-shrink: 0;
+  padding-bottom: 11px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.62);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.ot-composer-prompt b {
+  font-weight: 600;
+  color: var(--agent, #34d399);
+}
+
+.ot-composer textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  max-height: 132px;
+  padding: 10px 2px 9px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  line-height: 1.45;
+  caret-color: var(--agent, #34d399);
+  resize: none;
+  outline: none;
+}
+
+.ot-composer textarea::placeholder {
+  color: rgba(255, 255, 255, 0.42);
+  font-family: var(--font-mono);
+}
+
+.ot-composer-send {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--agent-rgb, 52, 211, 153), 0.55);
+  background: linear-gradient(135deg, rgba(var(--agent-rgb, 52, 211, 153), 0.3), rgba(var(--agent-rgb, 52, 211, 153), 0.08));
+  color: #d1fae5;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 0 24px -10px rgba(var(--agent-rgb, 52, 211, 153), 0.9);
+  transition: transform 180ms ease, box-shadow 200ms ease, opacity 180ms ease;
+}
+
+.ot-composer-send .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.ot-composer-send:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 0 28px -6px rgba(var(--agent-rgb, 52, 211, 153), 0.95);
+}
+
+.ot-composer-send:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.ot-composer-send:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ot-composer-hint {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+/* The floating companion sits above the dock, away from the composer. */
+
+.ot-page .ot-companion {
+  left: auto;
+  right: 20px;
+  bottom: 112px;
 }
 
 @media (max-width: 860px) {
-  .ot-panel {
-    height: calc(100dvh - 220px);
-    min-height: 320px;
+  .ot-page {
+    padding: 14px 12px 168px;
   }
 }
 
 @media (max-width: 520px) {
-  .ot-panel {
-    height: calc(100dvh - 215px);
-    min-height: 300px;
+  .ot-page {
+    padding: 12px 10px 164px;
+  }
+  .ot-composer {
+    padding: 16px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .ot-composer-prompt {
+    font-size: 0.66rem;
+    padding-bottom: 12px;
+  }
+  .ot-composer textarea {
+    font-size: 16px;
+    padding: 10px 2px 8px;
+  }
+  .ot-composer-key {
+    display: none;
+  }
+  .ot-composer-send {
+    width: 42px;
+    padding: 0;
+  }
+  .ot-page .ot-companion {
+    left: 10px;
+    right: auto;
+    bottom: 112px;
+    min-width: 0;
+    max-width: calc(100vw - 20px);
+    padding: 10px 40px 14px 10px;
   }
 }
 
-@media (max-height: 700px) {
-  .ot-panel {
-    min-height: 280px;
+@media (prefers-reduced-motion: reduce) {
+  .overthinker-thinking-line {
+    animation: none;
   }
 }

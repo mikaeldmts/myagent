@@ -72,6 +72,8 @@ const I18N = {
     inputPlaceholder: 'Escreva sua mensagem',
     inputAria: 'Mensagem para o Leak',
     sendAria: 'Enviar mensagem',
+    sendLabel: 'Enviar',
+    composerHint: 'Enter envia · Shift+Enter quebra linha',
     pausedTitle: 'Chat pausado',
     pausedDefault: 'O chat com o Leak está pausado no momento. Volte mais tarde.',
     greeting:
@@ -124,6 +126,8 @@ const I18N = {
     inputPlaceholder: 'Type your message',
     inputAria: 'Message to Leak',
     sendAria: 'Send message',
+    sendLabel: 'Send',
+    composerHint: 'Enter sends · Shift+Enter adds a line',
     pausedTitle: 'Chat paused',
     pausedDefault: 'The chat with Leak is paused right now. Come back later.',
     greeting:
@@ -268,6 +272,8 @@ function paintAgentHeader() {
   wrap.dataset.agent = key
   wrap.dataset.state = agentState
   wrap.innerHTML = agentHeaderHTML(key, agentState)
+  const composer = document.querySelector('#ot-form')
+  if (composer) composer.dataset.agent = key
 }
 
 /* What the active agent is doing now: working, waiting for Mikael, or idle. */
@@ -3076,15 +3082,34 @@ function paintChat() {
   syncAgentPresence()
   if (!hasUser) {
     list.scrollTop = 0
+    if (list.closest('.ot-page')) window.scrollTo(0, 0)
+    return
+  }
+  scrollChatToEnd()
+  // Scroll again after the layout settles, so the latest activity stays in view.
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      if (list.isConnected) scrollChatToEnd()
+    })
+  }
+}
+
+/* The public chat scrolls with the page; the admin ticket scrolls in its own box. */
+function scrollChatToEnd() {
+  const list = document.querySelector('#ot-messages')
+  if (!list) return
+  if (list.closest('.ot-page')) {
+    window.scrollTo(0, document.documentElement.scrollHeight)
     return
   }
   list.scrollTop = list.scrollHeight
-  // Scroll again after the layout settles, so the activity card stays in view.
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(() => {
-      if (list.isConnected) list.scrollTop = list.scrollHeight
-    })
+}
+
+function chatNearEnd(list) {
+  if (list.closest('.ot-page')) {
+    return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 180
   }
+  return list.scrollHeight - list.scrollTop - list.clientHeight < 120
 }
 
 function startTyping(index) {
@@ -3114,8 +3139,8 @@ function startTyping(index) {
     }
     state.chatTyping.shown = full.slice(0, pos)
     node.textContent = state.chatTyping.shown
-    if (list && list.scrollHeight - list.scrollTop - list.clientHeight < 120) {
-      list.scrollTop = list.scrollHeight
+    if (list && chatNearEnd(list)) {
+      scrollChatToEnd()
     }
     if (pos >= full.length) {
       stopTyping()
@@ -3295,9 +3320,15 @@ function chatPageHTML() {
           ${state.chatEnabled
             ? `<div class="overthinker-messages" id="ot-messages"></div>
           <p class="ot-sr" id="ot-status" role="status" aria-live="polite"></p>
-          <form class="overthinker-input-bar" id="ot-form">
-            <textarea id="ot-input" rows="1" maxlength="800" placeholder="${esc(t('inputPlaceholder'))}" aria-label="${esc(t('inputAria'))}"></textarea>
-            <button type="submit" class="overthinker-send-btn" id="ot-send" aria-label="${esc(t('sendAria'))}">${icon('up')}</button>
+          <form class="ot-composer" id="ot-form" data-agent="${activeAgentKey()}">
+            <div class="ot-composer-inner">
+              <div class="ot-composer-line">
+                <span class="ot-composer-prompt" aria-hidden="true"><b>visitor</b>@nb:~$</span>
+                <textarea id="ot-input" rows="1" maxlength="800" placeholder="${esc(t('inputPlaceholder'))}" aria-label="${esc(t('inputAria'))}"></textarea>
+                <button type="submit" class="ot-composer-send" id="ot-send" aria-label="${esc(t('sendAria'))}"><span class="ot-composer-key">${esc(t('sendLabel'))}</span>${icon('up')}</button>
+              </div>
+              <p class="ot-composer-hint">${esc(t('composerHint'))}</p>
+            </div>
           </form>`
             : `<div class="overthinker-paused" role="alert">
             <span class="overthinker-paused-icon">${icon('lock')}</span>
@@ -3490,8 +3521,7 @@ async function pollUrgentOnce() {
         announce(lastText)
       }
       paintChat()
-      const list = document.querySelector('#ot-messages')
-      if (list) list.scrollTop = list.scrollHeight
+      scrollChatToEnd()
     } else if (snapshot() !== before) {
       paintChat()
     }
