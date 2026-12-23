@@ -26,10 +26,6 @@ Os dois mascotes são robôs redondos desenhados em SVG próprio, inspirados nos
 
 O projeto se chama **Leak** (antes "Overthinker", "NB Professional" / "nb"). As URLs da API (`/api/v1`, `/api/admin`), os métodos, os status e o formato JSON não mudaram. No banco, as tabelas continuam com o prefixo `nb_`; as anotações e atividades antigas com origem `overthinker` continuam válidas, e os novos registros usam a origem `leak`.
 
-## Ligação com o portfólio
-
-O botão **visite meu portfólio**, no topo do chat público, abre <https://datazeromi.vercel.app/> em outra aba. Esse é o site do repositório `mikaeldmts/dashboard`. O dashboard já tem links de volta para o Leak: no portal de boas-vindas e no menu, como "Overthinker (myagent)", para <https://myagent-mikael.vercel.app/>.
-
 ## Limite de funções na Vercel (plano Hobby)
 
 O plano Hobby da Vercel aceita no máximo **12 Serverless Functions** por deploy. Cada arquivo `.js` dentro de `api/`, fora de `api/_lib/`, vira uma função.

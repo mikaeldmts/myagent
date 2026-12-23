@@ -2532,34 +2532,6 @@ details.endpoint {
   min-width: 0;
 }
 
-.ot-portfolio-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  padding: 0;
-  border-radius: 999px;
-  border: 1px solid rgba(52, 211, 153, 0.4);
-  background: rgba(52, 211, 153, 0.1);
-  color: #a7f3d0;
-  text-decoration: none;
-  transition: color 180ms ease, border-color 180ms ease, background 180ms ease;
-}
-
-.ot-portfolio-link .icon {
-  width: 16px;
-  height: 16px;
-}
-
-.ot-portfolio-link:hover,
-.ot-portfolio-link:focus-visible {
-  color: #f0f0f0;
-  border-color: rgba(52, 211, 153, 0.75);
-  background: rgba(52, 211, 153, 0.18);
-}
-
 /* Seletor de idioma PT/EN ----------------------------------------- */
 
 .ot-lang-switch {
@@ -4475,8 +4447,6 @@ details.endpoint {
 
 @media (max-width: 520px) {
   .ot-rail-right { gap: 6px; }
-  .ot-portfolio-link { width: 30px; height: 30px; }
-  .ot-portfolio-link .icon { width: 14px; height: 14px; }
   .ot-lang-switch button { padding: 4px 7px; font-size: 0.56rem; }
   .ot-rail-text small { display: none; }
   .overthinker-input-bar textarea { font-size: 16px; }

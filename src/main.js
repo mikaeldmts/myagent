@@ -65,7 +65,6 @@ const I18N = {
     ogDescription:
       'Fique à vontade para falar com o meu agente: deixe um recado, peça um agendamento ou proponha uma entrevista.',
     locale: 'pt_BR',
-    portfolio: 'visite meu portfólio',
     chatAria: 'Chat com o Leak',
     panelSub: 'agente pessoal e social do Mikael',
     muzaSub: 'segundo Mikael · ecossistema automatizado',
@@ -118,7 +117,6 @@ const I18N = {
     ogDescription:
       'Feel free to talk to my agent: leave a message, ask for a meeting or propose an interview.',
     locale: 'en_US',
-    portfolio: 'visit my portfolio',
     chatAria: 'Chat with Leak',
     panelSub: "Mikael's personal and social agent",
     muzaSub: "second Mikael · automated ecosystem",
@@ -3176,7 +3174,6 @@ function chatPageHTML() {
       <header class="ot-rail">
         <div class="ot-rail-right">
           ${langSwitchHTML()}
-          <a class="ot-portfolio-link" href="https://datazeromi.vercel.app/" target="_blank" rel="noopener noreferrer" title="${esc(t('portfolio'))}" aria-label="${esc(t('portfolio'))}">${icon('home')}</a>
         </div>
       </header>
       ${state.notice ? `<p class="form-success ot-notice">${esc(state.notice)}</p>` : ''}
