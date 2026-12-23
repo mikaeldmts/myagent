@@ -68,7 +68,7 @@ const I18N = {
     portfolio: 'visite meu portfólio',
     chatAria: 'Chat com o Leak',
     panelSub: 'agente pessoal e social do Mikael',
-    muzaSub: 'agente-secretária do Mikael · triagem',
+    muzaSub: 'segundo Mikael · ecossistema automatizado',
     reset: 'Reiniciar conversa',
     inputPlaceholder: 'Escreva sua mensagem',
     inputAria: 'Mensagem para o Leak',
@@ -76,26 +76,33 @@ const I18N = {
     pausedTitle: 'Chat pausado',
     pausedDefault: 'O chat com o Leak está pausado no momento. Volte mais tarde.',
     greeting:
-      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Se não for muito urgente, fala aqui mesmo, o Leak vai registrar o seu recado pra mim. Mas se precisar me chamar, digita /carcosa, que a Muza, minha agente-secretária, vai falar com você e me acionar pra que eu venha te responder pessoalmente se for necessário.',
+      'Oi! Eu sou o Leak, o agente deste site. Fique à vontade para deixar um recado, pedir um agendamento ou propor uma entrevista. Para casos urgentes, digite /carcosa para abrir um ticket: eu continuo à frente da conversa e só chamo a Muza com o comando @muza quando o assunto é específico e complexo. A Muza só é requisitada em assuntos complexos, que exigem raciocínio mais alto, e por isso responde mais devagar: ela controla todo o ecossistema automatizado do Mikael — trabalho, estudos, saúde, finanças, robôs físicos e virtuais — e é um segundo Mikael. Visitantes não podem digitar comandos além de /carcosa.',
     helloTitle: 'Olá, eu sou o Leak',
     heroSub:
-      'Oi! Esse é o meu agente pessoal. Ele me ajuda a manter a ordem na casa no dia a dia. Se não for muito urgente, fala aqui mesmo, o Leak vai registrar o seu recado pra mim. Mas se precisar me chamar, digita /carcosa, que a Muza, minha agente-secretária, vai falar com você e me acionar pra que eu venha te responder pessoalmente se for necessário.',
+      'Oi! Eu sou o Leak, o agente deste site. Fique à vontade para deixar um recado, pedir um agendamento ou propor uma entrevista. Para casos urgentes, digite /carcosa para abrir um ticket: eu continuo à frente da conversa e só chamo a Muza com o comando @muza quando o assunto é específico e complexo. A Muza só é requisitada em assuntos complexos, que exigem raciocínio mais alto, e por isso responde mais devagar: ela controla todo o ecossistema automatizado do Mikael — trabalho, estudos, saúde, finanças, robôs físicos e virtuais — e é um segundo Mikael. Visitantes não podem digitar comandos além de /carcosa.',
     badgeScheduled: 'Meu agente anotou o seu horário na agenda; eu respondo para confirmar',
     badgeRegistered: 'Meu agente registrou a sua mensagem; eu respondo pelo contato informado',
     thinking: 'processando sua mensagem',
-    muzaThinking: 'fazendo a triagem da sua mensagem',
+    muzaThinking: 'analisando o assunto complexo',
     taskLeak: 'executando sua tarefa',
-    taskMuza: 'fazendo a triagem',
-    waitMuza: 'aguardando o Mikael',
+    taskMuza: 'analisando o assunto complexo',
     taskDone: 'tarefa concluída',
     heroStatusIdle: 'disponível',
     companionAria: 'Agente em atividade',
     fallbackReply: 'Sem resposta agora. Tente de novo.',
     errorDefault: 'Não consegui falar com o Leak agora. Tente de novo.',
-    urgentPill: 'urgente · Muza',
-    urgentWaiting: 'aguardando a Muza responder',
-    triageLabel: 'triagem automática',
-    urgentClosed: 'O atendimento com a Muza foi encerrado. Pode continuar falando com o Leak.',
+    urgentPill: 'ticket urgente',
+    urgentWaiting: 'Muza acionada · aguardando resposta',
+    triageLabel: 'Leak',
+    urgentClosed: 'A conversa urgente foi encerrada automaticamente pelo Leak. Pode continuar falando com o Leak.',
+    leakEvaluating: 'lendo o contexto e avaliando a complexidade',
+    muzaAnalyzing: 'analisando o assunto · raciocínio mais lento',
+    waitMuza: 'Muza à frente · respondendo mais devagar',
+    waitingMikael: 'Muza chamou o Mikael · aguardando resposta',
+    noteLeak:
+      'Ticket aberto. Leak, o agente deste site, está à frente da conversa. A Muza só assume se o Leak acionar @muza, em assuntos específicos e complexos que exigem raciocínio mais alto — por isso ela responde mais devagar. A Muza controla todo o ecossistema automatizado do Mikael e é um segundo Mikael.',
+    noteMuza:
+      'Muza está à frente: segundo Mikael, controla todo o ecossistema automatizado (trabalho, estudos, saúde, finanças, robôs físicos e virtuais). Ela só é requisitada em assuntos específicos e complexos, que exigem raciocínio mais alto — por isso responde mais devagar.',
     tokenButton: 'Tenho um código de urgência',
     tokenPlaceholder: 'Código (ex.: ABCD-EFGH)',
     tokenSubmit: 'Retomar',
@@ -114,7 +121,7 @@ const I18N = {
     portfolio: 'visit my portfolio',
     chatAria: 'Chat with Leak',
     panelSub: "Mikael's personal and social agent",
-    muzaSub: "Mikael's secretary agent · triage",
+    muzaSub: "second Mikael · automated ecosystem",
     reset: 'Restart conversation',
     inputPlaceholder: 'Type your message',
     inputAria: 'Message to Leak',
@@ -122,26 +129,33 @@ const I18N = {
     pausedTitle: 'Chat paused',
     pausedDefault: 'The chat with Leak is paused right now. Come back later.',
     greeting:
-      "Hi! This is my personal agent. It helps me keep the house in order day to day. If it is not very urgent, just say it here; Leak will register your message for me. But if you need to call me, type /carcosa and Muza, my secretary agent, will talk to you and call me. I will reply to you in person if needed.",
+      "Hi! I am Leak, the agent of this site. Feel free to leave a message, ask for a meeting or propose an interview. For urgent cases, type /carcosa to open a ticket: I stay in front of the conversation and only call Muza with the @muza command when the matter is specific and complex. Muza is only called for complex matters that need higher reasoning, so she answers more slowly: she controls Mikael's whole automated ecosystem — work, studies, health, finances, physical and virtual robots — and she is a second Mikael. Visitors cannot type commands other than /carcosa.",
     helloTitle: 'Hi, I am Leak',
     heroSub:
-      "Hi! This is my personal agent. It helps me keep the house in order day to day. If it is not very urgent, just say it here; Leak will register your message for me. But if you need to call me, type /carcosa and Muza, my secretary agent, will talk to you and call me. I will reply to you in person if needed.",
+      "Hi! I am Leak, the agent of this site. Feel free to leave a message, ask for a meeting or propose an interview. For urgent cases, type /carcosa to open a ticket: I stay in front of the conversation and only call Muza with the @muza command when the matter is specific and complex. Muza is only called for complex matters that need higher reasoning, so she answers more slowly: she controls Mikael's whole automated ecosystem — work, studies, health, finances, physical and virtual robots — and she is a second Mikael. Visitors cannot type commands other than /carcosa.",
     badgeScheduled: 'My agent noted your time in the schedule; I will reply to confirm',
     badgeRegistered: 'My agent saved your message; I will reply through the contact you gave',
     thinking: 'processing your message',
-    muzaThinking: 'triaging your message',
+    muzaThinking: 'reviewing the complex matter',
     taskLeak: 'running your task',
-    taskMuza: 'doing the triage',
-    waitMuza: 'waiting for Mikael',
+    taskMuza: 'reviewing the complex matter',
     taskDone: 'task done',
     heroStatusIdle: 'available',
     companionAria: 'Agent at work',
     fallbackReply: 'No reply right now. Try again.',
     errorDefault: 'I could not talk to Leak now. Try again.',
-    urgentPill: 'urgent · Muza',
-    urgentWaiting: 'waiting for Muza to reply',
-    triageLabel: 'automatic triage',
-    urgentClosed: 'The chat with Muza is closed. You can keep talking to Leak.',
+    urgentPill: 'urgent ticket',
+    urgentWaiting: 'Muza called · waiting for reply',
+    triageLabel: 'Leak',
+    urgentClosed: 'The urgent chat was closed automatically by Leak. You can keep talking to Leak.',
+    leakEvaluating: 'reading the context and assessing complexity',
+    muzaAnalyzing: 'reviewing the matter · slower higher reasoning',
+    waitMuza: 'Muza in front · answering more slowly',
+    waitingMikael: 'Muza called Mikael · waiting for reply',
+    noteLeak:
+      'Ticket open. Leak, the agent of this site, stays in front of the conversation. Muza only takes over if Leak calls @muza, for specific and complex matters that need higher reasoning — that is why she answers more slowly. Muza controls Mikael\'s whole automated ecosystem and is a second Mikael.',
+    noteMuza:
+      'Muza is in front: a second Mikael, she controls the whole automated ecosystem (work, studies, health, finances, physical and virtual robots). She is only called for specific and complex matters that need higher reasoning — that is why she answers more slowly.',
     tokenButton: 'I have an urgent code',
     tokenPlaceholder: 'Code (e.g. ABCD-EFGH)',
     tokenSubmit: 'Resume',
@@ -205,12 +219,12 @@ function stopHeroMascot() {
   heroMountedState = ''
 }
 
-/* Leak stays in front during the /carcosa triage until Muza actually replies. */
+/* Leak is always the agent of this site. Muza only takes over when Leak calls @muza. */
 function activeAgentKey() {
-  return state.urgentActive && state.urgentMuzaReplied ? 'muza' : 'leak'
+  return state.urgentActive && state.urgentAgent === 'muza' ? 'muza' : 'leak'
 }
 
-/* Live hero mascot. The normal chat and triage show Leak; after Muza replies, Muza. */
+/* Live hero mascot. The normal chat and ticket show the active agent of the conversation. */
 function mountHeroMascot() {
   const host = document.querySelector('#ot-hero-mascot')
   if (!host) {
@@ -218,7 +232,7 @@ function mountHeroMascot() {
     return
   }
   const key = activeAgentKey()
-  const avatarState = state.chatBusy ? 'working' : 'idle'
+  const avatarState = state.chatBusy || state.urgentBusy ? 'working' : 'idle'
   if (heroMountedKey === key && heroMountedState === avatarState && host.firstChild) return
   heroMountedKey = key
   heroMountedState = avatarState
@@ -241,7 +255,8 @@ function paintAgentHeader() {
   const wrap = document.querySelector('#ot-agent')
   if (!wrap) return
   const key = activeAgentKey()
-  const agentState = state.chatBusy ? 'working' : state.urgentActive ? 'waiting' : 'idle'
+  const busy = state.chatBusy || state.urgentBusy
+  const agentState = busy ? 'working' : state.urgentActive && (state.urgentNeedsMikael || state.urgentAgent === 'muza') ? 'waiting' : 'idle'
   wrap.dataset.agent = key
   wrap.dataset.state = agentState
   wrap.innerHTML = agentHeaderHTML(key, agentState)
@@ -250,12 +265,19 @@ function paintAgentHeader() {
 /* What the active agent is doing now: working, waiting for Mikael, or idle. */
 function agentPresenceInfo() {
   const key = activeAgentKey()
-  if (state.chatBusy) {
-    return { key, state: 'working', label: t(key === 'muza' ? 'taskMuza' : 'taskLeak'), visible: true }
+  if (state.chatBusy || state.urgentBusy) {
+    return {
+      key,
+      state: 'working',
+      label: t(key === 'muza' ? 'muzaAnalyzing' : 'leakEvaluating'),
+      visible: true,
+    }
   }
-  const last = state.chatMessages[state.chatMessages.length - 1]
-  if (state.urgentActive && !last?.fromMikael) {
-    return { key, state: 'waiting', label: t(key === 'muza' ? 'waitMuza' : 'urgentWaiting'), visible: true }
+  if (state.urgentActive && state.urgentNeedsMikael) {
+    return { key: 'muza', state: 'waiting', label: t('waitingMikael'), visible: true }
+  }
+  if (state.urgentActive && state.urgentAgent === 'muza') {
+    return { key: 'muza', state: 'waiting', label: t('waitMuza'), visible: true }
   }
   return { key, state: 'idle', label: t('heroStatusIdle'), visible: false }
 }
@@ -520,6 +542,9 @@ const state = {
   urgentActive: false,
   urgentSeen: 0,
   urgentMuzaReplied: false,
+  urgentAgent: 'leak',
+  urgentBusy: false,
+  urgentNeedsMikael: false,
   urgThreads: [],
   urgSelected: '',
   urgThread: null,
@@ -2006,7 +2031,7 @@ function apiDocsHTML() {
         {
           method: 'GET',
           path: '/urgent',
-          note: 'Lista só as conversas urgentes abertas com mensagem do visitante sem resposta da Muza. Mensagens automáticas (role assistente) não contam como resposta.',
+          note: 'Lista só as conversas urgentes abertas com mensagem do visitante sem resposta humana (mikael). Mensagens automáticas (leak, muza, sistema) não contam como resposta.',
           params: [
             ['—', '', 'Sem parâmetro. Devolve pending (até 50), pending_count e, em cada item, thread_id, last_visitor_message_at, unanswered_count e preview com os primeiros 200 caracteres da última mensagem do visitante.'],
           ],
@@ -2020,7 +2045,7 @@ function apiDocsHTML() {
           path: '/urgent?all=1',
           note: 'Lista todas as conversas urgentes abertas, respondidas ou não, pela última mensagem (mais recente primeiro, até 50).',
           params: [
-            ['all', '1', 'Opcional. Devolve threads e threads_count. Em cada item: thread_id, status, pending (true quando há mensagem do visitante sem resposta do Mikael; role assistente não conta), unanswered_count, last_message_at, last_message_role (visitor, mikael ou assistente) e preview com os primeiros 200 caracteres da última mensagem.'],
+            ['all', '1', 'Opcional. Devolve threads e threads_count. Em cada item: thread_id, status, pending (true quando há mensagem do visitante sem resposta humana mikael; leak, muza e sistema não contam), unanswered_count, last_message_at, last_message_role (visitor, mikael, leak, muza, assistente ou sistema) e preview com os primeiros 200 caracteres da última mensagem.'],
           ],
           examples: [
             `curl "${base}/urgent?all=1" ${auth}`,
@@ -2030,7 +2055,7 @@ function apiDocsHTML() {
         {
           method: 'GET',
           path: '/urgent?id=ID',
-          note: 'Lê as mensagens da conversa urgente (até 50, em ordem). Cada mensagem tem role visitor, mikael ou assistente (triagem automática).',
+          note: 'Lê as mensagens da conversa urgente (até 50, em ordem). Cada mensagem tem id, role (visitor, leak, muza, mikael, sistema ou assistente) e content.',
           params: [['id', 'uuid', 'Id da conversa (thread_id). Devolve thread { id, status } e messages [{ id, role, content, created_at }].']],
           examples: [`curl "${base}/urgent?id=ID" ${auth}`],
         },
@@ -2846,6 +2871,9 @@ function setLang(next) {
   state.urgentActive = false
   state.urgentSeen = 0
   state.urgentMuzaReplied = false
+  state.urgentAgent = 'leak'
+  state.urgentBusy = false
+  state.urgentNeedsMikael = false
   render()
   if (!state.chatEnabled) {
     loadChatStatus().then((changed) => {
@@ -2871,9 +2899,31 @@ function chatHeroHTML() {
 }
 
 function chatMsgHTML(message, index) {
+  const agentRole = message.agentRole || (message.fromMikael ? 'muza' : 'leak')
+  const mascotKey = agentRole === 'muza' || agentRole === 'mikael' ? 'muza' : 'leak'
+  // Agent handoff command typed in the chat: leak@nb:~$ @muza / muza@nb:~$ @leak
+  if (message.command) {
+    return `<div class="ot-cmd" data-agent="${mascotKey}" data-role="command">
+      <span class="ot-cmd-mascot">${mascotSVG(22, mascotKey, 'working')}</span>
+      <span class="ot-cmd-line">
+        <span class="ot-cmd-prompt"><b>${mascotKey}</b>@nb:~$</span>
+        <span class="ot-cmd-text">${esc(message.content)}</span>
+        <span class="ot-cmd-caret" aria-hidden="true"></span>
+      </span>
+    </div>`
+  }
+  if (message.systemNotice) {
+    return `<div class="ot-sys-note" role="note"><span class="ot-sys-dot" aria-hidden="true"></span>${esc(message.content)}</div>`
+  }
   const isBot = message.role === 'assistant'
   const fromAssistente = Boolean(message.fromAssistente)
-  const who = message.fromMikael ? 'mikael' : fromAssistente ? t('triageLabel') : isBot ? 'leak' : 'visitor'
+  const who = !isBot
+    ? 'visitor'
+    : agentRole === 'mikael'
+      ? 'mikael'
+      : agentRole === 'muza'
+        ? 'muza'
+        : t('triageLabel')
   const prompt = `<span class="ot-msg-prompt" aria-hidden="true"><b>${who}</b>@nb:~$</span>`
   let body
   if (isBot && state.chatTyping && state.chatTyping.index === index) {
@@ -2886,22 +2936,25 @@ function chatMsgHTML(message, index) {
   const badge = isBot && message.registered
     ? `      <span class="overthinker-tool-badge">${esc(message.scheduled ? t('badgeScheduled') : t('badgeRegistered'))}</span>`
     : ''
-  const cls = `overthinker-msg ${isBot ? 'assistant' : 'user'}${message.fromMikael ? ' mikael' : ''}${fromAssistente ? ' assistente' : ''}`
+  const agentCls = isBot ? (mascotKey === 'muza' ? ' muza' : ' leak') : ''
+  const cls = `overthinker-msg ${isBot ? 'assistant' : 'user'}${agentCls}${fromAssistente ? ' assistente' : ''}`
   if (!isBot) return `<div class="${cls}">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
-  const mascotKey = message.fromMikael ? 'muza' : 'leak'
   const typing = state.chatTyping && state.chatTyping.index === index
   const mascot = `<span class="ot-msg-mascot">${mascotSVG(26, mascotKey, typing ? 'working' : 'idle')}</span>`
-  return `<div class="${cls} has-mascot">${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div></div>`
+  return `<div class="${cls} has-mascot" data-agent="${mascotKey}">${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div></div>`
 }
 
 function chatHistoryHTML() {
   const hasUser = state.chatMessages.some((item) => item.role === 'user')
   if (!hasUser) return chatHeroHTML()
   const busyAgent = activeAgentKey()
-  const busyLabel = busyAgent === 'muza' ? t('muzaThinking') : t('thinking')
+  const busy = state.chatBusy || state.urgentBusy
+  const busyLabel = busyAgent === 'muza' ? t('muzaAnalyzing') : t('leakEvaluating')
+  const waitingMuza = state.urgentActive && !busy && (state.urgentNeedsMikael || state.urgentAgent === 'muza')
+  const waitingLabel = state.urgentNeedsMikael ? t('waitingMikael') : t('waitMuza')
   return [
     ...state.chatMessages.map((message, index) => chatMsgHTML(message, index)),
-    state.chatBusy
+    busy
       ? `<div class="overthinker-thinking" data-agent="${busyAgent}">
           <span class="overthinker-thinking-mascot">${mascotSVG(26, busyAgent, 'working')}</span>
           <div class="overthinker-thinking-body">
@@ -2913,20 +2966,19 @@ function chatHistoryHTML() {
             </span>
           </div>
         </div>`
-      : '',
-    state.urgentActive && !state.chatBusy && !state.chatMessages[state.chatMessages.length - 1]?.fromMikael
-      ? `<div class="overthinker-thinking" data-agent="${busyAgent}">
-          <span class="overthinker-thinking-mascot">${mascotSVG(26, busyAgent, 'waiting')}</span>
+      : waitingMuza
+        ? `<div class="overthinker-thinking" data-agent="muza">
+          <span class="overthinker-thinking-mascot">${mascotSVG(26, 'muza', 'waiting')}</span>
           <div class="overthinker-thinking-body">
-            <span class="ot-msg-prompt" aria-hidden="true"><b>${busyAgent}</b>@nb:~$</span>
+            <span class="ot-msg-prompt" aria-hidden="true"><b>muza</b>@nb:~$</span>
             <span class="overthinker-thinking-line">
               <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-              <span>${esc(busyAgent === 'muza' ? t('waitMuza') : t('urgentWaiting'))}</span>
+              <span>${esc(waitingLabel)}</span>
               <span class="ot-type-caret" aria-hidden="true"></span>
             </span>
           </div>
         </div>`
-      : '',
+        : '',
     state.chatError ? `<div class="overthinker-error" role="alert">${esc(state.chatError)}</div>` : '',
   ].join('')
 }
@@ -2934,6 +2986,22 @@ function chatHistoryHTML() {
 function announce(text) {
   const node = document.querySelector('#ot-status')
   if (node) node.textContent = String(text || '').slice(0, 600)
+}
+
+function paintAgentNote() {
+  const note = document.querySelector('#ot-agent-note')
+  if (!note) return
+  if (!state.urgentActive) {
+    note.hidden = true
+    note.innerHTML = ''
+    return
+  }
+  const agent = activeAgentKey()
+  const busy = state.chatBusy || state.urgentBusy
+  const stateName = busy ? 'working' : agent === 'muza' ? 'waiting' : 'idle'
+  note.hidden = false
+  note.dataset.agent = agent
+  note.innerHTML = `<span class="ot-agent-note-mascot">${mascotSVG(22, agent, stateName)}</span><span>${esc(agent === 'muza' ? t('noteMuza') : t('noteLeak'))}</span>`
 }
 
 function paintChat() {
@@ -2946,6 +3014,7 @@ function paintChat() {
   const pill = document.querySelector('#ot-urgent-pill')
   if (pill) pill.hidden = !state.urgentActive
   paintAgentHeader()
+  paintAgentNote()
   mountHeroMascot()
   syncAgentPresence()
   list.scrollTop = hasUser ? list.scrollHeight : 0
@@ -3024,17 +3093,24 @@ async function sendVisitor(question) {
     })
     const reply = String(data.reply || '')
     const messageId = Number(data.message_id) || 0
+    const agentRole = data.agentRole || data.agent || (data.assistente ? 'leak' : 'leak')
     if (data.token) saveUrgentToken(data.token)
     if (data.urgent) {
-      state.urgentActive = true
+      state.urgentActive = !data.closed
+      state.urgentAgent = data.active_agent === 'muza' ? 'muza' : 'leak'
+      state.urgentBusy = Boolean(data.waiting) && !reply && !data.closed
+      state.urgentNeedsMikael = Boolean(data.needs_mikael)
       if (data.activated) state.urgentMuzaReplied = false
       if (data.muza_replied) state.urgentMuzaReplied = true
       if (messageId > state.urgentSeen) state.urgentSeen = messageId
     }
+    let replyIndex = -1
     if (reply) {
+      replyIndex = state.chatMessages.length
       state.chatMessages.push({
         role: 'assistant',
         content: reply,
+        agentRole,
         registered: Boolean(data.registered),
         scheduled: Boolean(data.scheduled),
         fromAssistente: Boolean(data.assistente),
@@ -3043,18 +3119,29 @@ async function sendVisitor(question) {
     } else if (!data.urgent) {
       state.chatMessages.push({ role: 'assistant', content: t('fallbackReply') })
     }
+    // Command typed by the agent in the chat: @muza (Leak calls Muza) or @leak (Muza returns).
+    if (data.command) {
+      state.chatMessages.push({ role: 'assistant', content: data.command, command: true, agentRole })
+    }
+    if (data.closed) {
+      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true })
+      state.urgentActive = false
+      state.urgentAgent = 'leak'
+      state.urgentBusy = false
+      state.urgentNeedsMikael = false
+    }
     saveChatMessages()
     state.chatBusy = false
     markAgentDone(activeAgentKey())
     const liveButton = document.querySelector('#ot-send')
     if (liveButton) liveButton.disabled = false
     announce(reply || '')
-    if (reply) {
-      startTyping(state.chatMessages.length - 1)
+    if (reply && replyIndex >= 0) {
+      startTyping(replyIndex)
     } else {
       paintChat()
     }
-    if (data.urgent) pollUrgentOnce()
+    if (data.urgent && !data.closed) pollUrgentOnce()
   } catch (err) {
     state.chatBusy = false
     if (err && err.status === 423 && err.data && err.data.paused) {
@@ -3103,6 +3190,7 @@ function chatPageHTML() {
               <button type="button" class="overthinker-icon-btn" id="ot-reset" title="${esc(t('reset'))}" aria-label="${esc(t('reset'))}" hidden>${icon('refresh')}</button>
             </div>
           </header>
+          <div class="ot-agent-note" id="ot-agent-note" hidden></div>
           <div class="ot-token-wrap" id="ot-token-wrap" hidden>
             <form class="ot-token-bar" id="ot-token-form">
               <input id="ot-token-input" type="text" maxlength="12" placeholder="${esc(t('tokenPlaceholder'))}" aria-label="${esc(t('tokenPlaceholder'))}" autocomplete="off" spellcheck="false" />
@@ -3173,6 +3261,9 @@ function bindChatPage() {
       state.urgentActive = false
       state.urgentSeen = 0
       state.urgentMuzaReplied = false
+      state.urgentAgent = 'leak'
+      state.urgentBusy = false
+      state.urgentNeedsMikael = false
       clearUrgentToken()
       newConversationId()
       saveChatMessages()
@@ -3243,47 +3334,67 @@ async function pollUrgentOnce() {
     )
     const urgent = data && data.urgent
     if (!urgent) return
+    const snapshot = () =>
+      `${state.urgentActive}|${state.urgentAgent}|${state.urgentBusy}|${state.urgentNeedsMikael}|${state.urgentMuzaReplied}`
+    const before = snapshot()
     const wasActive = state.urgentActive
-    const wasMuzaReplied = state.urgentMuzaReplied
     if (urgent.active) state.urgentActive = true
+    state.urgentAgent = urgent.active_agent === 'muza' ? 'muza' : 'leak'
+    state.urgentNeedsMikael = Boolean(urgent.needs_mikael)
+    state.urgentBusy = Boolean(urgent.agent_busy) && Boolean(urgent.active)
+    if (typeof urgent.muza_replied === 'boolean') state.urgentMuzaReplied = Boolean(urgent.muza_replied)
     let added = false
     let lastText = ''
-    let gotMikael = false
+    let lastAgent = ''
     for (const msg of urgent.messages || []) {
       const id = Number(msg.id) || 0
       if (id > state.urgentSeen) state.urgentSeen = id
-      if (!id || (msg.role !== 'mikael' && msg.role !== 'assistente')) continue
+      if (!id || msg.role === 'visitor') continue
       if (state.chatMessages.some((item) => item.urgentId === id)) continue
-      lastText = String(msg.content || '')
-      if (msg.role === 'mikael') {
-        gotMikael = true
-        state.urgentMuzaReplied = true
-        state.chatMessages.push({ role: 'assistant', content: lastText, fromMikael: true, urgentId: id })
+      const content = String(msg.content || '')
+      if (!content) continue
+      const agentRole = msg.role === 'muza' || msg.role === 'mikael' ? msg.role : 'leak'
+      if (msg.kind === 'comando') {
+        state.chatMessages.push({ role: 'assistant', content, command: true, agentRole, urgentId: id })
+      } else if (msg.role === 'sistema' || msg.kind === 'aviso') {
+        state.chatMessages.push({ role: 'assistant', content, systemNotice: true, urgentId: id })
       } else {
-        state.chatMessages.push({ role: 'assistant', content: lastText, fromAssistente: true, urgentId: id })
+        state.chatMessages.push({
+          role: 'assistant',
+          content,
+          agentRole,
+          fromAssistente: msg.role === 'assistente' || undefined,
+          urgentId: id,
+        })
       }
+      lastText = content
+      lastAgent = agentRole
       added = true
-    }
-    if (urgent.active && typeof urgent.muza_replied === 'boolean') {
-      state.urgentMuzaReplied = Boolean(urgent.muza_replied) || gotMikael
     }
     if (!urgent.active && urgent.status === 'closed' && wasActive) {
       state.urgentActive = false
+      state.urgentAgent = 'leak'
+      state.urgentBusy = false
+      state.urgentNeedsMikael = false
       state.urgentMuzaReplied = false
-      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), urgentNotice: true })
+      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true })
       added = true
     }
-    if (urgent.status === 'none' && wasActive) state.urgentActive = false
+    if (urgent.status === 'none' && wasActive) {
+      state.urgentActive = false
+      state.urgentBusy = false
+      state.urgentAgent = 'leak'
+    }
     if (added) {
       saveChatMessages()
       if (lastText) {
-        markAgentDone(gotMikael ? 'muza' : activeAgentKey())
+        if (lastAgent) markAgentDone(lastAgent === 'mikael' || lastAgent === 'muza' ? 'muza' : 'leak')
         announce(lastText)
       }
       paintChat()
       const list = document.querySelector('#ot-messages')
       if (list) list.scrollTop = list.scrollHeight
-    } else if (state.urgentActive !== wasActive || state.urgentMuzaReplied !== wasMuzaReplied) {
+    } else if (snapshot() !== before) {
       paintChat()
     }
   } catch {
@@ -3314,22 +3425,37 @@ async function resumeUrgent(value) {
     const list = Array.isArray(data.messages) ? data.messages : []
     let seen = 0
     const mapped = list.map((msg) => {
-      if (msg.role === 'visitor') return { role: 'user', content: String(msg.content || '') }
+      const content = String(msg.content || '')
+      if (msg.role === 'visitor') return { role: 'user', content }
       const id = Number(msg.id) || 0
       if (id > seen) seen = id
-      if (msg.role === 'assistente') {
-        return { role: 'assistant', content: String(msg.content || ''), fromAssistente: true, urgentId: id || undefined }
+      const agentRole = msg.role === 'muza' || msg.role === 'mikael' ? msg.role : 'leak'
+      if (msg.kind === 'comando') {
+        return { role: 'assistant', content, command: true, agentRole, urgentId: id || undefined }
       }
-      return { role: 'assistant', content: String(msg.content || ''), fromMikael: true, urgentId: id || undefined }
+      if (msg.role === 'sistema' || msg.kind === 'aviso') {
+        return { role: 'assistant', content, systemNotice: true, urgentId: id || undefined }
+      }
+      return {
+        role: 'assistant',
+        content,
+        agentRole,
+        fromAssistente: msg.role === 'assistente' || undefined,
+        urgentId: id || undefined,
+      }
     })
     state.chatMessages = mapped.length ? mapped : [initialMessage()]
     state.urgentSeen = seen
     state.urgentActive = data.active === true || data.status === 'open'
     state.urgentMuzaReplied = Boolean(data.muza_replied)
+    state.urgentAgent = data.active_agent === 'muza' ? 'muza' : 'leak'
+    state.urgentNeedsMikael = Boolean(data.needs_mikael)
+    state.urgentBusy = false
     state.chatError = ''
     state.chatBusy = false
     if (!state.urgentActive) {
-      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), urgentNotice: true })
+      state.urgentAgent = 'leak'
+      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true })
     }
     saveChatMessages()
     const wrap = document.querySelector('#ot-token-wrap')
@@ -3537,13 +3663,15 @@ function paintUrgThreads() {
       const active = thread.id === state.urgSelected
       const preview = String(thread.last_content || '').replace(/\s+/g, ' ').slice(0, 90)
       const unread = thread.unread ? ` <span class="urg-unread">${thread.unread}</span>` : ''
+      const agentTag = thread.active_agent === 'muza' ? 'Muza à frente' : 'Leak à frente'
+      const called = thread.needs_mikael ? ' · Mikael chamado' : ''
       return `<button type="button" class="urg-thread${active ? ' active' : ''}" data-urg-thread="${esc(thread.id)}"${active ? ' aria-current="true"' : ''}>
         <span class="urg-thread-top">
           <strong>${thread.lang === 'en' ? 'Inglês' : 'Português'}${unread}</strong>
           <span class="badge ${thread.status === 'open' ? 'ok' : 'neutral'}">${thread.status === 'open' ? 'Aberta' : 'Encerrada'}</span>
         </span>
         <p>${esc(preview || 'Sem mensagens')}</p>
-        <small>${esc(urgTime(thread.updated_at))}</small>
+        <small>${esc(agentTag + called)} · ${esc(urgTime(thread.updated_at))}</small>
       </button>`
     })
     .join('')
@@ -3607,13 +3735,14 @@ function paintUrgChat() {
   body.hidden = !show
   if (!show) return
   const open = !thread || thread.status === 'open'
-  const title = thread ? `Conversa urgente · ${thread.lang === 'en' ? 'inglês' : 'português'}` : 'Conversa urgente'
+  const frontKey = thread && thread.active_agent === 'muza' ? 'muza' : 'leak'
+  const title = thread ? `Ticket urgente · ${thread.lang === 'en' ? 'inglês' : 'português'}` : 'Ticket urgente'
   const meta = thread
-    ? `${urgTime(thread.created_at)} · ${String(thread.conversation_id || '').slice(0, 8)}`
+    ? `${urgTime(thread.created_at)} · ${frontKey === 'muza' ? 'Muza' : 'Leak'} à frente${thread.needs_mikael ? ' · Mikael chamado (@mikael)' : ''}`
     : 'carregando...'
   head.innerHTML = `
-    <div class="overthinker-brand">
-      <span class="ot-agent-mark" data-agent="muza">${mascotSVG(20, 'muza', open ? 'idle' : 'waiting')}</span>
+    <div class="overthinker-brand" data-agent="${frontKey}" data-state="${open ? 'idle' : 'waiting'}">
+      <span class="ot-agent-mark" data-agent="${frontKey}">${mascotSVG(20, frontKey, open ? 'idle' : 'waiting')}</span>
       <div class="overthinker-title-wrap">
         <h3>${esc(title)}</h3>
         <p>${esc(meta)}</p>
@@ -3628,20 +3757,29 @@ function paintUrgChat() {
     parts.push(`<div class="urg-context"><span class="ot-msg-prompt" aria-hidden="true"><b>contexto</b>@nb:~$</span>${esc(thread.context)}</div>`)
   }
   for (const msg of state.urgMessages) {
+    if (msg.kind === 'comando') {
+      const cmdAgent = msg.role === 'muza' || msg.role === 'mikael' ? 'muza' : 'leak'
+      parts.push(`<div class="ot-cmd" data-agent="${cmdAgent}">
+        <span class="ot-cmd-mascot">${mascotSVG(20, cmdAgent, 'idle')}</span>
+        <span class="ot-cmd-line"><span class="ot-cmd-prompt"><b>${cmdAgent}</b>@nb:~$</span> <span class="ot-cmd-text">${esc(msg.content)}</span></span>
+      </div>`)
+      continue
+    }
     const isMikael = msg.role === 'mikael'
-    const isAssistente = msg.role === 'assistente'
-    const who = isMikael ? 'mikael' : isAssistente ? 'triagem automática' : msg.role === 'visitor' ? 'visitante' : 'sistema'
+    const isMuza = msg.role === 'muza' || isMikael
+    const isLeak = msg.role === 'leak' || msg.role === 'assistente'
+    const who = isMikael ? 'mikael' : msg.role === 'muza' ? 'muza' : isLeak ? 'leak' : msg.role === 'visitor' ? 'visitante' : 'sistema'
     const prompt = `<span class="ot-msg-prompt" aria-hidden="true"><b>${who}</b>@nb:~$ <span class="urg-msg-time">${esc(urgTime(msg.created_at))}</span></span>`
-    const content = isMikael || isAssistente
+    const content = isMikael || isMuza || isLeak
       ? mdHTML(String(msg.content || ''))
       : `<p class="ot-type-line">${esc(String(msg.content || '')).replace(/\n/g, '<br>')}</p>`
-    const cls = isMikael ? 'assistant mikael' : isAssistente ? 'assistant assistente' : 'user'
+    const cls = isMuza ? 'assistant mikael' : isLeak ? 'assistant assistente' : 'user'
     if (msg.role === 'visitor') {
       parts.push(`<div class="overthinker-msg ${cls}">${prompt}<div class="ot-msg-body">${content}</div></div>`)
     } else {
-      const mascotKey = isMikael ? 'muza' : 'leak'
+      const mascotKey = isMuza ? 'muza' : 'leak'
       const mascot = `<span class="ot-msg-mascot">${mascotSVG(26, mascotKey, 'idle')}</span>`
-      parts.push(`<div class="overthinker-msg ${cls} has-mascot">${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${content}</div></div></div>`)
+      parts.push(`<div class="overthinker-msg ${cls} has-mascot" data-agent="${mascotKey}">${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${content}</div></div></div>`)
     }
   }
   if (!state.urgMessages.length) parts.push('<p class="hint">Sem mensagens ainda.</p>')

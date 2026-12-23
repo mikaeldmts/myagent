@@ -192,9 +192,10 @@ export default async function handler(req, res) {
         INSERT INTO public.nb_urgent_messages (thread_id, role, content)
         VALUES (${id}::uuid, 'mikael', ${content})
         RETURNING id, role, content, created_at`
+      // Mikael answered: clears the @mikael call so Muza can relay and hand back with @leak.
       await sql`
         UPDATE public.nb_urgent_threads
-        SET updated_at = now(), admin_seen_at = now()
+        SET updated_at = now(), admin_seen_at = now(), needs_mikael = false
         WHERE id = ${id}::uuid`
       return json(res, 201, { ok: true, message: messageView(created[0]) })
     }

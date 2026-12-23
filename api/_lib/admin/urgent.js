@@ -24,6 +24,8 @@ function threadView(row) {
     context: row.context || '',
     created_at: row.created_at,
     updated_at: row.updated_at,
+    active_agent: row.active_agent === 'muza' ? 'muza' : 'leak',
+    needs_mikael: Boolean(row.needs_mikael),
     last_content: row.last_content || '',
     last_role: row.last_role || '',
     unread: row.unread || 0,
@@ -34,6 +36,7 @@ function messageView(row) {
   return {
     id: Number(row.id),
     role: row.role,
+    kind: row.kind || null,
     content: row.content,
     created_at: row.created_at,
   }
@@ -52,13 +55,15 @@ export default async function handler(req, res) {
       const id = cleanId(searchParams(req).get('id'))
       if (id) {
         const rows = await sql`
-          SELECT id, conversation_id, lang, status, context, created_at, updated_at
+          SELECT id, conversation_id, lang, status, context, created_at, updated_at,
+            COALESCE(active_agent, 'leak') AS active_agent,
+            COALESCE(needs_mikael, false) AS needs_mikael
           FROM public.nb_urgent_threads
           WHERE id = ${id}::uuid
           LIMIT 1`
         if (!rows.length) return json(res, 404, { error: 'Conversa urgente não encontrada.' })
         const messages = await sql`
-          SELECT id, role, content, created_at
+          SELECT id, role, content, kind, created_at
           FROM public.nb_urgent_messages
           WHERE thread_id = ${id}::uuid
           ORDER BY id ASC
@@ -69,6 +74,8 @@ export default async function handler(req, res) {
 
       const threads = await sql`
         SELECT t.id, t.conversation_id, t.lang, t.status, t.context, t.created_at, t.updated_at,
+          COALESCE(t.active_agent, 'leak') AS active_agent,
+          COALESCE(t.needs_mikael, false) AS needs_mikael,
           (SELECT m.content FROM public.nb_urgent_messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) AS last_content,
           (SELECT m.role FROM public.nb_urgent_messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) AS last_role,
           (SELECT count(*)::int FROM public.nb_urgent_messages m
@@ -87,7 +94,8 @@ export default async function handler(req, res) {
       const action = String(body.action || '')
 
       const rows = await sql`
-        SELECT id, status FROM public.nb_urgent_threads WHERE id = ${id}::uuid LIMIT 1`
+        SELECT id, status, COALESCE(active_agent, 'leak') AS active_agent
+        FROM public.nb_urgent_threads WHERE id = ${id}::uuid LIMIT 1`
       if (!rows.length) return json(res, 404, { error: 'Conversa urgente não encontrada.' })
 
       if (action === 'reply') {
@@ -99,14 +107,20 @@ export default async function handler(req, res) {
         await sql`
           INSERT INTO public.nb_urgent_messages (thread_id, role, content)
           VALUES (${id}::uuid, 'mikael', ${content})`
-        await sql`UPDATE public.nb_urgent_threads SET updated_at = now(), admin_seen_at = now() WHERE id = ${id}::uuid`
+        // Mikael answered: Muza relays the reply and may return the chat to Leak with @leak.
+        await sql`
+          UPDATE public.nb_urgent_threads
+          SET updated_at = now(), admin_seen_at = now(), needs_mikael = false
+          WHERE id = ${id}::uuid`
         return json(res, 200, { ok: true })
       }
 
       if (action === 'close' || action === 'reopen') {
         const status = action === 'close' ? 'closed' : 'open'
         await sql`
-          UPDATE public.nb_urgent_threads SET status = ${status}, updated_at = now() WHERE id = ${id}::uuid`
+          UPDATE public.nb_urgent_threads
+          SET status = ${status}, needs_mikael = false, updated_at = now()
+          WHERE id = ${id}::uuid`
         return json(res, 200, { ok: true, status })
       }
 

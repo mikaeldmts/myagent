@@ -118,10 +118,18 @@ export async function ensureSchema() {
 
   // Short code the visitor uses to resume the urgent chat later.
   await sql`ALTER TABLE public.nb_urgent_threads ADD COLUMN IF NOT EXISTS token text`
-  // Last /carcosa activation message id; older Muza replies and triage answers are ignored.
+  // Last /carcosa activation message id; older replies and commands are ignored.
   await sql`
     ALTER TABLE public.nb_urgent_threads
     ADD COLUMN IF NOT EXISTS activated_after_id bigint NOT NULL DEFAULT 0`
+  // Agent in front of the conversation: Leak stays first and calls Muza with @muza.
+  await sql`
+    ALTER TABLE public.nb_urgent_threads
+    ADD COLUMN IF NOT EXISTS active_agent text NOT NULL DEFAULT 'leak'`
+  // True after Muza calls Mikael with @mikael, until Mikael replies.
+  await sql`
+    ALTER TABLE public.nb_urgent_threads
+    ADD COLUMN IF NOT EXISTS needs_mikael boolean NOT NULL DEFAULT false`
   await sql`
     CREATE UNIQUE INDEX IF NOT EXISTS nb_urgent_threads_token_idx
     ON public.nb_urgent_threads (token)
@@ -136,9 +144,9 @@ export async function ensureSchema() {
       created_at timestamptz NOT NULL DEFAULT now()
     )`
 
-  // 'triagem' (Groq) and 'acompanhamento' (Leak intervention after 1 minute) for role 'assistente'.
+  // 'agente' (agent reply), 'comando' (@muza, @leak, @mikael) and legacy 'triagem' / 'acompanhamento'.
   await sql`ALTER TABLE public.nb_urgent_messages ADD COLUMN IF NOT EXISTS kind text`
-  // Visitor message answered by an 'acompanhamento' notice, so each burst gets one notice.
+  // Legacy: visitor message answered by an 'acompanhamento' notice.
   await sql`ALTER TABLE public.nb_urgent_messages ADD COLUMN IF NOT EXISTS reply_to_id bigint`
   await sql`
     CREATE INDEX IF NOT EXISTS nb_urgent_messages_thread_idx

@@ -3564,6 +3564,173 @@ details.endpoint {
   color: #7dd3fc;
 }
 
+/* Leak (teal) and Muza (gold) replies, so it is clear who is talking. */
+.overthinker-msg.leak {
+  --agent: #34d399;
+  --agent-rgb: 52, 211, 153;
+  border-left-color: #34d399;
+  background: rgba(52, 211, 153, 0.055);
+}
+
+.overthinker-msg.leak .ot-msg-prompt b {
+  color: #34d399;
+}
+
+.overthinker-msg.muza {
+  --agent: #fbbf24;
+  --agent-rgb: 251, 191, 36;
+  border-left-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.07);
+}
+
+.overthinker-msg.muza .ot-msg-prompt b {
+  color: #fbbf24;
+}
+
+/* Agent commands typed in the chat: leak@nb:~$ @muza / muza@nb:~$ @leak */
+.ot-cmd {
+  --agent: #34d399;
+  --agent-rgb: 52, 211, 153;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px dashed rgba(var(--agent-rgb), 0.42);
+  background: linear-gradient(90deg, rgba(var(--agent-rgb), 0.13), rgba(var(--agent-rgb), 0.02) 70%);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--agent);
+  overflow: hidden;
+  animation: otCmdIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ot-cmd[data-agent="muza"] {
+  --agent: #fbbf24;
+  --agent-rgb: 251, 191, 36;
+}
+
+.ot-cmd-mascot {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 34%, rgba(var(--agent-rgb), 0.26), rgba(8, 8, 8, 0.92) 74%);
+  border: 1px solid rgba(var(--agent-rgb), 0.42);
+}
+
+.ot-cmd-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ot-cmd-prompt {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.ot-cmd-prompt b {
+  color: var(--agent);
+  font-weight: 600;
+}
+
+.ot-cmd-text {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--agent);
+  text-shadow: 0 0 12px rgba(var(--agent-rgb), 0.5);
+  animation: otCmdReveal 0.9s steps(8, end) both, otCmdGlow 1.8s ease-in-out 0.9s infinite;
+}
+
+.ot-cmd-caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  background: var(--agent);
+  animation: otCaretBlink 1.05s steps(2, end) infinite;
+}
+
+@keyframes otCmdIn {
+  from { opacity: 0; transform: translateX(-14px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes otCmdReveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes otCmdGlow {
+  0%, 100% { text-shadow: 0 0 10px rgba(var(--agent-rgb), 0.45); }
+  50% { text-shadow: 0 0 20px rgba(var(--agent-rgb), 0.95); }
+}
+
+/* Info bar that reinforces which agent is in front of the ticket. */
+.ot-agent-note {
+  --agent: #34d399;
+  --agent-rgb: 52, 211, 153;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-bottom: 1px solid rgba(var(--agent-rgb), 0.22);
+  background: linear-gradient(90deg, rgba(var(--agent-rgb), 0.1), rgba(var(--agent-rgb), 0.02) 70%);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  line-height: 1.5;
+  color: rgba(var(--agent-rgb), 0.95);
+  animation: otNoteIn 0.45s ease both;
+}
+
+.ot-agent-note[hidden] {
+  display: none;
+}
+
+.ot-agent-note[data-agent="muza"] {
+  --agent: #fbbf24;
+  --agent-rgb: 251, 191, 36;
+}
+
+.ot-agent-note-mascot {
+  flex-shrink: 0;
+  display: inline-flex;
+}
+
+@keyframes otNoteIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.ot-sys-note {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.ot-sys-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fbbf24;
+  box-shadow: 0 0 8px #fbbf24;
+  flex-shrink: 0;
+}
+
 .ot-msg-prompt {
   display: block;
   font-family: var(--font-mono);
@@ -3925,6 +4092,11 @@ details.endpoint {
 
 .overthinker-thinking[data-agent="muza"] .ot-msg-prompt b {
   color: #fbbf24;
+}
+
+/* Muza answers more slowly: her processing dots breathe slower. */
+.overthinker-thinking[data-agent="muza"] .overthinker-thinking-dots span {
+  animation-duration: 1.6s;
 }
 
 .overthinker-thinking-line {
@@ -4333,7 +4505,11 @@ details.endpoint {
   .ot-companion-avatar,
   .ot-companion-avatar::after,
   .ot-companion-dots span,
-  .ot-companion-bar i {
+  .ot-companion-bar i,
+  .ot-cmd,
+  .ot-cmd-text,
+  .ot-cmd-caret,
+  .ot-agent-note {
     animation: none !important;
   }
 }

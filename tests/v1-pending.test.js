@@ -23,7 +23,7 @@ test('pendência continua contando depois da resposta da Groq e sai quando a Muz
     CREATE TABLE nb_urgent_messages (id integer PRIMARY KEY, thread_id text, role text, content text, created_at text);
     INSERT INTO nb_urgent_threads VALUES ('thread-1', 'open', '2026-12-22T12:00:00Z', '2026-12-22T12:00:00Z');
     INSERT INTO nb_urgent_messages VALUES (1, 'thread-1', 'visitor', '/carcosa preciso de ajuda', '2026-12-22T12:00:00Z');
-    INSERT INTO nb_urgent_messages VALUES (2, 'thread-1', 'assistente', 'Qual é o seu nome?', '2026-12-22T12:00:05Z');
+    INSERT INTO nb_urgent_messages VALUES (2, 'thread-1', 'leak', 'Qual é o seu nome?', '2026-12-22T12:00:05Z');
   `)
 
   const sql = async (strings, ...values) => {
