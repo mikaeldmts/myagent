@@ -4681,3 +4681,743 @@ details.endpoint {
   white-space: nowrap;
   border: 0;
 }
+
+/* ============================================================
+   Motion layer — animations for the existing content
+   Entrances use `backwards` fill, so hover transforms and
+   default styles stay intact after the animation ends.
+   ============================================================ */
+
+/* ---------- Shared keyframes ---------- */
+
+@keyframes mxFadeIn {
+  from { opacity: 0; }
+}
+
+@keyframes mxFadeDown {
+  from { opacity: 0; transform: translateY(-10px); }
+}
+
+@keyframes mxRise {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+@keyframes mxCardIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.985); }
+}
+
+@keyframes mxItemIn {
+  from { opacity: 0; transform: translateX(-10px); }
+}
+
+@keyframes mxMsgIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+}
+
+@keyframes mxPopIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.94); }
+}
+
+@keyframes mxNavIn {
+  from { opacity: 0; transform: translateX(-12px); }
+}
+
+@keyframes mxSidebarIn {
+  from { opacity: 0; transform: translateX(-22px); }
+}
+
+@keyframes mxBarGrow {
+  from { transform: scaleX(0); }
+}
+
+@keyframes mxShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+@keyframes mxSheen {
+  from { transform: translateX(-160%) skewX(-16deg); }
+  to { transform: translateX(240%) skewX(-16deg); }
+}
+
+@keyframes mxShimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes mxMarkerIn {
+  from { transform: scaleY(0); opacity: 0; }
+}
+
+@keyframes mxMarkFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-1.6px) rotate(-4deg); }
+}
+
+@keyframes mxMarkGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(240, 240, 240, 0); }
+  50% { box-shadow: 0 0 16px -2px rgba(240, 240, 240, 0.35); }
+}
+
+@keyframes mxGlow {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.05) rotate(5deg); }
+}
+
+@keyframes mxBadgeGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+  50% { box-shadow: 0 0 12px -2px rgba(52, 211, 153, 0.5); }
+}
+
+@keyframes mxTickPop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@keyframes mxArrowUp {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-4px); }
+}
+
+@keyframes mxLobsterFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(-4deg); }
+}
+
+@keyframes mxAvatarBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes mxPausedPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.06); opacity: 0.75; }
+}
+
+@keyframes mxDotBlink {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+@keyframes mxHeroTile {
+  0%, 100% {
+    box-shadow: 0 0 64px -14px rgba(var(--agent-rgb), 0.75), inset 0 0 34px rgba(var(--agent-rgb), 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  50% {
+    box-shadow: 0 0 88px -10px rgba(var(--agent-rgb), 0.95), inset 0 0 42px rgba(var(--agent-rgb), 0.2),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+}
+
+@keyframes mxHeroTitle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.86; }
+}
+
+@keyframes mxThreadGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+  50% { box-shadow: 0 0 18px -4px rgba(251, 191, 36, 0.5); }
+}
+
+@keyframes mxUnreadPop {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
+@keyframes mxPillPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+  50% { box-shadow: 0 0 14px -2px rgba(251, 191, 36, 0.6); }
+}
+
+@keyframes mxAgentGlow {
+  0%, 100% {
+    box-shadow: 0 0 18px -5px rgba(var(--agent-rgb), 0.75), inset 0 0 10px rgba(var(--agent-rgb), 0.1);
+  }
+  50% {
+    box-shadow: 0 0 26px -3px rgba(var(--agent-rgb), 0.95), inset 0 0 14px rgba(var(--agent-rgb), 0.18);
+  }
+}
+
+/* ---------- Brand ---------- */
+
+.brand-mark svg {
+  animation: mxMarkFloat 5.4s ease-in-out infinite;
+}
+
+.brand-mark {
+  animation: mxMarkGlow 4.8s ease-in-out infinite;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 55%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+  transform: translateX(-160%) skewX(-16deg);
+}
+
+.btn:hover:not(:disabled)::after {
+  opacity: 1;
+  animation: mxSheen 0.75s ease;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+/* ---------- Shell ---------- */
+
+.sidebar {
+  animation: mxSidebarIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.nav-item {
+  animation: mxNavIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.nav .nav-item:nth-child(2) { animation-delay: 45ms; }
+.nav .nav-item:nth-child(3) { animation-delay: 90ms; }
+.nav .nav-item:nth-child(4) { animation-delay: 135ms; }
+.nav .nav-item:nth-child(5) { animation-delay: 180ms; }
+.nav .nav-item:nth-child(n + 6) { animation-delay: 225ms; }
+
+.nav-item .icon {
+  transition: transform 220ms ease, color var(--transition);
+}
+
+.nav-item:hover .icon {
+  transform: translateX(2px) scale(1.08);
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(240, 240, 240, 0.7);
+  animation: mxMarkerIn 0.28s ease backwards;
+}
+
+.nav-link .nav-ext {
+  transition: transform 200ms ease;
+}
+
+.nav-item:hover .nav-ext {
+  transform: translate(2px, -2px);
+}
+
+.user-chip {
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.user-chip:hover {
+  border-color: var(--line-hover);
+  background: var(--surface-1);
+}
+
+.topbar {
+  animation: mxFadeDown 0.45s ease backwards;
+}
+
+.topbar-title h1 {
+  animation: mxRise 0.5s cubic-bezier(0.22, 1, 0.36, 1) 60ms backwards;
+}
+
+.status {
+  animation: mxFadeIn 0.5s ease 130ms backwards;
+  transition: border-color var(--transition), transform 180ms ease;
+}
+
+.status:hover {
+  transform: translateY(-1px);
+  border-color: var(--line-hover);
+}
+
+/* ---------- View entrance (staggered) ---------- */
+
+.view > * {
+  animation: mxRise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.view > *:nth-child(2) { animation-delay: 60ms; }
+.view > *:nth-child(3) { animation-delay: 120ms; }
+.view > *:nth-child(4) { animation-delay: 180ms; }
+.view > *:nth-child(5) { animation-delay: 240ms; }
+.view > *:nth-child(n + 6) { animation-delay: 280ms; }
+
+.view > .stat-grid,
+.view > .dash-grid,
+.view > .cards,
+.view > .admin-grid {
+  animation: none;
+}
+
+.stat-grid > *,
+.dash-grid > *,
+.cards > *,
+.admin-grid > * {
+  animation: mxRise 0.52s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.stat-grid > *:nth-child(2),
+.dash-grid > *:nth-child(2),
+.cards > *:nth-child(2),
+.admin-grid > *:nth-child(2) { animation-delay: 60ms; }
+
+.stat-grid > *:nth-child(3),
+.dash-grid > *:nth-child(3),
+.cards > *:nth-child(3),
+.admin-grid > *:nth-child(3) { animation-delay: 120ms; }
+
+.stat-grid > *:nth-child(4),
+.dash-grid > *:nth-child(4),
+.cards > *:nth-child(4),
+.admin-grid > *:nth-child(4) { animation-delay: 180ms; }
+
+/* ---------- Hero, stats, panels, cards ---------- */
+
+.hero {
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.hero:hover {
+  border-color: var(--line-hover);
+}
+
+.hero-glow {
+  animation: mxGlow 6.5s ease-in-out infinite;
+}
+
+.stat {
+  transition: border-color var(--transition), background var(--transition), transform var(--transition),
+    box-shadow var(--transition);
+}
+
+.stat:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.stat-value {
+  animation: mxFadeIn 0.4s ease backwards;
+}
+
+.panel {
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.panel:hover {
+  border-color: var(--line-hover);
+  box-shadow: var(--shadow-lg);
+}
+
+.card {
+  transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+}
+
+.card-icon {
+  transition: transform 280ms cubic-bezier(0.3, 1.4, 0.4, 1), color var(--transition), background var(--transition);
+}
+
+.card:hover .card-icon {
+  transform: rotate(-7deg) scale(1.08);
+}
+
+.card-icon.accent {
+  animation: mxBadgeGlow 4.4s ease-in-out infinite;
+}
+
+.badge.ok {
+  animation: mxBadgeGlow 4.4s ease-in-out infinite;
+}
+
+.result {
+  animation: mxRise 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* ---------- Bars (dashboard) ---------- */
+
+.bar-row {
+  animation: mxFadeIn 0.4s ease backwards;
+  transition: color 180ms ease;
+}
+
+.bars .bar-row:nth-child(2) { animation-delay: 50ms; }
+.bars .bar-row:nth-child(3) { animation-delay: 100ms; }
+.bars .bar-row:nth-child(4) { animation-delay: 150ms; }
+.bars .bar-row:nth-child(5) { animation-delay: 200ms; }
+.bars .bar-row:nth-child(n + 6) { animation-delay: 240ms; }
+
+.bar-fill {
+  transform-origin: left center;
+  animation: mxBarGrow 0.85s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease, box-shadow 180ms ease;
+}
+
+.bar-row:hover .bar-fill {
+  filter: brightness(1.3);
+  box-shadow: 0 0 12px rgba(240, 240, 240, 0.5);
+}
+
+.bar-row:hover .bar-label {
+  color: var(--text);
+}
+
+/* ---------- Lists (activities, notes, attachments) ---------- */
+
+.admin-items li {
+  animation: mxItemIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: border-color var(--transition), background var(--transition), transform var(--transition);
+}
+
+.admin-items li:hover {
+  transform: translateX(2px);
+}
+
+.item-open strong {
+  transition: color var(--transition);
+}
+
+.tick {
+  transition: background 180ms ease, color 180ms ease, border-color 180ms ease, transform 160ms ease;
+}
+
+.tick:hover {
+  transform: scale(1.08);
+}
+
+.tick:active {
+  transform: scale(0.9);
+}
+
+.admin-items li.done .tick {
+  animation: mxTickPop 0.32s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.att-list li {
+  animation: mxItemIn 0.35s ease backwards;
+  transition: border-color var(--transition), transform var(--transition);
+}
+
+.att-list li:hover {
+  transform: translateX(2px);
+}
+
+.seg button:active {
+  transform: scale(0.96);
+}
+
+.seg button {
+  transition: background 180ms ease, color 180ms ease, border-color 180ms ease, transform 140ms ease;
+}
+
+.integration-list li {
+  transition: border-color var(--transition), transform var(--transition);
+}
+
+.integration-list li:hover {
+  transform: translateX(2px);
+}
+
+/* ---------- Forms, login, setup ---------- */
+
+.login-card > * {
+  animation: mxRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.login-card > *:nth-child(2) { animation-delay: 50ms; }
+.login-card > *:nth-child(3) { animation-delay: 90ms; }
+.login-card > *:nth-child(4) { animation-delay: 130ms; }
+.login-card > *:nth-child(5) { animation-delay: 170ms; }
+.login-card > *:nth-child(n + 6) { animation-delay: 210ms; }
+
+.form-error:not([hidden]) {
+  animation: mxShake 0.4s ease;
+}
+
+.form-success:not([hidden]) {
+  animation: mxRise 0.35s ease backwards;
+}
+
+.env-check li {
+  animation: mxFadeIn 0.4s ease backwards;
+}
+
+.setup-email {
+  animation: mxFadeIn 0.4s ease backwards;
+}
+
+.form-error,
+.form-success {
+  transition: opacity var(--transition);
+}
+
+/* ---------- Modal ---------- */
+
+.modal-backdrop {
+  animation: mxFadeIn 0.2s ease backwards;
+}
+
+.modal-card {
+  animation: mxPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* ---------- Groq assistant (corner mascot) ---------- */
+
+.mascot-wrap {
+  animation: mxFadeIn 0.4s ease backwards;
+}
+
+.mascot-btn .mascot-svg {
+  animation: mxLobsterFloat 3.8s ease-in-out infinite;
+}
+
+.mascot-btn:hover .mascot-svg {
+  animation-duration: 1.3s;
+}
+
+.mascot-chat {
+  transform-origin: 100% 100%;
+  animation: mxPopIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.mascot-avatar {
+  animation: mxAvatarBob 3.2s ease-in-out infinite;
+}
+
+.ai-msg {
+  animation: mxMsgIn 0.3s ease backwards;
+}
+
+.ai-msg.pending {
+  animation: mxFadeIn 0.25s ease backwards;
+}
+
+.chip {
+  transition: background 180ms ease, border-color 180ms ease, color 180ms ease, transform 150ms ease;
+}
+
+.chip:hover {
+  transform: translateY(-1px);
+}
+
+.chip:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.endpoint {
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.endpoint:hover {
+  border-color: var(--line-hover);
+  background: rgba(0, 0, 0, 0.66);
+}
+
+details.endpoint[open] .docs-body {
+  animation: mxFadeIn 0.28s ease;
+}
+
+/* ---------- Public chat page (Leak) ---------- */
+
+.ot-rail {
+  animation: mxFadeDown 0.45s ease backwards;
+}
+
+.ot-lang-switch button:active {
+  transform: scale(0.94);
+}
+
+.ot-panel {
+  animation: mxCardIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.overthinker-header {
+  animation: mxFadeDown 0.5s ease 80ms backwards;
+}
+
+.overthinker-brand[data-state="idle"] .ot-agent-mark {
+  animation: mxAgentGlow 4.2s ease-in-out infinite;
+}
+
+.overthinker-header-actions .overthinker-icon-btn {
+  transition: background 180ms ease, color 180ms ease, border-color 180ms ease, transform 150ms ease;
+}
+
+.overthinker-header-actions .overthinker-icon-btn:hover {
+  transform: translateY(-1px);
+}
+
+.overthinker-hero-mascot {
+  animation: mxHeroTile 5.2s ease-in-out infinite;
+}
+
+.overthinker-hero h2 {
+  animation: mxHeroTitle 4.4s ease-in-out infinite;
+}
+
+.overthinker-hero-sub {
+  animation: mxFadeIn 0.6s ease 150ms backwards;
+}
+
+.ot-hero-status {
+  animation: mxFadeIn 0.6s ease 300ms backwards;
+}
+
+.ot-urgent-pill:not([hidden]) {
+  animation: mxPillPulse 2.4s ease-in-out infinite;
+}
+
+/* Chat messages */
+
+.overthinker-msg.msg-enter {
+  animation: mxMsgIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.ot-sys-note {
+  animation: mxMsgIn 0.3s ease backwards;
+}
+
+.ot-sys-dot {
+  animation: mxDotBlink 1.8s ease-in-out infinite;
+}
+
+.overthinker-thinking {
+  position: relative;
+  overflow: hidden;
+  animation: mxFadeIn 0.3s ease backwards;
+}
+
+.overthinker-thinking::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(var(--agent-rgb), 0.14), transparent);
+  transform: translateX(-100%);
+  animation: mxShimmer 2s linear infinite;
+}
+
+.overthinker-error {
+  animation: mxShake 0.4s ease;
+}
+
+.overthinker-paused-icon {
+  animation: mxPausedPulse 2.8s ease-in-out infinite;
+}
+
+.overthinker-input-bar {
+  transition: box-shadow 220ms ease, background 220ms ease;
+}
+
+.overthinker-input-bar:focus-within {
+  box-shadow: inset 0 1px 0 rgba(52, 211, 153, 0.28);
+}
+
+.overthinker-send-btn:hover:not(:disabled) .icon {
+  animation: mxArrowUp 0.5s cubic-bezier(0.3, 1.5, 0.4, 1);
+}
+
+.overthinker-send-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+/* ---------- Urgent chat page (Muza) ---------- */
+
+.urg-top {
+  animation: mxFadeDown 0.45s ease backwards;
+}
+
+.urg-list-panel {
+  animation: mxCardIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.urg-chat-panel {
+  animation: mxCardIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 80ms backwards;
+}
+
+.urg-thread {
+  animation: mxItemIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.urg-thread:hover {
+  transform: translateX(2px);
+}
+
+.urg-thread.active {
+  animation: mxThreadGlow 2.6s ease-in-out infinite;
+}
+
+.urg-unread {
+  animation: mxUnreadPop 1.8s ease-in-out infinite;
+}
+
+.urg-empty {
+  animation: mxFadeIn 0.4s ease backwards;
+}
+
+.urg-empty .card-icon {
+  animation: mxAvatarBob 3.4s ease-in-out infinite;
+}
+
+#urg-chat-body {
+  animation: mxFadeIn 0.35s ease backwards;
+}
+
+#urg-chat-body .overthinker-header {
+  animation: mxFadeDown 0.35s ease backwards;
+}
+
+.urg-context {
+  animation: mxFadeIn 0.35s ease backwards;
+}
+
+.urg-chat-panel .overthinker-msg.msg-enter {
+  animation: mxMsgIn 0.35s ease backwards;
+}
+
+/* ---------- Reduced motion safety for the new hover effects ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:hover:not(:disabled),
+  .stat:hover,
+  .card:hover,
+  .panel:hover,
+  .nav-item:hover .icon,
+  .card:hover .card-icon,
+  .tick:hover,
+  .chip:hover,
+  .admin-items li:hover,
+  .att-list li:hover,
+  .integration-list li:hover,
+  .urg-thread:hover {
+    transform: none;
+  }
+}

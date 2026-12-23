@@ -200,6 +200,8 @@ function initialMessage() {
 }
 
 let chatTimer = null
+let paintedChatTotal = 0
+let paintedUrgTotal = 0
 let urgentTimer = null
 let urgListTimer = null
 let urgMsgTimer = null
@@ -641,6 +643,8 @@ function render() {
   stopUrgentAdminPolling()
   stopHeroMascot()
   stopCompanion()
+  paintedChatTotal = 0
+  paintedUrgTotal = 0
   if (!state.ready) {
     app.innerHTML = `<div class="boot"><span class="spinner"></span></div>`
     return
@@ -1109,10 +1113,32 @@ function bindShell() {
 const STATUS_LABEL = { aberta: 'Aberta', andamento: 'Em andamento', feita: 'Concluída' }
 
 function statCard(label, value, tone) {
+  const numeric = /^\d+$/.test(String(value))
   return `<div class="stat ${tone || ''}">
     <span class="stat-label">${esc(label)}</span>
-    <strong class="stat-value">${esc(value)}</strong>
+    <strong class="stat-value"${numeric ? ` data-count="${esc(value)}"` : ''}>${esc(value)}</strong>
   </div>`
+}
+
+/* Count up the dashboard numbers. Keeps the final value when motion is reduced. */
+function animateCounts(root) {
+  if (!root) return
+  const reduce =
+    typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  root.querySelectorAll('[data-count]').forEach((node) => {
+    const target = Number(node.dataset.count)
+    if (reduce || !Number.isFinite(target) || target <= 0) return
+    const duration = 700
+    const start = performance.now()
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / duration)
+      const eased = 1 - Math.pow(1 - t, 3)
+      node.textContent = String(Math.round(target * eased))
+      if (t < 1) requestAnimationFrame(tick)
+    }
+    node.textContent = '0'
+    requestAnimationFrame(tick)
+  })
 }
 
 function barRow(label, value, max) {
@@ -1212,6 +1238,7 @@ function renderDashboard() {
       statCard('Concluídas', String(activities.filter((item) => item.status === 'feita').length)),
       statCard('Atrasadas', String(late.length), late.length ? 'alert' : ''),
     ].join('')
+    animateCounts(stats)
   }
 
   const week = document.querySelector('#dash-week')
@@ -1251,7 +1278,7 @@ function renderDashboard() {
   const recent = document.querySelector('#dash-recent')
   if (recent) {
     recent.innerHTML = activities.length
-      ? `<ul class="admin-items">${activities.slice(0, 6).map(activityItemHTML).join('')}</ul>`
+      ? `<ul class="admin-items">${activities.slice(0, 6).map((item, index) => activityItemHTML(item, index)).join('')}</ul>`
       : '<p class="hint">Nenhuma atividade ainda.</p>'
   }
 }
@@ -1632,13 +1659,13 @@ function formatSize(bytes) {
   return `${(size / 1024 / 1024).toFixed(1)} MB`
 }
 
-function activityItemHTML(activity) {
+function activityItemHTML(activity, index = 0) {
   const done = activity.status === 'feita'
   const stamp = FMT_SHORT.format(new Date(activity.created_at))
   const due = activity.due_at ? ` · prazo ${FMT_NUM.format(new Date(activity.due_at))}` : ''
   const files = activity.attachments ? ` · ${activity.attachments} anexo(s)` : ''
 
-  return `<li class="${done ? 'done' : ''}">
+  return `<li class="${done ? 'done' : ''}" style="animation-delay:${Math.min(index, 12) * 35}ms">
     <button class="tick" data-toggle="${esc(activity.id)}" data-status="${done ? 'aberta' : 'feita'}" title="${done ? 'Reabrir' : 'Concluir'}" aria-label="${done ? 'Reabrir' : 'Concluir'}">${done ? '✓' : ''}</button>
     <button class="item-meta item-open" data-open="${esc(activity.id)}">
       <strong>${esc(activity.title)}</strong>
@@ -1655,7 +1682,7 @@ async function loadActivities(token) {
     state.activities = data.activities || []
     if (target) {
       target.innerHTML = state.activities.length
-        ? `<ul class="admin-items">${state.activities.map(activityItemHTML).join('')}</ul>`
+        ? `<ul class="admin-items">${state.activities.map((item, index) => activityItemHTML(item, index)).join('')}</ul>`
         : '<p class="hint">Nenhuma atividade ainda. O que o Meta Muse enviar vai aparecer aqui.</p>'
     }
     if (state.selected && !state.detailDirty) renderDetail()
@@ -2677,12 +2704,12 @@ function notasHTML() {
   </div>`
 }
 
-function noteItemHTML(note) {
+function noteItemHTML(note, index = 0) {
   const stamp = FMT_SHORT.format(new Date(note.updated_at || note.created_at))
   const full = String(note.body || '').replace(/\s+/g, ' ').trim()
   const preview = full.slice(0, 90)
   const more = full.length > 90 ? '…' : ''
-  return `<li>
+  return `<li style="animation-delay:${Math.min(index, 12) * 35}ms">
     <button class="item-meta item-open" data-open-note="${esc(note.id)}">
       <strong>${esc(note.title)}</strong>
       <small>${esc(stamp)}${preview ? ` · ${esc(preview)}${more}` : ''}</small>
@@ -2697,7 +2724,7 @@ async function loadNotes(token) {
     state.notes = data.notes || []
     if (target) {
       target.innerHTML = state.notes.length
-        ? `<ul class="admin-items">${state.notes.map(noteItemHTML).join('')}</ul>`
+        ? `<ul class="admin-items">${state.notes.map((note, index) => noteItemHTML(note, index)).join('')}</ul>`
         : '<p class="hint">Nenhuma anotação ainda. Escreva a primeira abaixo.</p>'
     }
     if (state.noteSelected && !state.noteDirty) renderNoteDetail()
@@ -2923,7 +2950,7 @@ function chatHeroHTML() {
   </div>`
 }
 
-function chatMsgHTML(message, index) {
+function chatMsgHTML(message, index, isNew = false) {
   const agentRole = message.agentRole || (message.fromMikael ? 'muza' : 'leak')
   const mascotKey = agentRole === 'muza' || agentRole === 'mikael' ? 'muza' : 'leak'
   // Agent handoff command typed in the chat: leak@nb:~$ @muza / muza@nb:~$ @leak
@@ -2944,8 +2971,9 @@ function chatMsgHTML(message, index) {
   const fromAssistente = Boolean(message.fromAssistente)
   const who = !isBot ? 'visitor' : agentRole === 'mikael' || agentRole === 'muza' ? 'muza' : t('triageLabel')
   const prompt = `<span class="ot-msg-prompt" aria-hidden="true"><b>${who}</b>@nb:~$</span>`
+  const typing = Boolean(state.chatTyping && state.chatTyping.index === index)
   let body
-  if (isBot && state.chatTyping && state.chatTyping.index === index) {
+  if (isBot && typing) {
     body = `<p class="ot-type-line"><span data-type="1">${esc(state.chatTyping.shown)}</span><span class="ot-type-caret" aria-hidden="true"></span></p>`
   } else if (isBot) {
     body = mdHTML(message.content)
@@ -2955,12 +2983,13 @@ function chatMsgHTML(message, index) {
   const badge = isBot && message.registered
     ? `      <span class="overthinker-tool-badge">${esc(message.scheduled ? t('badgeScheduled') : t('badgeRegistered'))}</span>`
     : ''
+  const enter = isNew && !typing ? ' msg-enter' : ''
+  const enterStyle = enter ? ` style="animation-delay:${Math.min(index, 8) * 35}ms"` : ''
   const agentCls = isBot ? (mascotKey === 'muza' ? ' muza' : ' leak') : ''
-  const cls = `overthinker-msg ${isBot ? 'assistant' : 'user'}${agentCls}${fromAssistente ? ' assistente' : ''}`
-  if (!isBot) return `<div class="${cls}">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
-  const typing = state.chatTyping && state.chatTyping.index === index
+  const cls = `overthinker-msg ${isBot ? 'assistant' : 'user'}${agentCls}${fromAssistente ? ' assistente' : ''}${enter}`
+  if (!isBot) return `<div class="${cls}"${enterStyle}>${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
   const mascot = `<span class="ot-msg-mascot">${mascotSVG(26, mascotKey, typing ? 'working' : 'idle')}</span>`
-  return `<div class="${cls} has-mascot" data-agent="${mascotKey}">${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div></div>`
+  return `<div class="${cls} has-mascot" data-agent="${mascotKey}"${enterStyle}>${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div></div>`
 }
 
 function chatHistoryHTML() {
@@ -2972,7 +3001,7 @@ function chatHistoryHTML() {
   const waitingMuza = state.urgentActive && !busy && (state.urgentNeedsMikael || state.urgentMuzaPending)
   const waitingLabel = state.urgentNeedsMikael ? t('waitingMikael') : t('waitMuza')
   return [
-    ...state.chatMessages.map((message, index) => chatMsgHTML(message, index)),
+    ...state.chatMessages.map((message, index) => chatMsgHTML(message, index, index >= paintedChatTotal)),
     busy
       ? `<div class="overthinker-thinking" data-agent="${busyAgent}">
           <span class="overthinker-thinking-mascot">${mascotSVG(26, busyAgent, 'working')}</span>
@@ -3027,6 +3056,7 @@ function paintChat() {
   const list = document.querySelector('#ot-messages')
   if (!list) return
   list.innerHTML = chatHistoryHTML()
+  paintedChatTotal = state.chatMessages.length
   const hasUser = state.chatMessages.some((item) => item.role === 'user')
   const reset = document.querySelector('#ot-reset')
   if (reset) reset.hidden = !hasUser
@@ -3710,13 +3740,13 @@ function paintUrgThreads() {
     return
   }
   box.innerHTML = threads
-    .map((thread) => {
+    .map((thread, index) => {
       const active = thread.id === state.urgSelected
       const preview = String(thread.last_content || '').replace(/\s+/g, ' ').slice(0, 90)
       const unread = thread.unread ? ` <span class="urg-unread">${thread.unread}</span>` : ''
       const agentTag = thread.active_agent === 'muza' ? 'Muza à frente' : 'Leak à frente'
       const called = thread.needs_mikael ? ' · Mikael chamado' : ''
-      return `<button type="button" class="urg-thread${active ? ' active' : ''}" data-urg-thread="${esc(thread.id)}"${active ? ' aria-current="true"' : ''}>
+      return `<button type="button" class="urg-thread${active ? ' active' : ''}" data-urg-thread="${esc(thread.id)}"${active ? ' aria-current="true"' : ''} style="animation-delay:${Math.min(index, 10) * 35}ms">
         <span class="urg-thread-top">
           <strong>${thread.lang === 'en' ? 'Inglês' : 'Português'}${unread}</strong>
           <span class="badge ${thread.status === 'open' ? 'ok' : 'neutral'}">${thread.status === 'open' ? 'Aberta' : 'Encerrada'}</span>
@@ -3732,6 +3762,7 @@ function selectUrgThread(id) {
   if (!id) return
   if (state.urgSelected !== id) {
     state.urgSelected = id
+    paintedUrgTotal = 0
     state.urgMessages = []
     state.urgThread = null
     state.urgMsgSig = ''
@@ -3807,14 +3838,16 @@ function paintUrgChat() {
   if (thread && thread.context) {
     parts.push(`<div class="urg-context"><span class="ot-msg-prompt" aria-hidden="true"><b>contexto</b>@nb:~$</span>${esc(thread.context)}</div>`)
   }
-  for (const msg of state.urgMessages) {
+  state.urgMessages.forEach((msg, index) => {
+    const enter = index >= paintedUrgTotal ? ' msg-enter' : ''
+    const enterStyle = enter ? ` style="animation-delay:${Math.min(index, 8) * 35}ms"` : ''
     if (msg.kind === 'comando') {
       const cmdAgent = msg.role === 'muza' || msg.role === 'mikael' ? 'muza' : 'leak'
       parts.push(`<div class="ot-cmd" data-agent="${cmdAgent}">
         <span class="ot-cmd-mascot">${mascotSVG(20, cmdAgent, 'idle')}</span>
         <span class="ot-cmd-line"><span class="ot-cmd-prompt"><b>${cmdAgent}</b>@nb:~$</span> <span class="ot-cmd-text">${esc(msg.content)}</span></span>
       </div>`)
-      continue
+      return
     }
     const isMikael = msg.role === 'mikael'
     const isMuza = msg.role === 'muza' || isMikael
@@ -3826,13 +3859,14 @@ function paintUrgChat() {
       : `<p class="ot-type-line">${esc(String(msg.content || '')).replace(/\n/g, '<br>')}</p>`
     const cls = isMuza ? 'assistant mikael' : isLeak ? 'assistant assistente' : 'user'
     if (msg.role === 'visitor') {
-      parts.push(`<div class="overthinker-msg ${cls}">${prompt}<div class="ot-msg-body">${content}</div></div>`)
+      parts.push(`<div class="overthinker-msg ${cls}${enter}"${enterStyle}>${prompt}<div class="ot-msg-body">${content}</div></div>`)
     } else {
       const mascotKey = isMuza ? 'muza' : 'leak'
       const mascot = `<span class="ot-msg-mascot">${mascotSVG(26, mascotKey, 'idle')}</span>`
-      parts.push(`<div class="overthinker-msg ${cls} has-mascot" data-agent="${mascotKey}">${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${content}</div></div></div>`)
+      parts.push(`<div class="overthinker-msg ${cls} has-mascot${enter}" data-agent="${mascotKey}"${enterStyle}>${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${content}</div></div></div>`)
     }
-  }
+  })
+  paintedUrgTotal = state.urgMessages.length
   if (!state.urgMessages.length) parts.push('<p class="hint">Sem mensagens ainda.</p>')
   if (state.urgError) parts.push(`<p class="form-error" role="alert">${esc(state.urgError)}</p>`)
   list.innerHTML = parts.join('')
