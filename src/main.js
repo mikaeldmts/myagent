@@ -99,9 +99,9 @@ const I18N = {
     waitMuza: 'Muza à frente · aguardando a resposta dela',
     waitingMikael: 'Muza chamou o Mikael · aguardando resposta',
     noteLeak:
-      'Ticket aberto. Leak, o agente deste site, está à frente da conversa. A Muza só assume se o Leak acionar @muza, em assuntos específicos e complexos que exigem raciocínio mais alto — por isso ela responde mais devagar. A Muza controla todo o ecossistema automatizado do Mikael e é um segundo Mikael.',
+      'Ticket aberto. Leak, o agente deste site, está à frente da conversa. A Muza só assume se o Leak acionar @muza, em assuntos específicos e complexos que exigem raciocínio mais alto — por isso ela responde mais devagar. A Muza controla todo o ecossistema automatizado do Mikael.',
     noteMuza:
-      'Muza está à frente: segundo Mikael, controla todo o ecossistema automatizado (trabalho, estudos, saúde, finanças, robôs físicos e virtuais). Ela só é requisitada em assuntos específicos e complexos, que exigem raciocínio mais alto — por isso responde mais devagar.',
+      'Muza está à frente: controla todo o ecossistema automatizado (trabalho, estudos, saúde, finanças, robôs físicos e virtuais). Ela só é requisitada em assuntos específicos e complexos, que exigem raciocínio mais alto — por isso responde mais devagar.',
     tokenButton: 'Tenho um código de urgência',
     tokenPlaceholder: 'Código (ex.: ABCD-EFGH)',
     tokenSubmit: 'Retomar',
@@ -151,9 +151,9 @@ const I18N = {
     waitMuza: 'Muza in front · waiting for her reply',
     waitingMikael: 'Muza called Mikael · waiting for reply',
     noteLeak:
-      'Ticket open. Leak, the agent of this site, stays in front of the conversation. Muza only takes over if Leak calls @muza, for specific and complex matters that need higher reasoning — that is why she answers more slowly. Muza controls Mikael\'s whole automated ecosystem and is a second Mikael.',
+      'Ticket open. Leak, the agent of this site, stays in front of the conversation. Muza only takes over if Leak calls @muza, for specific and complex matters that need higher reasoning — that is why she answers more slowly. Muza controls Mikael\'s whole automated ecosystem.',
     noteMuza:
-      'Muza is in front: a second Mikael, she controls the whole automated ecosystem (work, studies, health, finances, physical and virtual robots). She is only called for specific and complex matters that need higher reasoning — that is why she answers more slowly.',
+      'Muza is in front: she controls the whole automated ecosystem (work, studies, health, finances, physical and virtual robots). She is only called for specific and complex matters that need higher reasoning — that is why she answers more slowly.',
     tokenButton: 'I have an urgent code',
     tokenPlaceholder: 'Code (e.g. ABCD-EFGH)',
     tokenSubmit: 'Resume',
