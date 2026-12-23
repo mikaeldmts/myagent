@@ -3112,6 +3112,8 @@ async function sendVisitor(question) {
     })
     const reply = String(data.reply || '')
     const messageId = Number(data.message_id) || 0
+    const replyMessageId = Number(data.reply_message_id) || 0
+    const commandMessageId = Number(data.command_message_id) || 0
     const agentRole = data.agentRole || data.agent || (data.assistente ? 'leak' : 'leak')
     if (data.token) saveUrgentToken(data.token)
     if (data.urgent) {
@@ -3123,25 +3125,49 @@ async function sendVisitor(question) {
       if (data.activated) state.urgentMuzaReplied = false
       if (data.muza_replied) state.urgentMuzaReplied = true
       if (messageId > state.urgentSeen) state.urgentSeen = messageId
+      if (replyMessageId > state.urgentSeen) state.urgentSeen = replyMessageId
+      if (commandMessageId > state.urgentSeen) state.urgentSeen = commandMessageId
     }
+    // A poll that was already in flight can deliver these same messages first.
+    // Each bubble carries the id of its own row, so the reply and the command
+    // never show up twice.
+    const replyUrgentId = data.urgent ? replyMessageId || undefined : undefined
     let replyIndex = -1
     if (reply) {
-      replyIndex = state.chatMessages.length
-      state.chatMessages.push({
-        role: 'assistant',
-        content: reply,
-        agentRole,
-        registered: Boolean(data.registered),
-        scheduled: Boolean(data.scheduled),
-        fromAssistente: Boolean(data.assistente),
-        urgentId: messageId || undefined,
-      })
+      const existingReply = replyUrgentId
+        ? state.chatMessages.find((item) => item.urgentId === replyUrgentId && !item.command && !item.systemNotice)
+        : null
+      if (existingReply) {
+        if (data.activated) existingReply.content = reply
+        replyIndex = state.chatMessages.indexOf(existingReply)
+      } else {
+        replyIndex = state.chatMessages.length
+        state.chatMessages.push({
+          role: 'assistant',
+          content: reply,
+          agentRole,
+          registered: Boolean(data.registered),
+          scheduled: Boolean(data.scheduled),
+          fromAssistente: Boolean(data.assistente),
+          urgentId: replyUrgentId,
+        })
+      }
     } else if (!data.urgent) {
       state.chatMessages.push({ role: 'assistant', content: t('fallbackReply') })
     }
     // Command typed by the agent in the chat: @muza (Leak calls Muza) or @leak (Muza returns).
     if (data.command) {
-      state.chatMessages.push({ role: 'assistant', content: data.command, command: true, agentRole })
+      const commandUrgentId = data.urgent ? commandMessageId || undefined : undefined
+      const hasCommand = Boolean(commandUrgentId) && state.chatMessages.some((item) => item.urgentId === commandUrgentId)
+      if (!hasCommand) {
+        state.chatMessages.push({
+          role: 'assistant',
+          content: data.command,
+          command: true,
+          agentRole,
+          urgentId: commandUrgentId,
+        })
+      }
     }
     if (data.closed) {
       state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true })

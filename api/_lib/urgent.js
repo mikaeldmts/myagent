@@ -437,6 +437,8 @@ export async function urgentAgentStep(sql, threadId) {
       closed: status === 'closed',
       messages: out,
       message_id: out[out.length - 1].id,
+      reply_message_id: out[0].id,
+      command_message_id: command === CMD_MUZA ? out[out.length - 1].id : 0,
     }
   } catch (error) {
     console.error('[urgent] agent step failed', error?.message || error)
@@ -872,6 +874,8 @@ export async function urgentVisitorAction(sql, req, { conversationId, lang, text
         muza_pending: await urgentMuzaPending(sql, threadId),
         closed: step.closed || undefined,
         message_id: step.message_id,
+        reply_message_id: step.reply_message_id,
+        command_message_id: step.command_message_id,
       }
     }
     return {
@@ -936,6 +940,8 @@ export async function urgentVisitorAction(sql, req, { conversationId, lang, text
     muza_pending: await urgentMuzaPending(sql, threadId),
     closed: step?.closed || undefined,
     message_id: step?.message_id || cutoff,
+    reply_message_id: step?.reply_message_id || 0,
+    command_message_id: step?.command_message_id || 0,
     muza_replied: false,
   }
 }

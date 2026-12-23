@@ -434,6 +434,8 @@ test('ativação do /carcosa mantém o Leak à frente e explica a Muza ao visita
   assert.equal(db.state.threads[0].needs_mikael, false)
   assert.equal(db.state.threads[0].activated_after_id, rows[0].id)
   assert.equal(result.message_id, rows[1].id)
+  assert.equal(result.reply_message_id, rows[1].id)
+  assert.equal(result.command_message_id, 0)
 
   assert.equal(calls.length, 1)
   assert.equal(calls[0].url, 'https://api.groq.com/openai/v1/chat/completions')
@@ -471,6 +473,8 @@ test('Leak chama a Muza com @muza: comando fica no chat e o site NÃO gera respo
   const thread = db.state.threads[0]
   assert.equal(thread.active_agent, 'muza')
   assert.equal(result.message_id, db.state.messages[2].id)
+  assert.equal(result.reply_message_id, db.state.messages[1].id)
+  assert.equal(result.command_message_id, db.state.messages[2].id)
 
   // Muza is an external agent (Muse): nothing is auto-generated for her.
   assert.equal(await urgentAgentBusy(db.sql, thread.id), false)
@@ -524,6 +528,11 @@ test('visitante insiste em falar com o Mikael: Leak chama a Muza mesmo se o mode
   assert.equal(second.command, '@muza')
   assert.equal(second.active_agent, 'muza')
   assert.equal(thread.active_agent, 'muza')
+  // The reply and the command carry their own message ids, so the UI never duplicates them.
+  assert.equal(second.reply_message_id, db.state.messages.at(-2).id)
+  assert.equal(second.command_message_id, db.state.messages.at(-1).id)
+  assert.equal(second.message_id, db.state.messages.at(-1).id)
+  assert.notEqual(second.reply_message_id, second.command_message_id)
   assert.ok(second.reply.includes('Vou chamar a Muza'))
   assert.ok(second.reply.includes('segundo Mikael'))
   assert.equal(second.reply.includes('@muza'), false)
@@ -543,6 +552,8 @@ test('pedir para chamar o Mikael ou perguntar por que o Leak não chama escala p
     assert.equal(step.command, '@muza', text)
     assert.equal(step.active_agent, 'muza', text)
     assert.equal(thread.active_agent, 'muza', text)
+    assert.equal(step.reply_message_id, db.state.messages[1].id, text)
+    assert.equal(step.command_message_id, db.state.messages[2].id, text)
     assert.ok(step.text.includes('Vou chamar a Muza'))
     assert.equal(db.state.messages.filter((m) => m.kind === 'comando' && m.content === '@muza').length, 1)
   }
