@@ -6037,9 +6037,200 @@ details.endpoint[open] .docs-body {
   bottom: 112px;
 }
 
+/* Start screen: shown only before the first visitor message. It has its own
+   look (big mascot, short pitch and starter buttons). After the first
+   message the chat returns to the normal message flow. */
+
+.ot-page .ot-start {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: clamp(26px, 5vh, 54px) clamp(16px, 4vw, 40px) 30px;
+  gap: 14px;
+  border: 1px solid rgba(var(--agent-rgb, 52, 211, 153), 0.18);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(var(--agent-rgb, 52, 211, 153), 0.14), transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 70%);
+  box-shadow: 0 34px 90px -60px rgba(var(--agent-rgb, 52, 211, 153), 0.8);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.ot-start-glow {
+  position: absolute;
+  left: 50%;
+  top: -120px;
+  width: 340px;
+  height: 340px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--agent-rgb, 52, 211, 153), 0.22), transparent 68%);
+  filter: blur(6px);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.ot-page .ot-start .overthinker-hero-mascot {
+  width: 190px;
+  height: 190px;
+  margin-bottom: 20px;
+}
+
+.ot-page .ot-start .ot-hero-core {
+  width: 146px;
+  height: 146px;
+}
+
+.ot-page .ot-start .overthinker-hero-mascot .ot-hero-avatar {
+  width: 128px;
+  height: 128px;
+}
+
+.ot-page .ot-start h2 {
+  font-size: clamp(1.7rem, 4.2vw, 2.45rem);
+  letter-spacing: -0.03em;
+}
+
+.ot-page .ot-start .overthinker-hero-sub {
+  max-width: 500px;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: #d9d9d9;
+  text-wrap: balance;
+}
+
+.ot-starters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 640px;
+  margin-top: 10px;
+}
+
+.ot-starter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--agent-rgb, 52, 211, 153), 0.32);
+  background: rgba(var(--agent-rgb, 52, 211, 153), 0.08);
+  color: #d1fae5;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 180ms ease, background 180ms ease, box-shadow 200ms ease;
+}
+
+.ot-starter-prompt {
+  color: var(--agent, #34d399);
+  font-weight: 700;
+}
+
+.ot-starter:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--agent-rgb, 52, 211, 153), 0.72);
+  background: rgba(var(--agent-rgb, 52, 211, 153), 0.16);
+  box-shadow: 0 0 26px -12px rgba(var(--agent-rgb, 52, 211, 153), 0.95);
+}
+
+.ot-starter:active {
+  transform: scale(0.97);
+}
+
+.ot-starter:focus-visible {
+  outline: 2px solid var(--agent, #34d399);
+  outline-offset: 2px;
+}
+
+.ot-start-hint {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.ot-start-urgent {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.ot-start-urgent-tag {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--agent-rgb, 52, 211, 153), 0.5);
+  color: var(--agent, #34d399);
+  font-size: 0.58rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
 @media (max-width: 860px) {
   .ot-page {
     padding: 14px 12px 168px;
+  }
+}
+
+@media (max-width: 520px) {
+  .ot-page .ot-start {
+    padding: 18px 12px 20px;
+    gap: 10px;
+    border-radius: 18px;
+  }
+  .ot-page .ot-start .overthinker-hero-mascot {
+    width: 104px;
+    height: 104px;
+    margin-bottom: 16px;
+  }
+  .ot-page .ot-start .ot-hero-core {
+    width: 80px;
+    height: 80px;
+  }
+  .ot-page .ot-start .overthinker-hero-mascot .ot-hero-avatar {
+    width: 68px;
+    height: 68px;
+  }
+  .ot-page .ot-start h2 {
+    font-size: 1.4rem;
+  }
+  .ot-page .ot-start .overthinker-hero-sub {
+    font-size: 0.82rem;
+    line-height: 1.48;
+  }
+  .ot-start-hint {
+    display: none;
+  }
+  .ot-starters {
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .ot-starter {
+    padding: 8px 12px;
+    font-size: 0.66rem;
+  }
+  .ot-start-urgent {
+    margin-top: 4px;
+    font-size: 0.6rem;
   }
 }
 
@@ -6064,6 +6255,9 @@ details.endpoint[open] .docs-body {
   .ot-composer-send {
     width: 42px;
     padding: 0;
+  }
+  .ot-composer-hint {
+    display: none;
   }
   .ot-page .ot-companion {
     left: 10px;

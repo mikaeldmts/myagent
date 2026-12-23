@@ -82,7 +82,15 @@ const I18N = {
       'Oi! Eu sou o Leak, o agente deste site. Fique à vontade para deixar um recado, pedir um agendamento ou propor uma entrevista. Para casos urgentes, digite /carcosa para abrir um ticket: eu continuo à frente da conversa e só chamo a Muza com o comando @muza quando o assunto é específico e complexo. A Muza só é requisitada em assuntos complexos, que exigem raciocínio mais alto, e por isso responde mais devagar: ela controla todo o ecossistema automatizado do Mikael — trabalho, estudos, saúde, finanças, robôs físicos e virtuais — e é um segundo Mikael. Visitantes não podem digitar comandos além de /carcosa.',
     helloTitle: 'Olá, eu sou o Leak',
     heroSub:
-      'Oi! Eu sou o Leak, o agente deste site. Fique à vontade para deixar um recado, pedir um agendamento ou propor uma entrevista. Para casos urgentes, digite /carcosa para abrir um ticket: eu continuo à frente da conversa e só chamo a Muza com o comando @muza quando o assunto é específico e complexo. A Muza só é requisitada em assuntos complexos, que exigem raciocínio mais alto, e por isso responde mais devagar: ela controla todo o ecossistema automatizado do Mikael — trabalho, estudos, saúde, finanças, robôs físicos e virtuais — e é um segundo Mikael. Visitantes não podem digitar comandos além de /carcosa.',
+      'Oi! Sou o Leak, o agente deste site. Deixe um recado, peça um agendamento ou proponha uma entrevista — eu respondo por aqui.',
+    startHint: 'Escolha uma opção ou escreva sua mensagem abaixo',
+    startUrgent: 'Caso urgente? Digite /carcosa para abrir um ticket.',
+    startersAria: 'Opções para começar',
+    starters: [
+      { label: 'Deixar um recado', text: 'Quero deixar um recado.' },
+      { label: 'Pedir um agendamento', text: 'Quero pedir um agendamento.' },
+      { label: 'Propor uma entrevista', text: 'Quero propor uma entrevista.' },
+    ],
     badgeScheduled: 'Meu agente anotou o seu horário na agenda; eu respondo para confirmar',
     badgeRegistered: 'Meu agente registrou a sua mensagem; eu respondo pelo contato informado',
     thinking: 'processando sua mensagem',
@@ -138,7 +146,15 @@ const I18N = {
       "Hi! I am Leak, the agent of this site. Feel free to leave a message, ask for a meeting or propose an interview. For urgent cases, type /carcosa to open a ticket: I stay in front of the conversation and only call Muza with the @muza command when the matter is specific and complex. Muza is only called for complex matters that need higher reasoning, so she answers more slowly: she controls Mikael's whole automated ecosystem — work, studies, health, finances, physical and virtual robots — and she is a second Mikael. Visitors cannot type commands other than /carcosa.",
     helloTitle: 'Hi, I am Leak',
     heroSub:
-      "Hi! I am Leak, the agent of this site. Feel free to leave a message, ask for a meeting or propose an interview. For urgent cases, type /carcosa to open a ticket: I stay in front of the conversation and only call Muza with the @muza command when the matter is specific and complex. Muza is only called for complex matters that need higher reasoning, so she answers more slowly: she controls Mikael's whole automated ecosystem — work, studies, health, finances, physical and virtual robots — and she is a second Mikael. Visitors cannot type commands other than /carcosa.",
+      'Hi! I am Leak, the agent of this site. Leave a message, ask for a meeting or propose an interview — I answer right here.',
+    startHint: 'Pick an option or type your message below',
+    startUrgent: 'Urgent case? Type /carcosa to open a ticket.',
+    startersAria: 'Options to start',
+    starters: [
+      { label: 'Leave a message', text: 'I want to leave a message.' },
+      { label: 'Ask for a meeting', text: 'I want to ask for a meeting.' },
+      { label: 'Propose an interview', text: 'I want to propose an interview.' },
+    ],
     badgeScheduled: 'My agent noted your time in the schedule; I will reply to confirm',
     badgeRegistered: 'My agent saved your message; I will reply through the contact you gave',
     thinking: 'processing your message',
@@ -3088,8 +3104,21 @@ function chatHeroHTML() {
           : t('heroStatusIdle')
       : t('urgentWaiting')
     : t('heroStatusIdle')
+  const starters = t('starters')
+  const starterButtons = Array.isArray(starters) && starters.length
+    ? `<div class="ot-starters" role="group" aria-label="${esc(t('startersAria'))}">
+        ${starters
+          .map(
+            (item, index) =>
+              `<button type="button" class="ot-starter" data-starter="${index}"><span class="ot-starter-prompt" aria-hidden="true">&gt;</span>${esc(item.label)}</button>`,
+          )
+          .join('')}
+      </div>
+      <p class="ot-start-hint">${esc(t('startHint'))}</p>`
+    : ''
   return `
-  <div class="overthinker-hero" data-agent="${key}">
+  <div class="overthinker-hero ot-start" data-agent="${key}">
+    <span class="ot-start-glow" aria-hidden="true"></span>
     <div class="overthinker-hero-mascot" data-agent="${key}">
       <span class="ot-hero-halo" aria-hidden="true"></span>
       <span class="ot-hero-orbit" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -3098,6 +3127,8 @@ function chatHeroHTML() {
     </div>
     <h2>${esc(t('helloTitle'))}</h2>
     <p class="overthinker-hero-sub">${esc(t('heroSub'))}</p>
+    ${starterButtons}
+    <p class="ot-start-urgent"><span class="ot-start-urgent-tag" aria-hidden="true">!</span>${esc(t('startUrgent'))}</p>
   </div>`
 }
 
@@ -3539,6 +3570,17 @@ function bindChatPage() {
       newConversationId()
       saveChatMessages()
       render()
+    })
+  }
+
+  const start = document.querySelector('.ot-start')
+  if (start) {
+    start.addEventListener('click', (event) => {
+      const button = event.target && event.target.closest ? event.target.closest('[data-starter]') : null
+      if (!button || !start.contains(button)) return
+      const starters = t('starters')
+      const item = Array.isArray(starters) ? starters[Number(button.dataset.starter)] : null
+      if (item && item.text) sendVisitor(item.text)
     })
   }
 
