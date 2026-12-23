@@ -243,11 +243,19 @@ function mountHeroMascot() {
 function agentHeaderHTML(agentKey, agentState = 'idle') {
   const key = AGENTS[agentKey] ? agentKey : 'leak'
   const agent = AGENTS[key]
-  const sub = key === 'muza' ? t('muzaSub') : t('panelSub')
+  const waitingLabel = state.urgentNeedsMikael ? t('waitingMikael') : t('waitMuza')
+  const live =
+    agentState === 'working'
+      ? t(key === 'muza' ? 'muzaAnalyzing' : 'leakEvaluating')
+      : agentState === 'waiting'
+        ? waitingLabel
+        : ''
+  const sub = live || (key === 'muza' ? t('muzaSub') : t('panelSub'))
+  const dots = live ? '<span class="ot-live-dots" aria-hidden="true"><i></i><i></i><i></i></span>' : ''
   return `<span class="ot-agent-mark" data-agent="${key}">${mascotSVG(24, key, agentState)}</span>
     <div class="overthinker-title-wrap">
       <h3>${agent.name}</h3>
-      <p>${esc(sub)}</p>
+      <p${live ? ' class="is-live"' : ''}>${dots}${esc(sub)}</p>
     </div>`
 }
 
@@ -3066,7 +3074,17 @@ function paintChat() {
   paintAgentNote()
   mountHeroMascot()
   syncAgentPresence()
-  list.scrollTop = hasUser ? list.scrollHeight : 0
+  if (!hasUser) {
+    list.scrollTop = 0
+    return
+  }
+  list.scrollTop = list.scrollHeight
+  // Scroll again after the layout settles, so the activity card stays in view.
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      if (list.isConnected) list.scrollTop = list.scrollHeight
+    })
+  }
 }
 
 function startTyping(index) {
