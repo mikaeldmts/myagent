@@ -40,6 +40,8 @@ const ICONS = {
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   chat: '<path d="M4 5h16v11H9l-5 4V5z"/><path d="M8 9h8M8 12h5"/>',
+  volumeOn: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/>',
+  volumeOff: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
 }
 
 function icon(name) {
@@ -111,6 +113,8 @@ const I18N = {
     urgentResumed: 'Conversa urgente retomada.',
     adminLink: 'acesso admin',
     langAria: 'Idioma da página',
+    audioOn: 'Desativar sons do site',
+    audioOff: 'Ativar sons do site',
   },
   en: {
     title: 'Leak — my personal and social agent',
@@ -165,6 +169,8 @@ const I18N = {
     urgentResumed: 'Urgent chat resumed.',
     adminLink: 'admin access',
     langAria: 'Page language',
+    audioOn: 'Turn off site sounds',
+    audioOff: 'Turn on site sounds',
   },
 }
 
@@ -184,6 +190,118 @@ let lang = loadLang()
 function t(key) {
   const dict = I18N[lang] || I18N.pt
   return dict[key] ?? I18N.pt[key] ?? ''
+}
+
+/* Short interface sounds built with the Web Audio API: no audio files. */
+const AUDIO_STORE = 'nb_ot_audio'
+
+function loadAudioPref() {
+  try {
+    const saved = localStorage.getItem(AUDIO_STORE)
+    if (saved === 'off') return false
+    if (saved === 'on') return true
+  } catch {
+    // Storage can be blocked; keep the default.
+  }
+  return true
+}
+
+let audioEnabled = loadAudioPref()
+let audioCtx = null
+
+function saveAudioPref() {
+  try {
+    localStorage.setItem(AUDIO_STORE, audioEnabled ? 'on' : 'off')
+  } catch {
+    // Storage can be blocked; the switch still works for this page view.
+  }
+}
+
+function getAudioCtx() {
+  if (!audioEnabled || typeof window === 'undefined') return null
+  const AC = window.AudioContext || window.webkitAudioContext
+  if (!AC) return null
+  if (!audioCtx) {
+    try {
+      audioCtx = new AC()
+    } catch {
+      return null
+    }
+  }
+  if (audioCtx.state === 'suspended') {
+    try {
+      const resumed = audioCtx.resume()
+      if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {})
+    } catch {
+      // The browser keeps audio blocked until the next gesture.
+    }
+  }
+  return audioCtx
+}
+
+function audioTone(ctx, { freq, to, start = 0, dur = 0.12, type = 'sine', gain = 0.04 }) {
+  const t0 = ctx.currentTime + start
+  const osc = ctx.createOscillator()
+  const amp = ctx.createGain()
+  osc.type = type
+  osc.frequency.setValueAtTime(freq, t0)
+  if (to && to !== freq) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur)
+  amp.gain.setValueAtTime(0.0001, t0)
+  amp.gain.exponentialRampToValueAtTime(gain, t0 + 0.012)
+  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
+  osc.connect(amp)
+  amp.connect(ctx.destination)
+  osc.start(t0)
+  osc.stop(t0 + dur + 0.02)
+}
+
+/* Sound for each chat action: visitor send, agent reply, command, ticket,
+   task done, error, reset and the audio switch itself. */
+function playSound(kind) {
+  const ctx = getAudioCtx()
+  if (!ctx) return
+  try {
+    if (kind === 'send') {
+      audioTone(ctx, { freq: 520, to: 780, dur: 0.09, type: 'triangle', gain: 0.045 })
+    } else if (kind === 'reply') {
+      audioTone(ctx, { freq: 660, dur: 0.18, gain: 0.035 })
+      audioTone(ctx, { freq: 990, start: 0.11, dur: 0.24, gain: 0.03 })
+    } else if (kind === 'think') {
+      audioTone(ctx, { freq: 300, to: 420, dur: 0.24, type: 'sine', gain: 0.03 })
+    } else if (kind === 'done') {
+      audioTone(ctx, { freq: 660, dur: 0.14, gain: 0.03 })
+      audioTone(ctx, { freq: 880, start: 0.08, dur: 0.16, gain: 0.028 })
+      audioTone(ctx, { freq: 1320, start: 0.16, dur: 0.22, gain: 0.022 })
+    } else if (kind === 'command') {
+      audioTone(ctx, { freq: 880, dur: 0.055, type: 'square', gain: 0.022 })
+      audioTone(ctx, { freq: 1320, start: 0.075, dur: 0.09, type: 'square', gain: 0.022 })
+    } else if (kind === 'ticket') {
+      audioTone(ctx, { freq: 520, dur: 0.1, type: 'triangle', gain: 0.035 })
+      audioTone(ctx, { freq: 660, start: 0.09, dur: 0.1, type: 'triangle', gain: 0.035 })
+      audioTone(ctx, { freq: 880, start: 0.18, dur: 0.18, type: 'triangle', gain: 0.03 })
+    } else if (kind === 'notice') {
+      audioTone(ctx, { freq: 440, to: 330, dur: 0.2, type: 'sine', gain: 0.03 })
+    } else if (kind === 'error') {
+      audioTone(ctx, { freq: 240, to: 170, dur: 0.26, type: 'sawtooth', gain: 0.025 })
+    } else if (kind === 'reset') {
+      audioTone(ctx, { freq: 700, to: 340, dur: 0.2, type: 'sine', gain: 0.03 })
+    } else if (kind === 'toggle') {
+      audioTone(ctx, { freq: 880, dur: 0.08, type: 'triangle', gain: 0.03 })
+    }
+  } catch {
+    // Sound is only a detail; never break the chat because of it.
+  }
+}
+
+/* The browser unlocks audio on the first gesture from the visitor. */
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  const unlockAudio = () => {
+    getAudioCtx()
+    window.removeEventListener('pointerdown', unlockAudio)
+    window.removeEventListener('keydown', unlockAudio)
+  }
+  window.addEventListener('pointerdown', unlockAudio, { once: true })
+  window.addEventListener('keydown', unlockAudio, { once: true })
 }
 
 /* Each language keeps its own visitor conversation. */
@@ -2904,12 +3022,31 @@ function stopTyping() {
   state.chatTyping = null
 }
 
+function audioToggleHTML() {
+  const label = audioEnabled ? t('audioOn') : t('audioOff')
+  return `<button type="button" class="ot-audio-toggle${audioEnabled ? '' : ' is-muted'}" id="ot-audio-toggle" aria-pressed="${audioEnabled}" title="${esc(label)}" aria-label="${esc(label)}">${icon(audioEnabled ? 'volumeOn' : 'volumeOff')}</button>`
+}
+
+function paintAudioToggle() {
+  const button = document.querySelector('#ot-audio-toggle')
+  if (!button) return
+  const label = audioEnabled ? t('audioOn') : t('audioOff')
+  button.classList.toggle('is-muted', !audioEnabled)
+  button.setAttribute('aria-pressed', String(audioEnabled))
+  button.title = label
+  button.setAttribute('aria-label', label)
+  button.innerHTML = icon(audioEnabled ? 'volumeOn' : 'volumeOff')
+}
+
 function langSwitchHTML() {
-  return `<div class="ot-lang-switch" role="group" aria-label="${esc(t('langAria'))}">
-            ${LANGS.map(
-              (code) =>
-                `<button type="button" data-lang="${code}" class="${lang === code ? 'active' : ''}" aria-pressed="${lang === code}">${code.toUpperCase()}</button>`,
-            ).join('')}
+  return `<div class="ot-rail-tools">
+            <div class="ot-lang-switch" role="group" aria-label="${esc(t('langAria'))}">
+              ${LANGS.map(
+                (code) =>
+                  `<button type="button" data-lang="${code}" class="${lang === code ? 'active' : ''}" aria-pressed="${lang === code}">${code.toUpperCase()}</button>`,
+              ).join('')}
+            </div>
+            ${audioToggleHTML()}
           </div>`
 }
 
@@ -3145,6 +3282,7 @@ function startTyping(index) {
     if (pos >= full.length) {
       stopTyping()
       paintChat()
+      playSound('done')
     }
   }, 16)
 }
@@ -3157,6 +3295,7 @@ async function sendVisitor(question) {
   state.chatError = ''
   state.chatMessages.push({ role: 'user', content: text.slice(0, 800) })
   saveChatMessages()
+  playSound('send')
 
   const input = document.querySelector('#ot-input')
   const button = document.querySelector('#ot-send')
@@ -3253,6 +3392,10 @@ async function sendVisitor(question) {
     saveChatMessages()
     state.chatBusy = false
     markAgentDone(activeAgentKey())
+    if (data.command) playSound('command')
+    else if (data.closed) playSound('notice')
+    else if (data.urgent && data.activated) playSound('ticket')
+    else if (reply) playSound('reply')
     const liveButton = document.querySelector('#ot-send')
     if (liveButton) liveButton.disabled = false
     announce(reply || '')
@@ -3274,6 +3417,7 @@ async function sendVisitor(question) {
       return
     }
     state.chatError = err && err.message ? err.message : t('errorDefault')
+    playSound('error')
     paintChat()
     announce(state.chatError)
   } finally {
@@ -3380,6 +3524,7 @@ function bindChatPage() {
   if (reset) {
     reset.addEventListener('click', () => {
       stopTyping()
+      playSound('reset')
       state.chatMessages = [initialMessage()]
       state.chatError = ''
       state.chatBusy = false
@@ -3400,6 +3545,16 @@ function bindChatPage() {
   document.querySelectorAll('.ot-lang-switch [data-lang]').forEach((button) => {
     button.addEventListener('click', () => setLang(button.dataset.lang))
   })
+
+  const audioBtn = document.querySelector('#ot-audio-toggle')
+  if (audioBtn) {
+    audioBtn.addEventListener('click', () => {
+      audioEnabled = !audioEnabled
+      saveAudioPref()
+      paintAudioToggle()
+      if (audioEnabled) playSound('toggle')
+    })
+  }
 
   const tokenBtn = document.querySelector('#ot-token-btn')
   const tokenWrap = document.querySelector('#ot-token-wrap')
@@ -3466,13 +3621,16 @@ async function pollUrgentOnce() {
     const wasActive = state.urgentActive
     if (urgent.active) state.urgentActive = true
     state.urgentAgent = urgent.active_agent === 'muza' ? 'muza' : 'leak'
+    const wasUrgentBusy = state.urgentBusy
     state.urgentNeedsMikael = Boolean(urgent.needs_mikael)
     state.urgentBusy = Boolean(urgent.agent_busy) && Boolean(urgent.active)
+    if (!wasUrgentBusy && state.urgentBusy) playSound('think')
     if (typeof urgent.muza_replied === 'boolean') state.urgentMuzaReplied = Boolean(urgent.muza_replied)
     if (typeof urgent.muza_pending === 'boolean') state.urgentMuzaPending = Boolean(urgent.muza_pending)
     let added = false
     let lastText = ''
     let lastAgent = ''
+    let lastKind = 'reply'
     for (const msg of urgent.messages || []) {
       const id = Number(msg.id) || 0
       if (id > state.urgentSeen) state.urgentSeen = id
@@ -3483,8 +3641,10 @@ async function pollUrgentOnce() {
       const agentRole = msg.role === 'muza' || msg.role === 'mikael' ? 'muza' : 'leak'
       if (msg.kind === 'comando') {
         state.chatMessages.push({ role: 'assistant', content, command: true, agentRole, urgentId: id })
+        lastKind = 'command'
       } else if (msg.role === 'sistema' || msg.kind === 'aviso') {
         state.chatMessages.push({ role: 'assistant', content, systemNotice: true, urgentId: id })
+        lastKind = 'notice'
       } else {
         state.chatMessages.push({
           role: 'assistant',
@@ -3493,6 +3653,7 @@ async function pollUrgentOnce() {
           fromAssistente: msg.role === 'assistente' || undefined,
           urgentId: id,
         })
+        lastKind = 'reply'
       }
       lastText = content
       lastAgent = agentRole
@@ -3507,6 +3668,7 @@ async function pollUrgentOnce() {
       state.urgentMuzaPending = false
       state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true })
       added = true
+      lastKind = 'notice'
     }
     if (urgent.status === 'none' && wasActive) {
       state.urgentActive = false
@@ -3516,6 +3678,7 @@ async function pollUrgentOnce() {
     }
     if (added) {
       saveChatMessages()
+      playSound(lastKind)
       if (lastText) {
         if (lastAgent) markAgentDone(lastAgent === 'mikael' || lastAgent === 'muza' ? 'muza' : 'leak')
         announce(lastText)
