@@ -347,7 +347,7 @@ function syncAgentPresence() {
   const tile = document.querySelector('.overthinker-hero-mascot')
   if (tile) {
     tile.dataset.agent = info.key
-    tile.classList.toggle('is-busy', state.chatBusy)
+    tile.classList.toggle('is-busy', state.chatBusy || state.urgentBusy)
     tile.classList.toggle('is-waiting', info.state === 'waiting')
     if (state.chatBusy) tile.classList.remove('playing')
     const status = tile.querySelector('#ot-hero-status-text')
@@ -2988,7 +2988,7 @@ function chatMsgHTML(message, index, isNew = false) {
   const agentCls = isBot ? (mascotKey === 'muza' ? ' muza' : ' leak') : ''
   const cls = `overthinker-msg ${isBot ? 'assistant' : 'user'}${agentCls}${fromAssistente ? ' assistente' : ''}${enter}`
   if (!isBot) return `<div class="${cls}"${enterStyle}>${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
-  const mascot = `<span class="ot-msg-mascot">${mascotSVG(26, mascotKey, typing ? 'working' : 'idle')}</span>`
+  const mascot = `<span class="ot-msg-mascot${typing ? ' is-working' : ''}">${mascotSVG(26, mascotKey, typing ? 'working' : 'idle')}</span>`
   return `<div class="${cls} has-mascot" data-agent="${mascotKey}"${enterStyle}>${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div></div>`
 }
 
@@ -3004,7 +3004,7 @@ function chatHistoryHTML() {
     ...state.chatMessages.map((message, index) => chatMsgHTML(message, index, index >= paintedChatTotal)),
     busy
       ? `<div class="overthinker-thinking" data-agent="${busyAgent}">
-          <span class="overthinker-thinking-mascot">${mascotSVG(26, busyAgent, 'working')}</span>
+          <span class="overthinker-thinking-mascot is-working">${mascotSVG(26, busyAgent, 'working')}</span>
           <div class="overthinker-thinking-body">
             <span class="ot-msg-prompt" aria-hidden="true"><b>${busyAgent}</b>@nb:~$</span>
             <span class="overthinker-thinking-line">
@@ -3016,7 +3016,7 @@ function chatHistoryHTML() {
         </div>`
       : waitingMuza
         ? `<div class="overthinker-thinking" data-agent="muza">
-          <span class="overthinker-thinking-mascot">${mascotSVG(26, 'muza', 'waiting')}</span>
+          <span class="overthinker-thinking-mascot is-working">${mascotSVG(26, 'muza', 'waiting')}</span>
           <div class="overthinker-thinking-body">
             <span class="ot-msg-prompt" aria-hidden="true"><b>muza</b>@nb:~$</span>
             <span class="overthinker-thinking-line">

@@ -274,7 +274,8 @@ export function agentHistory(rows, cutoff = 0) {
 const CALL_MIKAEL_RE = /\b(?:chama|chame|chamar|liga|ligue|ligar)\s+(?:ele|o mikael|mikael|pro mikael|para o mikael|pra ele)\b/
 const WHY_NOT_CALL_RE = /\b(?:por que|porque|pq)\b[^.!?]{0,80}\b(?:nao\s+)?(?:consegue|consegues|pode)\b[^.!?]{0,40}\b(?:chamar|chama|falar|fala|ligar|liga)\b/
 const WANTS_MIKAEL_RE = /\b(?:falar|falo|conversar|conversa|fala|ver|chamar|chama|chame|ligar|liga|ligue)\b[^.!?]{0,80}\b(?:mikael|ele)\b/
-const IN_PERSON_RE = /\b(?:falar|fala|conversar|conversa)\b[^.!?]{0,60}\b(?:pessoalmente|em pessoa|direto|aqui no chat|agora)\b/
+const IN_PERSON_RE =
+  /\b(?:falar|fala|conversar|conversa)\b[^.!?]{0,60}\b(?:pessoalmente|em pessoa|direto|diretamente|aqui no chat|agora)\b/
 
 /**
  * True when the visitor insists on speaking with Mikael, asks Leak to call him
@@ -303,6 +304,18 @@ export function leakShouldEscalate(rows) {
     }
   }
   return false
+}
+
+/**
+ * True when a single visitor message asks Leak to call Mikael, asks why Leak
+ * cannot call him, or asks to speak with Mikael in person. Used in the public
+ * chat, before any ticket exists, to hand the matter to Muza.
+ */
+export function visitorAsksForMikael(text) {
+  const folded = foldText(text)
+  if (!folded || !/\b(?:mikael|ele)\b/.test(folded)) return false
+  if (CALL_MIKAEL_RE.test(folded) || WHY_NOT_CALL_RE.test(folded)) return true
+  return WANTS_MIKAEL_RE.test(folded) && IN_PERSON_RE.test(folded)
 }
 
 /** One Groq call for an agent turn: no tools, no hub data, no retry. */
@@ -984,6 +997,79 @@ export async function urgentVisitorAction(sql, req, { conversationId, lang, text
     message_id: step?.message_id || cutoff,
     reply_message_id: step?.reply_message_id || 0,
     command_message_id: step?.command_message_id || 0,
+    muza_replied: false,
+  }
+}
+
+/**
+ * Opens the urgent ticket from the public chat, without /carcosa, when the
+ * visitor asks for Mikael or the subject is complex. Leak warns the visitor
+ * and calls Muza with @muza. Returns the same shape as the urgent response.
+ */
+export async function urgentEscalateVisitor(sql, req, { conversationId, lang, text, transcript, reply }) {
+  const clean = String(text ?? '').trim().slice(0, 2000)
+  if (!conversationId || !clean) return null
+
+  const ipHash = ipHashFrom(req)
+  const hits = await sql`
+    SELECT count(*)::int AS total FROM public.nb_urgent_hits
+    WHERE ip_hash = ${ipHash} AND created_at > now() - interval '1 hour'`
+  const limit = await getUrgentHourlyLimit(sql)
+  if ((hits[0]?.total || 0) >= limit) return null
+  await sql`INSERT INTO public.nb_urgent_hits (ip_hash) VALUES (${ipHash})`
+  if (Math.random() < 0.2) {
+    await sql`DELETE FROM public.nb_urgent_hits WHERE created_at < now() - interval '1 day'`
+  }
+
+  const code = newUrgentToken()
+  const rows = await sql`
+    INSERT INTO public.nb_urgent_threads (conversation_id, token, lang, status, context, updated_at, admin_seen_at, active_agent, needs_mikael)
+    VALUES (${conversationId}, ${code}, ${lang}, 'open', ${String(transcript || '').slice(-3000) || null}, now(), NULL, 'leak', false)
+    ON CONFLICT (conversation_id) DO UPDATE
+      SET token = EXCLUDED.token, lang = EXCLUDED.lang, status = 'open', context = EXCLUDED.context,
+          updated_at = now(), admin_seen_at = NULL, active_agent = 'leak', needs_mikael = false
+    RETURNING id`
+  const threadId = rows[0].id
+  const inserted = await sql`
+    INSERT INTO public.nb_urgent_messages (thread_id, role, content)
+    VALUES (${threadId}, 'visitor', ${clean})
+    RETURNING id`
+  const cutoff = Number(inserted[0]?.id) || 0
+  await sql`
+    UPDATE public.nb_urgent_threads
+    SET activated_after_id = ${cutoff}, updated_at = now()
+    WHERE id = ${threadId}::uuid`
+
+  const textOut = String(reply ?? '').trim().slice(0, 1500) || muzaEscalationText(lang)
+  const replyRows = await sql`
+    INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind)
+    VALUES (${threadId}, ${'leak'}, ${textOut}, ${'agente'})
+    RETURNING id, role, content, created_at`
+  const cmdRows = await sql`
+    INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind)
+    VALUES (${threadId}, ${'leak'}, ${CMD_MUZA}, ${'comando'})
+    RETURNING id, role, content, created_at`
+  await sql`
+    UPDATE public.nb_urgent_threads
+    SET active_agent = ${'muza'}, needs_mikael = ${false}, status = ${'open'}, updated_at = now()
+    WHERE id = ${threadId}::uuid`
+
+  const replyId = Number(replyRows[0]?.id) || 0
+  const cmdId = Number(cmdRows[0]?.id) || 0
+  return {
+    reply: textOut,
+    urgent: true,
+    activated: true,
+    token: code,
+    agent: 'leak',
+    agentRole: 'leak',
+    command: CMD_MUZA,
+    active_agent: 'muza',
+    needs_mikael: false,
+    muza_pending: await urgentMuzaPending(sql, threadId),
+    message_id: cmdId || replyId || cutoff,
+    reply_message_id: replyId,
+    command_message_id: cmdId,
     muza_replied: false,
   }
 }

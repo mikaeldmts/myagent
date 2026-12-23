@@ -12,11 +12,13 @@ import {
   urgentAgentBusy,
   urgentAgentStep,
   urgentAutoClose,
+  urgentEscalateVisitor,
   urgentMuzaPending,
   urgentMuzaReply,
   urgentThreadByToken,
   urgentVisitorAction,
   urgentWatchdog,
+  visitorAsksForMikael,
 } from '../api/_lib/urgent.js'
 
 function createFakeDb() {
@@ -559,6 +561,65 @@ test('pedir para chamar o Mikael ou perguntar por que o Leak não chama escala p
     assert.ok(step.text.includes('Vou chamar a Muza'))
     assert.equal(db.state.messages.filter((m) => m.kind === 'comando' && m.content === '@muza').length, 1)
   }
+})
+
+test('chat normal: pedido para falar direto com o Mikael é reconhecido e vai para a Muza sem /carcosa', async () => {
+  for (const text of ['me deixa falar diretamente com o mikael', 'preciso falar com ele diretamente', 'chama ele pra mim']) {
+    assert.equal(visitorAsksForMikael(text), true, text)
+  }
+  for (const text of [
+    'quero marcar uma reunião com o mikael',
+    'quero falar com o mikael',
+    'oi, tudo bem?',
+    'meu nome é Ana',
+  ]) {
+    assert.equal(visitorAsksForMikael(text), false, text)
+  }
+
+  const db = createFakeDb()
+  const result = await urgentEscalateVisitor(db.sql, req, {
+    conversationId,
+    lang: 'pt',
+    text: 'chama ele pra mim',
+    transcript: 'Visitante: chama ele pra mim',
+  })
+  assert.ok(result)
+  assert.equal(result.urgent, true)
+  assert.equal(result.activated, true)
+  assert.equal(result.command, '@muza')
+  assert.equal(result.active_agent, 'muza')
+  assert.equal(result.needs_mikael, false)
+  assert.equal(result.muza_pending, true)
+  assert.match(result.token, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/)
+  assert.ok(result.reply.includes('Vou chamar a Muza'))
+  assert.equal(result.reply.includes('@muza'), false)
+  assert.deepEqual(
+    db.state.messages.map((r) => [r.role, r.kind, r.content.startsWith('@') ? r.content : r.content.slice(0, 12)]),
+    [
+      ['visitor', null, 'chama ele pr'],
+      ['leak', 'agente', 'Vou chamar a'],
+      ['leak', 'comando', '@muza'],
+    ],
+  )
+  const thread = db.state.threads[0]
+  assert.equal(thread.status, 'open')
+  assert.equal(thread.active_agent, 'muza')
+  assert.equal(result.reply_message_id, db.state.messages[1].id)
+  assert.equal(result.command_message_id, db.state.messages[2].id)
+
+  // A model reply that carries @muza in the normal chat also keeps the model's warning.
+  const db2 = createFakeDb()
+  const second = await urgentEscalateVisitor(db2.sql, req, {
+    conversationId,
+    lang: 'pt',
+    text: 'preciso revisar meus investimentos e robôs',
+    transcript: '',
+    reply: 'Esse assunto é complexo. Vou chamar a Muza, que responde mais devagar.',
+  })
+  assert.equal(second.command, '@muza')
+  assert.equal(second.reply, 'Esse assunto é complexo. Vou chamar a Muza, que responde mais devagar.')
+  assert.equal(db2.state.messages.at(-1).content, '@muza')
+  assert.equal(db2.state.threads[0].active_agent, 'muza')
 })
 
 test('depois da resposta da Muza, pedido antigo do visitante não força outro @muza', async () => {
