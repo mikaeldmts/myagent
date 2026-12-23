@@ -458,6 +458,7 @@ export default async function handler(req, res) {
         status: found.thread.status,
         active: found.thread.status === 'open',
         muza_replied: Boolean(found.muzaReplied),
+        muza_pending: Boolean(found.muzaPending),
         active_agent: found.activeAgent,
         needs_mikael: found.needsMikael,
         messages: found.messages,

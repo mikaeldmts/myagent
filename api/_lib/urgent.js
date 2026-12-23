@@ -703,6 +703,55 @@ export async function urgentAgentBusy(sql, threadId) {
 }
 
 /**
+ * True while Muza is in front and owes a reply: unanswered @muza from Leak or
+ * a new visitor message after Muza's last reply. After Muza answers without
+ * @leak, the thread stays with her but she owes nothing, so the UI hides the
+ * waiting card until the visitor writes again. Uses the same rule as
+ * urgentPendingThreads.
+ */
+export async function urgentMuzaPending(sql, threadId) {
+  if (!threadId) return false
+  try {
+    const rows = await sql`
+      WITH target AS (
+        SELECT t.id,
+               t.status,
+               COALESCE(t.activated_after_id, 0) AS cutoff,
+               COALESCE(t.active_agent, 'leak') AS active_agent,
+               COALESCE(t.needs_mikael, false) AS needs_mikael,
+               (SELECT max(lz.id) FROM public.nb_urgent_messages lz
+                WHERE lz.thread_id = t.id AND lz.role = 'leak'
+                  AND lz.kind = 'comando' AND lz.content = ${CMD_MUZA}) AS last_muza_cmd_id,
+               (SELECT max(m.id) FROM public.nb_urgent_messages m
+                WHERE m.thread_id = t.id AND m.role = 'mikael') AS last_mikael_id
+        FROM public.nb_urgent_threads t
+        WHERE t.id = ${threadId}::uuid
+        LIMIT 1
+      )
+      SELECT (
+        status = 'open'
+        AND active_agent = 'muza'
+        AND NOT needs_mikael
+        AND last_muza_cmd_id IS NOT NULL
+        AND last_muza_cmd_id >= cutoff
+        AND (
+          last_muza_cmd_id > COALESCE(last_mikael_id, 0)
+          OR EXISTS (
+            SELECT 1 FROM public.nb_urgent_messages v
+            WHERE v.thread_id = (SELECT id FROM target)
+              AND v.role = 'visitor'
+              AND v.id >= cutoff
+              AND v.id > GREATEST(last_muza_cmd_id, COALESCE(last_mikael_id, 0))
+          )
+        )
+      ) AS pending`
+    return Boolean(rows[0]?.pending)
+  } catch {
+    return false
+  }
+}
+
+/**
  * Visitor message through the urgent path.
  * Returns a response body when the message belongs to the urgent chat (open thread,
  * /carcosa command trigger or hourly limit), or null when it should go to the AI agent.
@@ -739,6 +788,7 @@ export async function urgentVisitorAction(sql, req, { conversationId, lang, text
         command: step.command || undefined,
         active_agent: step.active_agent,
         needs_mikael: step.needs_mikael,
+        muza_pending: await urgentMuzaPending(sql, threadId),
         closed: step.closed || undefined,
         message_id: step.message_id,
       }
@@ -749,6 +799,7 @@ export async function urgentVisitorAction(sql, req, { conversationId, lang, text
       waiting: true,
       active_agent: thread?.active_agent === 'muza' ? 'muza' : 'leak',
       needs_mikael: Boolean(thread?.needs_mikael),
+      muza_pending: await urgentMuzaPending(sql, threadId),
     }
   }
 
@@ -801,6 +852,7 @@ export async function urgentVisitorAction(sql, req, { conversationId, lang, text
     command: step?.command || undefined,
     active_agent: step?.active_agent || 'leak',
     needs_mikael: Boolean(step?.needs_mikael),
+    muza_pending: await urgentMuzaPending(sql, threadId),
     closed: step?.closed || undefined,
     message_id: step?.message_id || cutoff,
     muza_replied: false,
@@ -838,6 +890,7 @@ export async function urgentThreadByToken(sql, rawToken) {
     activeAgent: threads[0].active_agent === 'muza' ? 'muza' : 'leak',
     needsMikael: Boolean(threads[0].needs_mikael),
     muzaReplied: Boolean(threads[0].muza_replied),
+    muzaPending: await urgentMuzaPending(sql, threads[0].id),
     messages: messages.map((row) => ({
       id: Number(row.id),
       role: row.role,

@@ -12,6 +12,7 @@ import {
   urgentAgentBusy,
   urgentAgentStep,
   urgentAutoClose,
+  urgentMuzaPending,
   urgentMuzaReply,
   urgentThreadByToken,
   urgentVisitorAction,
@@ -249,6 +250,31 @@ function createFakeDb() {
 
     if (text.startsWith('SELECT count(*)::int AS total FROM public.nb_urgent_hits')) {
       return [{ total: state.hits.length }]
+    }
+
+    if (text.startsWith('WITH target AS (')) {
+      const [muzaCmd, threadId] = values
+      const thread = state.threads.find((t) => t.id === threadId)
+      if (!thread) return []
+      const msgs = state.messages.filter((m) => m.thread_id === thread.id)
+      const cutoff = thread.activated_after_id || 0
+      const muzaIds = msgs
+        .filter((m) => m.role === 'leak' && m.kind === 'comando' && m.content === muzaCmd)
+        .map((m) => m.id)
+      const mikaelIds = msgs.filter((m) => m.role === 'mikael').map((m) => m.id)
+      const lastMuza = muzaIds.length ? Math.max(...muzaIds) : null
+      const lastMikael = mikaelIds.length ? Math.max(...mikaelIds) : 0
+      const pending =
+        thread.status === 'open' &&
+        (thread.active_agent || 'leak') === 'muza' &&
+        !thread.needs_mikael &&
+        lastMuza !== null &&
+        lastMuza >= cutoff &&
+        (lastMuza > lastMikael ||
+          msgs.some(
+            (m) => m.role === 'visitor' && m.id >= cutoff && m.id > Math.max(lastMuza, lastMikael),
+          ))
+      return [{ pending }]
     }
 
     if (text.startsWith('SELECT value FROM public.nb_settings')) {
@@ -736,6 +762,40 @@ test('retomada pelo código devolve comandos, papéis, agente ativo e aviso de M
   const second = await urgentThreadByToken(db.sql, 'wxyz2346')
   assert.equal(second.muzaReplied, false)
   assert.equal(second.messages.length, 2)
+})
+
+test('muza_pending só fica true enquanto a Muza deve resposta', async () => {
+  const db = createFakeDb()
+  const thread = db.addThread({ active_agent: 'muza' })
+  db.addMessage(thread.id, 'visitor', '/carcosa preciso de ajuda')
+  db.addMessage(thread.id, 'leak', 'Vou chamar a Muza.', { kind: 'agente' })
+  db.addMessage(thread.id, 'leak', '@muza', { kind: 'comando' })
+  assert.equal(await urgentMuzaPending(db.sql, thread.id), true)
+  assert.equal((await urgentThreadByToken(db.sql, thread.token)).muzaPending, true)
+
+  // Muza replied without @leak: she stays in front, but owes nothing now.
+  db.addMessage(thread.id, 'mikael', 'Oi, sou a Muza.', { kind: 'agente' })
+  assert.equal(await urgentMuzaPending(db.sql, thread.id), false)
+  assert.equal((await urgentThreadByToken(db.sql, thread.token)).muzaPending, false)
+
+  // New visitor message while Muza is in front: pending again.
+  db.addMessage(thread.id, 'visitor', 'Continuo precisando')
+  assert.equal(await urgentMuzaPending(db.sql, thread.id), true)
+
+  // Muza called Mikael: waiting for Mikael, not a Muza reply pending.
+  db.addMessage(thread.id, 'mikael', 'Vou chamar o Mikael.\n@mikael', { kind: 'agente' })
+  db.addMessage(thread.id, 'mikael', '@mikael', { kind: 'comando' })
+  thread.needs_mikael = true
+  assert.equal(await urgentMuzaPending(db.sql, thread.id), false)
+
+  // Muza returned the thread to Leak: not pending for Muza.
+  const returned = db.addThread({ active_agent: 'muza' })
+  db.addMessage(returned.id, 'visitor', '/carcosa de novo')
+  db.addMessage(returned.id, 'leak', '@muza', { kind: 'comando' })
+  db.addMessage(returned.id, 'mikael', 'Resolvi.\n@leak', { kind: 'agente' })
+  db.addMessage(returned.id, 'mikael', '@leak', { kind: 'comando' })
+  returned.active_agent = 'leak'
+  assert.equal(await urgentMuzaPending(db.sql, returned.id), false)
 })
 
 test('watchdog ignora thread fechada, thread sem visitante, Muza à frente e não duplica turno', async () => {

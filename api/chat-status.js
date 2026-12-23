@@ -5,6 +5,7 @@ import {
   cleanUrgentToken,
   urgentAgentBusy,
   urgentAutoClose,
+  urgentMuzaPending,
   urgentWatchdog,
 } from './_lib/urgent.js'
 import { json, methodNotAllowed } from './_lib/http.js'
@@ -55,6 +56,7 @@ export default async function handler(req, res) {
           needs_mikael: false,
           agent_busy: false,
           muza_replied: false,
+          muza_pending: false,
           messages: [],
         }
       } else {
@@ -95,6 +97,7 @@ export default async function handler(req, res) {
           needs_mikael: Boolean(thread.needs_mikael),
           agent_busy: await urgentAgentBusy(sql, thread.id),
           muza_replied: Boolean(threads[0].muza_replied),
+          muza_pending: await urgentMuzaPending(sql, thread.id),
           messages: messages.map((row) => ({
             id: Number(row.id),
             role: row.role,

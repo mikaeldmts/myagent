@@ -19,6 +19,7 @@ let threadStatus = 'open'
 let activeAgent = 'muza'
 let needsMikael = false
 let agentBusy = true
+let muzaPending = true
 
 const messages = [
   { id: 4, role: 'leak', content: 'Vou chamar a Muza.', kind: 'agente', created_at: '2026-12-22T12:00:00Z' },
@@ -66,6 +67,7 @@ mock.module(new URL('../api/_lib/urgent.js', import.meta.url).href, {
     urgentWatchdog: async () => null,
     urgentAutoClose: async () => 0,
     urgentAgentBusy: async () => agentBusy,
+    urgentMuzaPending: async () => muzaPending,
   },
 })
 const { default: handler } = await import('../api/chat-status.js')
@@ -79,6 +81,7 @@ test('polling devolve comandos e respostas dos agentes com o agente ativo e o es
   assert.equal(data.urgent.active_agent, 'muza')
   assert.equal(data.urgent.needs_mikael, false)
   assert.equal(data.urgent.agent_busy, true)
+  assert.equal(data.urgent.muza_pending, true)
   assert.deepEqual(
     data.urgent.messages.map((m) => [m.id, m.role, m.kind, m.content]),
     [
@@ -124,4 +127,19 @@ test('polling mostra que Muza chamou o Mikael e que a conversa foi encerrada aut
   assert.equal(data2.urgent.active, false)
   assert.equal(data2.urgent.status, 'closed')
   assert.equal(data2.urgent.active_agent, 'leak')
+})
+
+test('polling marca muza_pending como falso depois da resposta da Muza', async () => {
+  threadStatus = 'open'
+  activeAgent = 'muza'
+  needsMikael = false
+  agentBusy = false
+  muzaPending = false
+  const res = fakeRes()
+  await handler({ method: 'GET', query: { urgent: 'conv-12345678', after: '0' }, headers: {} }, res)
+  assert.equal(res.statusCode, 200)
+  const data = JSON.parse(res.body)
+  assert.equal(data.urgent.active_agent, 'muza')
+  assert.equal(data.urgent.muza_pending, false)
+  assert.equal(data.urgent.agent_busy, false)
 })

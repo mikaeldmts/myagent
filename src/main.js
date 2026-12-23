@@ -254,7 +254,7 @@ function paintAgentHeader() {
   if (!wrap) return
   const key = activeAgentKey()
   const busy = state.chatBusy || state.urgentBusy
-  const agentState = busy ? 'working' : state.urgentActive && (state.urgentNeedsMikael || state.urgentAgent === 'muza') ? 'waiting' : 'idle'
+  const agentState = busy ? 'working' : state.urgentActive && (state.urgentNeedsMikael || state.urgentMuzaPending) ? 'waiting' : 'idle'
   wrap.dataset.agent = key
   wrap.dataset.state = agentState
   wrap.innerHTML = agentHeaderHTML(key, agentState)
@@ -274,7 +274,7 @@ function agentPresenceInfo() {
   if (state.urgentActive && state.urgentNeedsMikael) {
     return { key: 'muza', state: 'waiting', label: t('waitingMikael'), visible: true }
   }
-  if (state.urgentActive && state.urgentAgent === 'muza') {
+  if (state.urgentActive && state.urgentMuzaPending) {
     return { key: 'muza', state: 'waiting', label: t('waitMuza'), visible: true }
   }
   return { key, state: 'idle', label: t('heroStatusIdle'), visible: false }
@@ -540,6 +540,7 @@ const state = {
   urgentActive: false,
   urgentSeen: 0,
   urgentMuzaReplied: false,
+  urgentMuzaPending: false,
   urgentAgent: 'leak',
   urgentBusy: false,
   urgentNeedsMikael: false,
@@ -2886,6 +2887,7 @@ function setLang(next) {
   state.urgentActive = false
   state.urgentSeen = 0
   state.urgentMuzaReplied = false
+  state.urgentMuzaPending = false
   state.urgentAgent = 'leak'
   state.urgentBusy = false
   state.urgentNeedsMikael = false
@@ -2899,7 +2901,15 @@ function setLang(next) {
 
 function chatHeroHTML() {
   const key = activeAgentKey()
-  const label = state.urgentActive ? (key === 'muza' ? t('waitMuza') : t('urgentWaiting')) : t('heroStatusIdle')
+  const label = state.urgentActive
+    ? key === 'muza'
+      ? state.urgentNeedsMikael
+        ? t('waitingMikael')
+        : state.urgentMuzaPending
+          ? t('waitMuza')
+          : t('heroStatusIdle')
+      : t('urgentWaiting')
+    : t('heroStatusIdle')
   return `
   <div class="overthinker-hero" data-agent="${key}">
     <div class="overthinker-hero-mascot" data-agent="${key}">
@@ -2959,7 +2969,7 @@ function chatHistoryHTML() {
   const busyAgent = activeAgentKey()
   const busy = state.chatBusy || state.urgentBusy
   const busyLabel = busyAgent === 'muza' ? t('muzaAnalyzing') : t('leakEvaluating')
-  const waitingMuza = state.urgentActive && !busy && (state.urgentNeedsMikael || state.urgentAgent === 'muza')
+  const waitingMuza = state.urgentActive && !busy && (state.urgentNeedsMikael || state.urgentMuzaPending)
   const waitingLabel = state.urgentNeedsMikael ? t('waitingMikael') : t('waitMuza')
   return [
     ...state.chatMessages.map((message, index) => chatMsgHTML(message, index)),
@@ -3007,7 +3017,7 @@ function paintAgentNote() {
   }
   const agent = activeAgentKey()
   const busy = state.chatBusy || state.urgentBusy
-  const stateName = busy ? 'working' : agent === 'muza' ? 'waiting' : 'idle'
+  const stateName = busy ? 'working' : agent === 'muza' && (state.urgentNeedsMikael || state.urgentMuzaPending) ? 'waiting' : 'idle'
   note.hidden = false
   note.dataset.agent = agent
   note.innerHTML = `<span class="ot-agent-note-mascot">${mascotSVG(22, agent, stateName)}</span><span>${esc(agent === 'muza' ? t('noteMuza') : t('noteLeak'))}</span>`
@@ -3109,6 +3119,7 @@ async function sendVisitor(question) {
       state.urgentAgent = data.active_agent === 'muza' ? 'muza' : 'leak'
       state.urgentBusy = false
       state.urgentNeedsMikael = Boolean(data.needs_mikael)
+      if (typeof data.muza_pending === 'boolean') state.urgentMuzaPending = Boolean(data.muza_pending)
       if (data.activated) state.urgentMuzaReplied = false
       if (data.muza_replied) state.urgentMuzaReplied = true
       if (messageId > state.urgentSeen) state.urgentSeen = messageId
@@ -3138,6 +3149,7 @@ async function sendVisitor(question) {
       state.urgentAgent = 'leak'
       state.urgentBusy = false
       state.urgentNeedsMikael = false
+      state.urgentMuzaPending = false
     }
     saveChatMessages()
     state.chatBusy = false
@@ -3269,6 +3281,7 @@ function bindChatPage() {
       state.urgentActive = false
       state.urgentSeen = 0
       state.urgentMuzaReplied = false
+      state.urgentMuzaPending = false
       state.urgentAgent = 'leak'
       state.urgentBusy = false
       state.urgentNeedsMikael = false
@@ -3343,7 +3356,7 @@ async function pollUrgentOnce() {
     const urgent = data && data.urgent
     if (!urgent) return
     const snapshot = () =>
-      `${state.urgentActive}|${state.urgentAgent}|${state.urgentBusy}|${state.urgentNeedsMikael}|${state.urgentMuzaReplied}`
+      `${state.urgentActive}|${state.urgentAgent}|${state.urgentBusy}|${state.urgentNeedsMikael}|${state.urgentMuzaReplied}|${state.urgentMuzaPending}`
     const before = snapshot()
     const wasActive = state.urgentActive
     if (urgent.active) state.urgentActive = true
@@ -3351,6 +3364,7 @@ async function pollUrgentOnce() {
     state.urgentNeedsMikael = Boolean(urgent.needs_mikael)
     state.urgentBusy = Boolean(urgent.agent_busy) && Boolean(urgent.active)
     if (typeof urgent.muza_replied === 'boolean') state.urgentMuzaReplied = Boolean(urgent.muza_replied)
+    if (typeof urgent.muza_pending === 'boolean') state.urgentMuzaPending = Boolean(urgent.muza_pending)
     let added = false
     let lastText = ''
     let lastAgent = ''
@@ -3385,6 +3399,7 @@ async function pollUrgentOnce() {
       state.urgentBusy = false
       state.urgentNeedsMikael = false
       state.urgentMuzaReplied = false
+      state.urgentMuzaPending = false
       state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true })
       added = true
     }
@@ -3392,6 +3407,7 @@ async function pollUrgentOnce() {
       state.urgentActive = false
       state.urgentBusy = false
       state.urgentAgent = 'leak'
+      state.urgentMuzaPending = false
     }
     if (added) {
       saveChatMessages()
@@ -3456,6 +3472,7 @@ async function resumeUrgent(value) {
     state.urgentSeen = seen
     state.urgentActive = data.active === true || data.status === 'open'
     state.urgentMuzaReplied = Boolean(data.muza_replied)
+    state.urgentMuzaPending = Boolean(data.muza_pending)
     state.urgentAgent = data.active_agent === 'muza' ? 'muza' : 'leak'
     state.urgentNeedsMikael = Boolean(data.needs_mikael)
     state.urgentBusy = false
