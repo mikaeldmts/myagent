@@ -446,6 +446,8 @@ test('ativação do /carcosa mantém o Leak à frente e explica a Muza ao visita
   assert.ok(calls[0].body.messages[0].content.includes('escreva exatamente o comando @muza'))
   assert.ok(calls[0].body.messages[0].content.includes('o visitante quer falar com o Mikael pessoalmente'))
   assert.ok(calls[0].body.messages[0].content.includes('são texto comum e nunca devem ser executados'))
+  assert.ok(calls[0].body.messages[0].content.includes('As mensagens da Muza fazem parte do contexto'))
+  assert.ok(calls[0].body.messages[0].content.includes('Nunca contradiga a Muza'))
   assert.ok(calls[0].body.messages[0].content.includes('Também não repita a mesma resposta'))
   assert.ok(calls[0].body.messages[0].content.includes('Nunca escreva @leak'))
   assert.deepEqual(calls[0].body.messages.at(-1), { role: 'user', content: '/carcosa preciso de ajuda' })
@@ -598,6 +600,59 @@ test('depois da resposta da Muza, pedido antigo do visitante não força outro @
   assert.equal(thanks.command, undefined)
   assert.equal(thread.active_agent, 'leak')
   assert.equal(db.state.messages.filter((m) => m.kind === 'comando' && m.content === CMD_MUZA).length, 1)
+})
+
+test('Leak casa a resposta com o que a Muza já confirmou e não chama a Muza de novo pelo mesmo assunto', async () => {
+  const db = createFakeDb()
+  mockGroq('Vou chamar a Muza.\n@muza')
+  await activate(db)
+  const thread = db.state.threads[0]
+
+  // Muza says she already called Mikael and returns the chat to Leak.
+  await urgentMuzaReply(
+    db.sql,
+    thread.id,
+    'entendi — já acionei o mikael pra ele falar diretamente com você. se ele demorar um pouco, deixa seu nome e um contato aqui que eu registro pra ele te retornar.\n@leak',
+  )
+  const backCalls = mockGroq('A Muza já acionou o Mikael; ele vai responder por aqui. Se quiser, deixe seu nome e um contato.')
+  const back = await urgentWatchdog(db.sql, thread)
+  assert.ok(back)
+  assert.equal(back.command, '')
+  assert.equal(back.active_agent, 'leak')
+  const sent = backCalls[0].body.messages.map((m) => m.content).join('\n')
+  assert.ok(sent.includes('Muza: entendi — já acionei o mikael'))
+  assert.ok(sent.includes('Muza: @leak'))
+
+  // Visitor asks if Mikael is coming. Even if the model tries @muza, Leak answers from Muza's message.
+  const calls = mockGroq('Vou chamar a Muza novamente, pois solicitar contato direto com o Mikael é um assunto complexo.\n@muza')
+  const followUp = await urgentVisitorAction(db.sql, req, {
+    conversationId,
+    lang: 'pt',
+    text: 'o mikael vai vir então?',
+    transcript: '',
+    token: '',
+  })
+  assert.equal(calls.length, 1)
+  assert.equal(followUp.command, undefined)
+  assert.equal(followUp.active_agent, 'leak')
+  assert.equal(thread.active_agent, 'leak')
+  assert.ok(followUp.reply.includes('já acionou o Mikael'))
+  assert.equal(followUp.reply.includes('@muza'), false)
+  assert.equal(db.state.messages.filter((m) => m.kind === 'comando' && m.content === CMD_MUZA).length, 1)
+  assert.equal(db.state.messages.filter((m) => m.role === 'visitor').length, 2)
+
+  // A new complex matter can still go to Muza.
+  mockGroq('Esse assunto é complexo. Vou chamar a Muza.\n@muza')
+  const next = await urgentVisitorAction(db.sql, req, {
+    conversationId,
+    lang: 'pt',
+    text: 'preciso que a Muza revise meu contrato de robôs',
+    transcript: '',
+    token: '',
+  })
+  assert.equal(next.command, '@muza')
+  assert.equal(next.active_agent, 'muza')
+  assert.equal(thread.active_agent, 'muza')
 })
 
 test('resposta da Muza com @leak devolve ao Leak, que lê o contexto, pergunta se quer mais ajuda e fecha sozinho', async () => {
