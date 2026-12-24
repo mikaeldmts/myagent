@@ -123,6 +123,7 @@ const I18N = {
     langAria: 'Idioma da página',
     audioOn: 'Desativar sons do site',
     audioOff: 'Ativar sons do site',
+    home: 'Ir para o site principal',
   },
   en: {
     title: 'Leak — my personal and social agent',
@@ -187,6 +188,7 @@ const I18N = {
     langAria: 'Page language',
     audioOn: 'Turn off site sounds',
     audioOff: 'Turn on site sounds',
+    home: 'Go to the main site',
   },
 }
 
@@ -3063,6 +3065,7 @@ function langSwitchHTML() {
               ).join('')}
             </div>
             ${audioToggleHTML()}
+            <a class="ot-home-link" href="https://datazeromi.vercel.app" title="${esc(t('home'))}" aria-label="${esc(t('home'))}">${icon('home')}</a>
           </div>`
 }
 

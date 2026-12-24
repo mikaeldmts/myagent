@@ -2578,7 +2578,8 @@ details.endpoint {
   gap: 8px;
 }
 
-.ot-audio-toggle {
+.ot-audio-toggle,
+.ot-home-link {
   display: grid;
   place-items: center;
   width: 30px;
@@ -2590,24 +2591,29 @@ details.endpoint {
   color: var(--text);
   cursor: pointer;
   flex-shrink: 0;
+  text-decoration: none;
   transition: color 180ms ease, background 180ms ease, border-color 180ms ease, transform 120ms ease;
 }
 
-.ot-audio-toggle .icon {
+.ot-audio-toggle .icon,
+.ot-home-link .icon {
   width: 15px;
   height: 15px;
 }
 
-.ot-audio-toggle:hover {
+.ot-audio-toggle:hover,
+.ot-home-link:hover {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.1);
 }
 
-.ot-audio-toggle:active {
+.ot-audio-toggle:active,
+.ot-home-link:active {
   transform: scale(0.94);
 }
 
-.ot-audio-toggle:focus-visible {
+.ot-audio-toggle:focus-visible,
+.ot-home-link:focus-visible {
   outline: 2px solid rgba(var(--agent-rgb, 52, 211, 153), 0.6);
   outline-offset: 2px;
 }
