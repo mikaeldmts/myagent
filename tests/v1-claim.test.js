@@ -217,10 +217,10 @@ function claimReq(workerId, triggerId) {
 }
 
 mock.module(new URL('../api/_lib/db.js', import.meta.url).href, {
-  exports: { db: () => current.sql, ensureSchema: async () => {} },
+  namedExports: { db: () => current.sql, ensureSchema: async () => {} },
 })
 mock.module(new URL('../api/_lib/auth.js', import.meta.url).href, {
-  exports: { requireApiKey: async () => ({ ok: true }), requireAdmin: async () => ({ user: {} }) },
+  namedExports: { requireApiKey: async () => ({ ok: true }), requireAdmin: async () => ({ user: {} }) },
 })
 const { default: handler } = await import('../api/v1/[...slug].js')
 

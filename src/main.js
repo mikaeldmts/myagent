@@ -767,7 +767,32 @@ function dismissBoot(boot) {
   requestAnimationFrame(() => boot.classList.add('is-leaving'))
 }
 
+let adminCssReady = false
+let adminCssLoading = false
+
+function wantsAdminCss() {
+  if (!state.user) {
+    if (state.health && state.health.adminExists === false) return true
+    return onLoginRoute()
+  }
+  if (onUrgentRoute() && isAdmin()) return false
+  return true
+}
+
 function render() {
+  if (state.ready && wantsAdminCss() && !adminCssReady) {
+    if (!adminCssLoading) {
+      adminCssLoading = true
+      import('./admin.css').catch((error) => {
+        console.error('CSS do painel', error)
+      }).finally(() => {
+        adminCssReady = true
+        adminCssLoading = false
+        render()
+      })
+    }
+    return
+  }
   stopTyping()
   stopUrgentPolling()
   stopUrgentAdminPolling()

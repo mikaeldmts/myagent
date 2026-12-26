@@ -58,10 +58,10 @@ const sql = async (strings, ...values) => {
 }
 
 mock.module(new URL('../api/_lib/db.js', import.meta.url).href, {
-  exports: { db: () => sql, ensureSchema: async () => {} },
+  namedExports: { db: () => sql, ensureSchema: async () => {} },
 })
 mock.module(new URL('../api/_lib/urgent.js', import.meta.url).href, {
-  exports: {
+  namedExports: {
     cleanConversationId: (value) => String(value ?? '').trim(),
     cleanUrgentToken: (value) => String(value ?? '').trim(),
     urgentWatchdog: async () => null,

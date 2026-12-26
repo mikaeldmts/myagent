@@ -45,7 +45,7 @@ const sql = async (strings, ...values) => {
 }
 
 mock.module(new URL('../api/_lib/db.js', import.meta.url).href, {
-  exports: { db: () => sql, ensureSchema: async () => {} },
+  namedExports: { db: () => sql, ensureSchema: async () => {} },
 })
 const { default: handler } = await import('../api/urgent-status.js')
 

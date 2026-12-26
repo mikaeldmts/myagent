@@ -48,10 +48,10 @@ test('pendência da Muza só conta com @muza sem resposta ou nova mensagem do vi
   }
 
   mock.module(new URL('../api/_lib/db.js', import.meta.url).href, {
-    exports: { db: () => sql, ensureSchema: async () => {} },
+    namedExports: { db: () => sql, ensureSchema: async () => {} },
   })
   mock.module(new URL('../api/_lib/auth.js', import.meta.url).href, {
-    exports: { requireApiKey: async () => ({ ok: true }) },
+    namedExports: { requireApiKey: async () => ({ ok: true }) },
   })
   const { default: handler } = await import('../api/_lib/v1/urgent.js')
 
