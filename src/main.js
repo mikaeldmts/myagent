@@ -3060,15 +3060,6 @@ function setLang(next) {
 
 function chatHeroHTML() {
   const key = activeAgentKey()
-  const label = state.urgentActive
-    ? key === 'muza'
-      ? state.urgentNeedsMikael
-        ? t('waitingMikael')
-        : state.urgentMuzaPending
-          ? t('waitMuza')
-          : t('heroStatusIdle')
-      : t('urgentWaiting')
-    : t('heroStatusIdle')
   const starters = t('starters')
   const starterButtons = Array.isArray(starters) && starters.length
     ? `<div class="ot-starters" role="group" aria-label="${esc(t('startersAria'))}">
@@ -3084,13 +3075,6 @@ function chatHeroHTML() {
   return `
   <div class="overthinker-hero ot-start${startIntroPlayed ? '' : ' is-enter'}" data-agent="${key}">
     <span class="ot-start-glow" aria-hidden="true"></span>
-    <div class="overthinker-hero-mascot" data-agent="${key}">
-      <span class="ot-hero-halo" aria-hidden="true"></span>
-      <span class="ot-hero-orbit" aria-hidden="true"><i></i><i></i><i></i></span>
-      <div class="ot-hero-core"><div id="ot-hero-mascot" class="ot-hero-avatar"></div></div>
-      <span class="ot-hero-status"><i class="ot-led" aria-hidden="true"></i><span id="ot-hero-status-text">${esc(label)}</span></span>
-    </div>
-    <h2>${esc(t('helloTitle'))}</h2>
     <p class="overthinker-hero-sub">${esc(t('heroSub'))}</p>
     ${starterButtons}
     <p class="ot-start-urgent"><span class="ot-start-urgent-tag" aria-hidden="true">!</span>${esc(t('startUrgent'))}</p>
