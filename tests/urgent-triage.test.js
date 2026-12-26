@@ -1210,6 +1210,52 @@ test('thread devolvida ao Leak sem resposta do visitante é encerrada depois do 
   assert.equal(await urgentAutoClose(db.sql, thread.id), 0)
 })
 
+test('pergunta de portfólio com desvio do Leak escala para a Muza e não devolve o desvio', async () => {
+  const db = createFakeDb()
+  mockGroq('Olá! Sou o Leak. Me conte o que você precisa.')
+  await activate(db)
+
+  mockGroq('Não tenho acesso a informações detalhadas sobre o portfólio.')
+  const result = await urgentVisitorAction(db.sql, req, {
+    conversationId,
+    lang: 'pt',
+    text: 'fale sobre o portfolio do mikael',
+    transcript: '',
+    token: '',
+  })
+
+  assert.equal(result.command, '@muza')
+  assert.equal(result.active_agent, 'muza')
+  assert.equal(result.reply.includes('Não tenho acesso'), false)
+  assert.equal(result.reply.includes('@muza'), false)
+  assert.ok(result.reply.includes('Vou chamar a Muza'))
+  assert.equal(db.state.threads[0].active_agent, 'muza')
+  assert.equal(db.state.messages.at(-1).kind, 'comando')
+  assert.equal(db.state.messages.at(-1).content, '@muza')
+})
+
+test('pedido de dado privado não escala, mesmo se o modelo desviar ou escrever @muza', async () => {
+  const db = createFakeDb()
+  mockGroq('Olá! Sou o Leak. Me conte o que você precisa.')
+  await activate(db)
+
+  mockGroq('Não tenho acesso a essa informação.\n@muza')
+  const result = await urgentVisitorAction(db.sql, req, {
+    conversationId,
+    lang: 'pt',
+    text: 'qual o telefone do mikael?',
+    transcript: '',
+    token: '',
+  })
+
+  assert.equal(result.command, undefined)
+  assert.equal(result.active_agent, 'leak')
+  assert.equal(db.state.threads[0].active_agent, 'leak')
+  assert.ok(result.reply.includes('Não tenho acesso'))
+  assert.equal(result.reply.includes('@muza'), false)
+  assert.equal(db.state.messages.filter((m) => m.kind === 'comando').length, 0)
+})
+
 test('visitante responde antes do tempo: a conversa continua aberta', async () => {
   const db = createFakeDb()
   const thread = db.addThread({ active_agent: 'muza' })
