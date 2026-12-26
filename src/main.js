@@ -747,6 +747,26 @@ function onUrgentRoute() {
 
 const app = document.querySelector('#app')
 
+const BOOT_HTML = `<div class="boot" role="status"><p class="boot-mark"><b>$</b> LEAK</p><div class="boot-track" aria-hidden="true"><i class="boot-bar"></i></div><p class="boot-note">acordando o leak…</p></div>`
+
+function dismissBoot(boot) {
+  if (!boot) return
+  app.appendChild(boot)
+  const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduce) {
+    boot.remove()
+    return
+  }
+  const drop = () => {
+    if (boot.isConnected) boot.remove()
+  }
+  boot.addEventListener('transitionend', (event) => {
+    if (event.target === boot && event.propertyName === 'opacity') drop()
+  })
+  setTimeout(drop, 280)
+  requestAnimationFrame(() => boot.classList.add('is-leaving'))
+}
+
 function render() {
   stopTyping()
   stopUrgentPolling()
@@ -756,9 +776,10 @@ function render() {
   paintedChatTotal = 0
   paintedUrgTotal = 0
   if (!state.ready) {
-    app.innerHTML = `<div class="boot"><span class="spinner"></span></div>`
+    if (!app.querySelector('.boot')) app.innerHTML = BOOT_HTML
     return
   }
+  const boot = app.querySelector('.boot')
   if (!state.user) {
     state.onLogin = onLoginRoute()
     if (state.health && state.health.adminExists === false) {
@@ -766,6 +787,7 @@ function render() {
       document.title = 'Configuração inicial — Leak'
       app.innerHTML = setupHTML()
       bindSetup()
+      dismissBoot(boot)
       return
     }
     if (state.onLogin) {
@@ -773,21 +795,26 @@ function render() {
       document.title = 'Acesso admin — Leak'
       app.innerHTML = loginHTML()
       bindLogin()
+      dismissBoot(boot)
       return
     }
     setPublicMeta()
     app.innerHTML = chatPageHTML()
     bindChatPage()
+    dismissBoot(boot)
+    return
   } else if (onUrgentRoute() && isAdmin()) {
     document.documentElement.lang = 'pt-BR'
     document.title = 'Chat urgente — Muza'
     app.innerHTML = urgentPageHTML()
     bindUrgentPage()
+    dismissBoot(boot)
   } else {
     document.documentElement.lang = 'pt-BR'
     document.title = `${VIEWS[state.view] || 'Painel'} — Leak`
     app.innerHTML = shellHTML()
     bindShell()
+    dismissBoot(boot)
   }
 }
 
