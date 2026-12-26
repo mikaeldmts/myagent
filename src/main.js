@@ -80,7 +80,6 @@ const I18N = {
     pausedDefault: 'O chat com o Leak está pausado no momento. Volte mais tarde.',
     greeting:
       'Oi! Eu sou o Leak, o agente deste site. Fique à vontade para deixar um recado, pedir um agendamento ou propor uma entrevista. Para casos urgentes, digite /carcosa para abrir um ticket: eu continuo à frente da conversa e só chamo a Muza com o comando @muza quando o assunto é específico e complexo. A Muza só é requisitada em assuntos complexos, que exigem raciocínio mais alto, e por isso responde mais devagar: ela controla todo o ecossistema automatizado do Mikael — trabalho, estudos, saúde, finanças, robôs físicos e virtuais — e é um segundo Mikael. Visitantes não podem digitar comandos além de /carcosa.',
-    helloTitle: 'Olá, eu sou o Leak',
     heroSub:
       'Oi! Sou o Leak, o agente deste site. Deixe um recado, peça um agendamento ou proponha uma entrevista — eu respondo por aqui.',
     startHint: 'Escolha uma opção ou escreva sua mensagem abaixo',
@@ -145,7 +144,6 @@ const I18N = {
     pausedDefault: 'The chat with Leak is paused right now. Come back later.',
     greeting:
       "Hi! I am Leak, the agent of this site. Feel free to leave a message, ask for a meeting or propose an interview. For urgent cases, type /carcosa to open a ticket: I stay in front of the conversation and only call Muza with the @muza command when the matter is specific and complex. Muza is only called for complex matters that need higher reasoning, so she answers more slowly: she controls Mikael's whole automated ecosystem — work, studies, health, finances, physical and virtual robots — and she is a second Mikael. Visitors cannot type commands other than /carcosa.",
-    helloTitle: 'Hi, I am Leak',
     heroSub:
       'Hi! I am Leak, the agent of this site. Leave a message, ask for a meeting or propose an interview — I answer right here.',
     startHint: 'Pick an option or type your message below',
@@ -3066,18 +3064,23 @@ function chatHeroHTML() {
         ${starters
           .map(
             (item, index) =>
-              `<button type="button" class="ot-starter" data-starter="${index}"><span class="ot-starter-prompt" aria-hidden="true">&gt;</span>${esc(item.label)}</button>`,
+              `<button type="button" class="ot-starter" data-starter="${index}"><span class="ot-starter-prompt" aria-hidden="true">&gt;</span><span class="ot-starter-label">${esc(item.label)}</span><span class="ot-starter-arrow" aria-hidden="true"></span></button>`,
           )
           .join('')}
       </div>
       <p class="ot-start-hint">${esc(t('startHint'))}</p>`
     : ''
+  const heroSub = String(t('heroSub') || '')
+  const heroCut = heroSub.indexOf('. ')
+  const heroLead = heroCut < 0 ? heroSub : heroSub.slice(0, heroCut + 1)
+  const heroRest = heroCut < 0 ? '' : heroSub.slice(heroCut + 2)
   return `
   <div class="overthinker-hero ot-start${startIntroPlayed ? '' : ' is-enter'}" data-agent="${key}">
     <span class="ot-start-glow" aria-hidden="true"></span>
-    <p class="overthinker-hero-sub">${esc(t('heroSub'))}</p>
+    <p class="ot-start-status"><i class="ot-start-status-dot" aria-hidden="true"></i><span>${esc(t('heroStatusIdle'))}</span></p>
+    <p class="overthinker-hero-sub"><span class="ot-start-lead">${esc(heroLead)}</span>${heroRest ? `<span class="ot-start-rest">${esc(heroRest)}</span>` : ''}</p>
     ${starterButtons}
-    <p class="ot-start-urgent"><span class="ot-start-urgent-tag" aria-hidden="true">!</span>${esc(t('startUrgent'))}</p>
+    <p class="ot-start-urgent">${esc(t('startUrgent'))}</p>
   </div>`
 }
 

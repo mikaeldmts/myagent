@@ -3385,12 +3385,6 @@ details.endpoint {
   to { transform: rotate(360deg); }
 }
 
-/* Hero mascot avatar: static by itself; the landing motion layer in the
-   start-screen section below handles the entrance and the calm idle. */
-.overthinker-hero-mascot .ot-hero-avatar {
-  transform-origin: 50% 56%;
-}
-
 /* Mensagens ----------------------------------------------------- */
 
 .overthinker-messages {
@@ -3788,176 +3782,6 @@ details.endpoint {
   gap: 14px;
   margin: auto 0;
   padding: 38px 8px 26px;
-}
-
-.overthinker-hero-mascot {
-  --agent: #34d399;
-  --agent-rgb: 52, 211, 153;
-  position: relative;
-  width: 164px;
-  height: 164px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  margin-bottom: 14px;
-  background: radial-gradient(circle at 50% 36%, rgba(var(--agent-rgb), 0.3), rgba(9, 9, 9, 0.96) 70%);
-  border: 1px solid rgba(var(--agent-rgb), 0.42);
-  box-shadow:
-    0 0 64px -14px rgba(var(--agent-rgb), 0.75),
-    inset 0 0 34px rgba(var(--agent-rgb), 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  isolation: isolate;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
-}
-
-.ot-hero-halo {
-  position: absolute;
-  inset: -18px;
-  border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 0 52%, rgba(var(--agent-rgb), 0.65) 78%, transparent 90%);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
-  opacity: 0.65;
-  animation: otHeroSpin 7s linear infinite;
-  pointer-events: none;
-  z-index: -1;
-}
-
-.ot-hero-orbit {
-  position: absolute;
-  inset: -10px;
-  border-radius: 50%;
-  animation: otHeroOrbit 14s linear infinite;
-  pointer-events: none;
-}
-
-.ot-hero-orbit i {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--agent);
-  box-shadow: 0 0 12px 2px rgba(var(--agent-rgb), 0.8);
-}
-
-.ot-hero-orbit i:nth-child(1) { top: -2px; left: 50%; margin-left: -3.5px; }
-.ot-hero-orbit i:nth-child(2) { bottom: 8%; right: 4%; width: 5px; height: 5px; opacity: 0.75; }
-.ot-hero-orbit i:nth-child(3) { bottom: 8%; left: 4%; width: 4px; height: 4px; opacity: 0.55; }
-
-.ot-hero-core {
-  width: 124px;
-  height: 124px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 30%, rgba(var(--agent-rgb), 0.16), rgba(4, 4, 4, 0.7) 74%);
-  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.65), 0 12px 24px -12px rgba(0, 0, 0, 0.9);
-  animation: otHeroFloat 4.6s ease-in-out infinite;
-}
-
-.overthinker-hero-mascot .ot-hero-avatar {
-  width: 108px;
-  height: 108px;
-  display: grid;
-  place-items: center;
-}
-
-.overthinker-hero-mascot .ot-hero-avatar > svg,
-.overthinker-hero-mascot .ot-hero-avatar > canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.ot-hero-status {
-  position: absolute;
-  left: 50%;
-  bottom: -20px;
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: rgba(8, 8, 8, 0.94);
-  border: 1px solid rgba(var(--agent-rgb), 0.45);
-  box-shadow: 0 0 18px -6px rgba(var(--agent-rgb), 0.8);
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--agent);
-}
-
-.ot-led {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--agent);
-  box-shadow: 0 0 9px var(--agent);
-  animation: otLedPulse 1.6s ease-in-out infinite;
-  flex-shrink: 0;
-}
-
-.overthinker-hero-mascot.is-busy,
-.overthinker-hero-mascot.is-waiting {
-  border-color: rgba(var(--agent-rgb), 0.85);
-  box-shadow:
-    0 0 76px -10px rgba(var(--agent-rgb), 0.9),
-    inset 0 0 40px rgba(var(--agent-rgb), 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  animation: otHeroPulse 1.6s ease-in-out infinite;
-}
-
-.overthinker-hero-mascot.is-busy .ot-hero-halo {
-  opacity: 1;
-  animation-duration: 1.8s;
-}
-
-.overthinker-hero-mascot.is-busy .ot-hero-orbit,
-.overthinker-hero-mascot.is-waiting .ot-hero-orbit {
-  animation-duration: 5s;
-}
-
-.overthinker-hero-mascot.is-waiting .ot-hero-halo {
-  animation-duration: 3.2s;
-  opacity: 0.85;
-}
-
-.overthinker-hero-mascot.is-busy .ot-led,
-.overthinker-hero-mascot.is-waiting .ot-led {
-  animation-duration: 0.8s;
-}
-
-.overthinker-hero h2 {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: clamp(1.2rem, 2.4vw, 1.7rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #ffffff;
-  text-shadow: 0 0 22px rgba(var(--agent-rgb), 0.35);
-}
-
-@keyframes otHeroSpin {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes otHeroOrbit {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes otHeroFloat {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-5px) scale(1.015); }
-}
-
-@keyframes otHeroPulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.025); }
 }
 
 @keyframes otLedPulse {
@@ -4409,9 +4233,6 @@ details.endpoint {
   .ot-lang-switch button { padding: 4px 7px; font-size: 0.56rem; }
   .ot-rail-text small { display: none; }
   .overthinker-input-bar textarea { font-size: 16px; }
-  .overthinker-hero-mascot { width: 132px; height: 132px; }
-  .ot-hero-core { width: 100px; height: 100px; }
-  .overthinker-hero-mascot .ot-hero-avatar { width: 86px; height: 86px; }
   .ot-companion { left: 10px; bottom: 10px; min-width: 0; max-width: calc(100vw - 20px); padding: 10px 40px 14px 10px; }
   .ot-companion-avatar { width: 56px; height: 56px; }
   .ot-companion-avatar > span { width: 48px; height: 48px; }
@@ -4419,13 +4240,8 @@ details.endpoint {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .overthinker-hero-mascot,
   .overthinker-thinking-dots span,
   .ot-type-caret,
-  .ot-hero-halo,
-  .ot-hero-orbit,
-  .ot-hero-core,
-  .ot-led,
   .ot-mascot svg,
   .ot-bot *,
   .ot-rail-mark .ot-mascot svg,
@@ -4760,22 +4576,6 @@ details.endpoint {
 @keyframes mxDotBlink {
   0%, 100% { opacity: 0.45; }
   50% { opacity: 1; }
-}
-
-@keyframes mxHeroTile {
-  0%, 100% {
-    box-shadow: 0 0 64px -14px rgba(var(--agent-rgb), 0.75), inset 0 0 34px rgba(var(--agent-rgb), 0.12),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  }
-  50% {
-    box-shadow: 0 0 88px -10px rgba(var(--agent-rgb), 0.95), inset 0 0 42px rgba(var(--agent-rgb), 0.2),
-      inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  }
-}
-
-@keyframes mxHeroTitle {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.86; }
 }
 
 @keyframes mxThreadGlow {
@@ -5233,20 +5033,8 @@ details.endpoint[open] .docs-body {
   transform: translateY(-1px);
 }
 
-.overthinker-hero-mascot {
-  animation: mxHeroTile 5.2s ease-in-out infinite;
-}
-
-.overthinker-hero h2 {
-  animation: mxHeroTitle 4.4s ease-in-out infinite;
-}
-
 .overthinker-hero-sub {
   animation: mxFadeIn 0.6s ease 150ms backwards;
-}
-
-.ot-hero-status {
-  animation: mxFadeIn 0.6s ease 300ms backwards;
 }
 
 .ot-urgent-pill:not([hidden]) {
@@ -5446,67 +5234,6 @@ details.endpoint[open] .docs-body {
   50% { opacity: 0.9; }
 }
 
-/* Hero mascot: the core, halo, orbit and status pill speed up while busy. */
-
-.ot-hero-core {
-  position: relative;
-}
-
-.overthinker-hero-mascot.is-busy .ot-hero-core {
-  animation-duration: 0.95s;
-}
-
-.overthinker-hero-mascot.is-waiting .ot-hero-core {
-  animation-duration: 2.4s;
-}
-
-.overthinker-hero-mascot.is-busy .ot-hero-core::after,
-.overthinker-hero-mascot.is-waiting .ot-hero-core::after {
-  content: '';
-  position: absolute;
-  inset: -6px;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  border-top-color: var(--agent);
-  border-right-color: rgba(var(--agent-rgb), 0.4);
-  pointer-events: none;
-  animation: otAgentSpin 0.8s linear infinite;
-}
-
-.overthinker-hero-mascot.is-waiting .ot-hero-core::after {
-  animation-duration: 2.6s;
-  opacity: 0.7;
-}
-
-.ot-hero-orbit i {
-  animation: mxOrbitDot 2.8s ease-in-out infinite;
-}
-
-.ot-hero-orbit i:nth-child(2) { animation-delay: 0.5s; }
-.ot-hero-orbit i:nth-child(3) { animation-delay: 1s; }
-
-.overthinker-hero-mascot.is-busy .ot-hero-orbit i {
-  animation-duration: 0.9s;
-}
-
-.overthinker-hero-mascot.is-waiting .ot-hero-orbit i {
-  animation-duration: 1.8s;
-}
-
-.overthinker-hero-mascot.is-busy .ot-hero-status,
-.overthinker-hero-mascot.is-waiting .ot-hero-status {
-  animation: mxStatusGlow 1.2s ease-in-out infinite;
-}
-
-.overthinker-hero-mascot.is-busy .ot-hero-halo {
-  filter: drop-shadow(0 0 8px rgba(var(--agent-rgb), 0.8));
-}
-
-.overthinker-hero-mascot.is-busy .ot-led,
-.overthinker-hero-mascot.is-waiting .ot-led {
-  animation-duration: 0.7s;
-}
-
 /* Header mark of the chat and of the urgent ticket. */
 
 .overthinker-brand[data-state="working"] .ot-agent-mark {
@@ -5649,9 +5376,6 @@ details.endpoint[open] .docs-body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ot-hero-core::after,
-  .ot-hero-orbit i,
-  .ot-hero-status,
   .ot-agent-mark,
   .ot-msg-mascot.is-working,
   .ot-msg-mascot.is-working::after,
@@ -5949,23 +5673,28 @@ details.endpoint[open] .docs-body {
   bottom: 112px;
 }
 
-/* Start screen: shown only before the first visitor message. It has its own
-   look (big mascot, short pitch and starter buttons). After the first
-   message the chat returns to the normal message flow. */
+/* Start screen: shown only before the first visitor message.
+   A quiet status line, the short pitch, a full-width menu and a footer.
+   After the first message the chat returns to the normal message flow. */
 
 .ot-page .ot-start {
+  --ot-start-pad-x: clamp(18px, 3vw, 28px);
+  --mo-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --mo-ease-loop: cubic-bezier(0.65, 0, 0.35, 1);
   position: relative;
   width: 100%;
-  max-width: 760px;
+  max-width: 680px;
   margin: 0 auto;
-  padding: clamp(26px, 5vh, 54px) clamp(16px, 4vw, 40px) 30px;
-  gap: 14px;
-  border: 1px solid rgba(var(--agent-rgb, 52, 211, 153), 0.18);
-  border-radius: 22px;
+  padding: 22px var(--ot-start-pad-x) 8px;
+  gap: 0;
+  align-items: stretch;
+  text-align: left;
+  border: 1px solid rgba(var(--agent-rgb), 0.18);
+  border-radius: 18px;
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(var(--agent-rgb, 52, 211, 153), 0.14), transparent 62%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 70%);
-  box-shadow: 0 34px 90px -60px rgba(var(--agent-rgb, 52, 211, 153), 0.8);
+    radial-gradient(ellipse at 50% 0%, rgba(var(--agent-rgb), 0.12), transparent 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(255, 255, 255, 0) 42%);
+  box-shadow: 0 28px 70px -48px rgba(var(--agent-rgb), 0.85);
   overflow: hidden;
   isolation: isolate;
 }
@@ -5973,128 +5702,179 @@ details.endpoint[open] .docs-body {
 .ot-start-glow {
   position: absolute;
   left: 50%;
-  top: -120px;
-  width: 340px;
-  height: 340px;
+  top: -140px;
+  width: 320px;
+  height: 280px;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(var(--agent-rgb, 52, 211, 153), 0.22), transparent 68%);
+  background: radial-gradient(circle, rgba(var(--agent-rgb), 0.2), transparent 68%);
   filter: blur(6px);
   pointer-events: none;
   z-index: -1;
 }
 
-.ot-page .ot-start .overthinker-hero-mascot {
-  width: 190px;
-  height: 190px;
-  margin-bottom: 20px;
+.ot-start-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--agent);
 }
 
-.ot-page .ot-start .ot-hero-core {
-  width: 146px;
-  height: 146px;
-}
-
-.ot-page .ot-start .overthinker-hero-mascot .ot-hero-avatar {
-  width: 128px;
-  height: 128px;
-}
-
-.ot-page .ot-start h2 {
-  font-size: clamp(1.7rem, 4.2vw, 2.45rem);
-  letter-spacing: -0.03em;
+.ot-start-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--agent);
+  box-shadow: 0 0 8px var(--agent);
+  animation: otLedPulse 1.8s ease-in-out infinite;
+  flex-shrink: 0;
 }
 
 .ot-page .ot-start .overthinker-hero-sub {
-  max-width: 500px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 38rem;
+  margin: 0;
   font-size: 0.92rem;
-  line-height: 1.6;
-  color: #d9d9d9;
-  text-wrap: balance;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.86);
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.ot-start-lead {
+  font-size: 1.02rem;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: -0.015em;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.ot-start-rest {
+  max-width: 46ch;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.46);
 }
 
 .ot-starters {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
   width: 100%;
-  max-width: 640px;
-  margin-top: 10px;
+  max-width: none;
+  margin: 18px 0 0;
+  gap: 0;
 }
 
 .ot-starter {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border-radius: 999px;
-  border: 1px solid rgba(var(--agent-rgb, 52, 211, 153), 0.32);
-  background: rgba(var(--agent-rgb, 52, 211, 153), 0.08);
-  color: #d1fae5;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 13px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.84);
   font-family: var(--font-mono);
-  font-size: 0.74rem;
-  font-weight: 600;
-  line-height: 1.2;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  text-align: left;
   cursor: pointer;
-  transition: transform 160ms ease, border-color 180ms ease, background 180ms ease, box-shadow 200ms ease;
+  transition:
+    color 320ms ease,
+    background 320ms ease,
+    box-shadow 320ms ease;
+}
+
+.ot-starter + .ot-starter {
+  border-top: 1px solid rgba(var(--agent-rgb), 0.16);
 }
 
 .ot-starter-prompt {
-  color: var(--agent, #34d399);
+  color: var(--agent);
   font-weight: 700;
+  flex-shrink: 0;
 }
 
-.ot-starter:hover {
-  transform: translateY(-2px);
-  border-color: rgba(var(--agent-rgb, 52, 211, 153), 0.72);
-  background: rgba(var(--agent-rgb, 52, 211, 153), 0.16);
-  box-shadow: 0 0 26px -12px rgba(var(--agent-rgb, 52, 211, 153), 0.95);
+.ot-starter-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.ot-starter-arrow {
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  color: rgba(255, 255, 255, 0.32);
+  transform: rotate(-45deg);
+  flex-shrink: 0;
+  transition: color 320ms ease, transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ot-starter:hover,
+.ot-starter:focus-visible {
+  color: var(--agent);
+  background: linear-gradient(90deg, rgba(var(--agent-rgb), 0.1), transparent 74%);
+  box-shadow: inset 2px 0 0 var(--agent);
+}
+
+.ot-starter:hover .ot-starter-arrow,
+.ot-starter:focus-visible .ot-starter-arrow {
+  color: var(--agent);
+  transform: rotate(-45deg) translate(2px, 2px);
 }
 
 .ot-starter:active {
-  transform: scale(0.97);
+  background: rgba(var(--agent-rgb), 0.14);
 }
 
 .ot-starter:focus-visible {
-  outline: 2px solid var(--agent, #34d399);
-  outline-offset: 2px;
+  outline: 1px solid var(--agent);
+  outline-offset: -1px;
 }
 
 .ot-start-hint {
-  margin: 0;
+  margin: 10px 0 0;
   font-family: var(--font-mono);
   font-size: 0.62rem;
   letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgba(255, 255, 255, 0.38);
+  text-align: left;
 }
 
 .ot-start-urgent {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 8px 0 0;
-  padding: 7px 13px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
+  display: block;
+  width: calc(100% + (2 * var(--ot-start-pad-x)));
+  margin: 16px calc(-1 * var(--ot-start-pad-x)) 0;
+  padding: 12px var(--ot-start-pad-x) 14px;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
   font-family: var(--font-mono);
   font-size: 0.64rem;
-  line-height: 1.4;
-  color: rgba(255, 255, 255, 0.58);
-}
-
-.ot-start-urgent-tag {
-  display: inline-grid;
-  place-items: center;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  border: 1px solid rgba(var(--agent-rgb, 52, 211, 153), 0.5);
-  color: var(--agent, #34d399);
-  font-size: 0.58rem;
-  font-weight: 700;
-  flex-shrink: 0;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.46);
+  text-align: left;
 }
 
 @media (max-width: 860px) {
@@ -6105,46 +5885,32 @@ details.endpoint[open] .docs-body {
 
 @media (max-width: 520px) {
   .ot-page .ot-start {
-    padding: 18px 12px 20px;
-    gap: 10px;
-    border-radius: 18px;
-  }
-  .ot-page .ot-start .overthinker-hero-mascot {
-    width: 104px;
-    height: 104px;
-    margin-bottom: 16px;
-  }
-  .ot-page .ot-start .ot-hero-core {
-    width: 80px;
-    height: 80px;
-  }
-  .ot-page .ot-start .overthinker-hero-mascot .ot-hero-avatar {
-    width: 68px;
-    height: 68px;
-  }
-  .ot-page .ot-start h2 {
-    font-size: 1.4rem;
+    --ot-start-pad-x: 14px;
+    padding-top: 18px;
+    padding-bottom: 4px;
+    border-radius: 16px;
   }
   .ot-page .ot-start .overthinker-hero-sub {
-    font-size: 0.82rem;
-    line-height: 1.48;
+    font-size: 0.86rem;
+  }
+  .ot-start-lead {
+    font-size: 0.96rem;
+  }
+  .ot-start-rest {
+    font-size: 0.74rem;
   }
   .ot-start-hint {
     display: none;
   }
-  .ot-starters {
-    gap: 8px;
-    margin-top: 6px;
-  }
   .ot-starter {
-    padding: 8px 12px;
-    font-size: 0.66rem;
+    padding: 12px 0;
+    font-size: 0.72rem;
   }
   .ot-start-urgent {
-    margin-top: 4px;
     font-size: 0.6rem;
   }
 }
+
 
 @media (max-width: 520px) {
   .ot-page {
@@ -6189,23 +5955,12 @@ details.endpoint[open] .docs-body {
 
 /* ============================================================
    Home / hero motion layer
-   One calm plan: one mascot in focus, slow surroundings, long
-   curves, no bounce and no overshoot. Only transform and opacity
-   are animated here.
+   The same calm entrance: one curve, a short cascade, the existing
+   glow. Only transform and opacity move.
    ============================================================ */
-
-.ot-page .ot-start {
-  --mo-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --mo-ease-loop: cubic-bezier(0.65, 0, 0.35, 1);
-}
 
 @keyframes otEnter {
   from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.98); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
-
-@keyframes otEnterHero {
-  from { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.98); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
@@ -6219,29 +5974,9 @@ details.endpoint[open] .docs-body {
   to { opacity: 1; }
 }
 
-@keyframes otStatusIn {
-  from { opacity: 0; }
-  to { opacity: 0.75; }
-}
-
-@keyframes otStatusPulse {
-  from { opacity: 0.72; transform: translateX(-50%) scale(1); }
-  to { opacity: 1; transform: translateX(-50%) scale(1.03); }
-}
-
-@keyframes otHeroIdle {
-  from { transform: translate3d(0, -5px, 0) scale(1); }
-  to { transform: translate3d(0, 5px, 0) scale(1.02); }
-}
-
 @keyframes otGlowDrift {
   from { opacity: 0.28; transform: translateX(-50%) translate3d(-12px, -4px, 0) scale(0.96); }
   to { opacity: 0.38; transform: translateX(-50%) translate3d(12px, 4px, 0) scale(1.06); }
-}
-
-@keyframes otOrbitDotIdle {
-  from { opacity: 0.4; transform: scale(1); }
-  to { opacity: 0.65; transform: scale(1.5); }
 }
 
 /* Page chrome enters with the same curve and overlaps the hero entrance. */
@@ -6258,174 +5993,58 @@ details.endpoint[open] .docs-body {
   animation: otEnter 800ms cubic-bezier(0.16, 1, 0.3, 1) 140ms backwards;
 }
 
-/* Background layers stay at 20-40% opacity; the mascot stays at 100%. */
+/* The glow stays faint. It is the only thing that keeps moving after entry. */
 
 .ot-page .ot-start .ot-start-glow {
   opacity: 0.32;
   animation: otGlowDrift 9s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
 }
 
-.ot-page .ot-start .overthinker-hero-mascot {
+.ot-page .ot-start .overthinker-hero-sub,
+.ot-page .ot-start .ot-start-status,
+.ot-page .ot-start .ot-start-hint,
+.ot-page .ot-start .ot-start-urgent,
+.ot-page .ot-start .ot-starter {
   animation: none;
 }
 
-.ot-page .ot-start .ot-hero-halo {
-  opacity: 0.3;
-  animation: otHeroSpin 22s linear infinite;
-}
+/* Entrance cascade: the next block starts near 70% of the previous one.
+   Status 160ms, pitch 620ms, rows 1100/1160/1220ms, hint 1580ms, footer 1900ms. */
 
-.ot-page .ot-start .ot-hero-orbit {
-  opacity: 0.5;
-  animation: otHeroOrbit 30s linear infinite;
-}
-
-.ot-page .ot-start .ot-hero-orbit i {
-  animation: otOrbitDotIdle 5.6s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
-}
-
-.ot-page .ot-start .ot-hero-orbit i:nth-child(2) { animation-delay: -1.9s; }
-.ot-page .ot-start .ot-hero-orbit i:nth-child(3) { animation-delay: -3.8s; }
-
-.ot-page .ot-start .ot-hero-core {
-  animation: otHeroIdle 7.2s ease-in-out -1.6s infinite alternate;
-  will-change: transform;
-}
-
-/* Muza floats on its own rhythm, offset from Leak. */
-.ot-page .ot-start .overthinker-hero-mascot[data-agent="muza"] .ot-hero-core {
-  animation-duration: 6.4s;
-  animation-delay: -4.2s;
-}
-
-.ot-page .ot-start h2 {
-  animation: none;
-}
-
-.ot-page .ot-start .overthinker-hero-sub {
-  animation: none;
-}
-
-.ot-page .ot-start .ot-hero-status {
-  opacity: 0.75;
-  animation: none;
-}
-
-/* Landing idle: the mascot stays almost still. Only the outer float and
-   breath, the soft blink and the tiny LED pulse move. State animations
-   (working, waiting, done) stay untouched. */
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-body,
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-shadow,
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-ring,
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-antenna,
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-ear,
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-pupils,
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-arm-l,
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-arm-r,
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-foot-l,
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-foot-r,
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-ping,
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-spark,
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-star {
-  animation: none;
-}
-
-.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-ball-halo {
-  animation-duration: 6.4s;
-}
-
-/* Entrance cascade: next block starts at ~70% of the previous one.
-   Hero 1100ms -> title 770ms -> sub 1330ms -> starters 1820/1880/1940ms
-   -> hint 2275ms -> urgent notice 2590ms. */
 .ot-page .ot-start.is-enter {
   animation: otCardIn 1000ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
-.ot-page .ot-start.is-enter .overthinker-hero-mascot {
-  animation: otEnterHero 1100ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
-}
-
-.ot-page .ot-start.is-enter .ot-hero-status {
-  animation: otStatusIn 450ms cubic-bezier(0.16, 1, 0.3, 1) 500ms both;
-}
-
-.ot-page .ot-start.is-enter h2 {
-  animation: otEnter 800ms cubic-bezier(0.16, 1, 0.3, 1) 770ms backwards;
+.ot-page .ot-start.is-enter .ot-start-status {
+  animation: otEnter 640ms cubic-bezier(0.16, 1, 0.3, 1) 160ms backwards;
 }
 
 .ot-page .ot-start.is-enter .overthinker-hero-sub {
-  animation: otEnter 700ms cubic-bezier(0.16, 1, 0.3, 1) 1330ms backwards;
+  animation: otEnter 700ms cubic-bezier(0.16, 1, 0.3, 1) 620ms backwards;
 }
 
 .ot-page .ot-start.is-enter .ot-starter:nth-child(1) {
-  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 1820ms backwards;
+  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 1100ms backwards;
 }
 
 .ot-page .ot-start.is-enter .ot-starter:nth-child(2) {
-  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 1880ms backwards;
+  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 1160ms backwards;
 }
 
 .ot-page .ot-start.is-enter .ot-starter:nth-child(3) {
-  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 1940ms backwards;
+  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 1220ms backwards;
 }
 
 .ot-page .ot-start.is-enter .ot-starter:nth-child(n + 4) {
-  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 2000ms backwards;
+  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 1280ms backwards;
 }
 
 .ot-page .ot-start.is-enter .ot-start-hint {
-  animation: otFade 450ms cubic-bezier(0.16, 1, 0.3, 1) 2275ms backwards;
+  animation: otFade 450ms cubic-bezier(0.16, 1, 0.3, 1) 1580ms backwards;
 }
 
 .ot-page .ot-start.is-enter .ot-start-urgent {
-  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 2590ms backwards;
-}
-
-/* Agent states keep their feedback, smoothed to the house curve. */
-
-.ot-page .ot-start .overthinker-hero-mascot.is-busy,
-.ot-page .ot-start .overthinker-hero-mascot.is-waiting {
-  animation: otHeroPulse 1.8s ease-in-out infinite alternate;
-}
-
-.ot-page .ot-start .overthinker-hero-mascot.is-busy .ot-hero-core {
-  animation-duration: 2.2s;
-  animation-delay: 0s;
-}
-
-.ot-page .ot-start .overthinker-hero-mascot.is-waiting .ot-hero-core {
-  animation-duration: 3.4s;
-  animation-delay: 0s;
-}
-
-.ot-page .ot-start .overthinker-hero-mascot.is-busy .ot-hero-halo {
-  opacity: 0.6;
-  animation-duration: 4s;
-}
-
-.ot-page .ot-start .overthinker-hero-mascot.is-waiting .ot-hero-halo {
-  opacity: 0.45;
-  animation-duration: 8s;
-}
-
-.ot-page .ot-start .overthinker-hero-mascot.is-busy .ot-hero-orbit {
-  animation-duration: 10s;
-}
-
-.ot-page .ot-start .overthinker-hero-mascot.is-waiting .ot-hero-orbit {
-  animation-duration: 16s;
-}
-
-.ot-page .ot-start .overthinker-hero-mascot.is-busy .ot-hero-orbit i {
-  animation-duration: 2.6s;
-}
-
-.ot-page .ot-start .overthinker-hero-mascot.is-waiting .ot-hero-orbit i {
-  animation-duration: 4s;
-}
-
-.ot-page .ot-start .overthinker-hero-mascot.is-busy .ot-hero-status,
-.ot-page .ot-start .overthinker-hero-mascot.is-waiting .ot-hero-status {
-  animation: otStatusPulse 1.8s ease-in-out infinite alternate;
+  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 1900ms backwards;
 }
 
 /* Header mark on the public page: no box-shadow idle pulse. */
@@ -6433,21 +6052,14 @@ details.endpoint[open] .docs-body {
   animation: none;
 }
 
-/* Micro-interactions of the start screen: 300-450ms, house curve. */
-.ot-page .ot-start .ot-starter {
-  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), border-color 320ms ease, background 320ms ease,
-    box-shadow 360ms ease;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ot-page .ot-start .ot-start-glow,
-  .ot-page .ot-start .ot-hero-orbit i {
+  .ot-page .ot-start .ot-start-status-dot {
     animation: none !important;
   }
 
   .ot-page .ot-start.is-enter,
   .ot-page .ot-start.is-enter > *,
-  .ot-page .ot-start.is-enter .ot-hero-status,
   .ot-page .ot-start.is-enter .ot-starter {
     animation-duration: 180ms !important;
     animation-delay: 0ms !important;
