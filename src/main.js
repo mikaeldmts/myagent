@@ -353,6 +353,8 @@ const fallbackUrgentTokens = {}
 
 let heroMountedKey = ''
 let heroMountedState = ''
+/* The start screen entrance plays once per visit, not on every repaint. */
+let startIntroPlayed = false
 
 function stopHeroMascot() {
   heroMountedKey = ''
@@ -499,7 +501,6 @@ function syncAgentPresence() {
     tile.dataset.agent = info.key
     tile.classList.toggle('is-busy', state.chatBusy || state.urgentBusy)
     tile.classList.toggle('is-waiting', info.state === 'waiting')
-    if (state.chatBusy) tile.classList.remove('playing')
     const status = tile.querySelector('#ot-hero-status-text')
     if (status) status.textContent = info.label
   }
@@ -518,45 +519,6 @@ function syncAgentPresence() {
   }
   const root = document.querySelector('#ot-companion')
   if (companionKey || (root && !root.hidden)) hideCompanion()
-}
-
-/* Random tricks the ship does on its own while the page stays open. */
-const MASCOT_ACTS = [
-  { name: 'roll', ms: 900 },
-  { name: 'dash', ms: 700 },
-  { name: 'hop', ms: 800 },
-  { name: 'shake', ms: 550 },
-  { name: 'zoom', ms: 900 },
-  { name: 'flip', ms: 900 },
-  { name: 'blink', ms: 700 },
-  { name: 'boost', ms: 900 },
-  { name: 'flee', ms: 1100 },
-  { name: 'enemy', ms: 900 },
-]
-let mascotPlayTimer = null
-let mascotLastAct = -1
-
-function mascotActOnce() {
-  if (document.hidden) return
-  const tile = document.querySelector('.overthinker-hero-mascot')
-  if (!tile || state.chatBusy || tile.classList.contains('is-waiting') || tile.classList.contains('playing')) return
-  let pick = Math.floor(Math.random() * MASCOT_ACTS.length)
-  if (pick === mascotLastAct) pick = (pick + 1) % MASCOT_ACTS.length
-  mascotLastAct = pick
-  const act = MASCOT_ACTS[pick]
-  tile.classList.add('playing', `play-${act.name}`)
-  setTimeout(() => tile.classList.remove('playing', `play-${act.name}`), act.ms)
-}
-
-function startMascotPlay() {
-  if (mascotPlayTimer) return
-  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')
-  if (reduce && reduce.matches) return
-  const loop = () => {
-    mascotActOnce()
-    mascotPlayTimer = setTimeout(loop, 2400 + Math.random() * 3600)
-  }
-  mascotPlayTimer = setTimeout(loop, 1800)
 }
 
 function loadChatMessages() {
@@ -3120,7 +3082,7 @@ function chatHeroHTML() {
       <p class="ot-start-hint">${esc(t('startHint'))}</p>`
     : ''
   return `
-  <div class="overthinker-hero ot-start" data-agent="${key}">
+  <div class="overthinker-hero ot-start${startIntroPlayed ? '' : ' is-enter'}" data-agent="${key}">
     <span class="ot-start-glow" aria-hidden="true"></span>
     <div class="overthinker-hero-mascot" data-agent="${key}">
       <span class="ot-hero-halo" aria-hidden="true"></span>
@@ -3243,6 +3205,7 @@ function paintChat() {
   list.innerHTML = chatHistoryHTML()
   paintedChatTotal = state.chatMessages.length
   const hasUser = state.chatMessages.some((item) => item.role === 'user')
+  if (!hasUser && list.closest('.ot-page')) startIntroPlayed = true
   const reset = document.querySelector('#ot-reset')
   if (reset) reset.hidden = !hasUser
   const pill = document.querySelector('#ot-urgent-pill')
@@ -3572,6 +3535,7 @@ function bindChatPage() {
       clearUrgentToken()
       newConversationId()
       saveChatMessages()
+      startIntroPlayed = false
       render()
     })
   }
@@ -4257,5 +4221,4 @@ window.addEventListener('nb:unauthorized', () => {
 })
 
 blockZoom()
-startMascotPlay()
 init()

@@ -3385,104 +3385,10 @@ details.endpoint {
   to { transform: rotate(360deg); }
 }
 
-/* Random tricks on the hero mascot. Only the character moves, the tile,
-   the glow, the halo and the status pill stay still. */
+/* Hero mascot avatar: static by itself; the landing motion layer in the
+   start-screen section below handles the entrance and the calm idle. */
 .overthinker-hero-mascot .ot-hero-avatar {
   transform-origin: 50% 56%;
-  will-change: transform;
-}
-
-.overthinker-hero-mascot.play-roll .ot-hero-avatar { animation: otMascotRoll 0.95s cubic-bezier(0.34, 0.08, 0.2, 1); }
-.overthinker-hero-mascot.play-dash .ot-hero-avatar { animation: otMascotDash 0.75s cubic-bezier(0.3, 0.9, 0.3, 1); }
-.overthinker-hero-mascot.play-hop .ot-hero-avatar { animation: otMascotHop 0.85s cubic-bezier(0.3, 0.7, 0.3, 1); }
-.overthinker-hero-mascot.play-shake .ot-hero-avatar { animation: otMascotShake 0.6s ease-in-out; }
-.overthinker-hero-mascot.play-zoom .ot-hero-avatar { animation: otMascotZoom 0.9s cubic-bezier(0.3, 1.4, 0.4, 1); }
-.overthinker-hero-mascot.play-flip .ot-hero-avatar { animation: otMascotFlip 0.9s cubic-bezier(0.45, 0.05, 0.3, 1); }
-.overthinker-hero-mascot.play-blink .ot-hero-avatar { animation: otMascotBlink 0.75s ease-in-out; }
-.overthinker-hero-mascot.play-boost .ot-hero-avatar { animation: otMascotBoost 0.95s cubic-bezier(0.3, 0.9, 0.3, 1); }
-.overthinker-hero-mascot.play-flee .ot-hero-avatar { animation: otMascotFlee 1.15s cubic-bezier(0.4, 0, 0.25, 1); }
-.overthinker-hero-mascot.play-enemy .ot-hero-avatar { animation: otMascotEnemyHit 0.9s ease-in-out; }
-
-@keyframes otMascotRoll {
-  0% { transform: translateY(0) rotate(0deg) scale(1); }
-  22% { transform: translateY(-10px) rotate(-90deg) scale(1.07); }
-  55% { transform: translateY(-14px) rotate(-215deg) scale(1.1); }
-  82% { transform: translateY(-4px) rotate(-325deg) scale(1.03); }
-  100% { transform: translateY(0) rotate(-360deg) scale(1); }
-}
-
-@keyframes otMascotDash {
-  0% { transform: translate(0, 0) rotate(0deg) scaleX(1); }
-  18% { transform: translate(-6px, 0) rotate(5deg) scaleX(0.92); }
-  48% { transform: translate(26px, 0) rotate(-9deg) scaleX(1.08); }
-  72% { transform: translate(-5px, 0) rotate(4deg) scaleX(0.97); }
-  100% { transform: translate(0, 0) rotate(0deg) scaleX(1); }
-}
-
-@keyframes otMascotHop {
-  0%, 100% { transform: translateY(0) scale(1, 1); }
-  12% { transform: translateY(3px) scale(1.12, 0.86); }
-  38% { transform: translateY(-26px) scale(0.94, 1.1); }
-  58% { transform: translateY(-18px) scale(0.98, 1.04); }
-  76% { transform: translateY(2px) scale(1.1, 0.9); }
-  90% { transform: translateY(-3px) scale(0.98, 1.03); }
-}
-
-@keyframes otMascotShake {
-  0%, 100% { transform: translate(0, 0) rotate(0deg); }
-  15% { transform: translate(-7px, 2px) rotate(-5deg); }
-  30% { transform: translate(7px, -2px) rotate(5deg); }
-  45% { transform: translate(-5px, -3px) rotate(-4deg); }
-  60% { transform: translate(5px, 2px) rotate(4deg); }
-  75% { transform: translate(-3px, 1px) rotate(-2deg); }
-  90% { transform: translate(2px, -1px) rotate(1deg); }
-}
-
-@keyframes otMascotZoom {
-  0%, 100% { transform: scale(1); }
-  30% { transform: scale(0.92); }
-  58% { transform: scale(1.32); }
-  78% { transform: scale(0.98); }
-  90% { transform: scale(1.06); }
-}
-
-@keyframes otMascotFlip {
-  0% { transform: scaleX(1) translateY(0); }
-  30% { transform: scaleX(0.1) translateY(-12px); }
-  55% { transform: scaleX(-1) translateY(-16px); }
-  80% { transform: scaleX(-1) translateY(-4px); }
-  100% { transform: scaleX(1) translateY(0); }
-}
-
-@keyframes otMascotBlink {
-  0%, 100% { transform: scale(1, 1); opacity: 1; }
-  25% { transform: scale(1.08, 0.18); opacity: 0.85; }
-  50% { transform: scale(0.96, 1.06); opacity: 1; }
-  70% { transform: scale(1.05, 0.3); opacity: 0.9; }
-}
-
-@keyframes otMascotBoost {
-  0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1); }
-  20% { transform: translate(0, 6px) scale(0.9); }
-  48% { transform: translate(18px, -22px) rotate(18deg) scale(1.12); }
-  68% { transform: translate(10px, -10px) rotate(-8deg) scale(1.04); }
-  84% { transform: translate(2px, 2px) rotate(3deg) scale(0.98); }
-}
-
-@keyframes otMascotFlee {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  18% { transform: translate(-8px, 4px) scale(0.92); }
-  42%, 62% { transform: translate(-80px, -34px) rotate(-16deg) scale(0.88); }
-  82% { transform: translate(-6px, 3px) rotate(4deg) scale(1.04); }
-}
-
-@keyframes otMascotEnemyHit {
-  0%, 100% { transform: scale(1) rotate(0deg); }
-  15% { transform: scale(1.16) rotate(-7deg); }
-  32% { transform: scale(0.9) rotate(6deg); }
-  50% { transform: scale(1.12) rotate(-5deg); }
-  70% { transform: scale(0.95) rotate(3deg); }
-  85% { transform: scale(1.04) rotate(-1deg); }
 }
 
 /* Mensagens ----------------------------------------------------- */
@@ -6278,5 +6184,273 @@ details.endpoint[open] .docs-body {
 @media (prefers-reduced-motion: reduce) {
   .overthinker-thinking-line {
     animation: none;
+  }
+}
+
+/* ============================================================
+   Home / hero motion layer
+   One calm plan: one mascot in focus, slow surroundings, long
+   curves, no bounce and no overshoot. Only transform and opacity
+   are animated here.
+   ============================================================ */
+
+.ot-page .ot-start {
+  --mo-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --mo-ease-loop: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@keyframes otEnter {
+  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes otEnterHero {
+  from { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes otCardIn {
+  from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes otFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes otStatusIn {
+  from { opacity: 0; }
+  to { opacity: 0.75; }
+}
+
+@keyframes otStatusPulse {
+  from { opacity: 0.72; transform: translateX(-50%) scale(1); }
+  to { opacity: 1; transform: translateX(-50%) scale(1.03); }
+}
+
+@keyframes otHeroIdle {
+  from { transform: translate3d(0, -5px, 0) scale(1); }
+  to { transform: translate3d(0, 5px, 0) scale(1.02); }
+}
+
+@keyframes otGlowDrift {
+  from { opacity: 0.28; transform: translateX(-50%) translate3d(-12px, -4px, 0) scale(0.96); }
+  to { opacity: 0.38; transform: translateX(-50%) translate3d(12px, 4px, 0) scale(1.06); }
+}
+
+@keyframes otOrbitDotIdle {
+  from { opacity: 0.4; transform: scale(1); }
+  to { opacity: 0.65; transform: scale(1.5); }
+}
+
+/* Page chrome enters with the same curve and overlaps the hero entrance. */
+
+.ot-page .ot-rail {
+  animation: otEnter 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.ot-page .overthinker-header {
+  animation: otEnter 700ms cubic-bezier(0.16, 1, 0.3, 1) 60ms backwards;
+}
+
+.ot-page .ot-composer {
+  animation: otEnter 800ms cubic-bezier(0.16, 1, 0.3, 1) 140ms backwards;
+}
+
+/* Background layers stay at 20-40% opacity; the mascot stays at 100%. */
+
+.ot-page .ot-start .ot-start-glow {
+  opacity: 0.32;
+  animation: otGlowDrift 9s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+}
+
+.ot-page .ot-start .overthinker-hero-mascot {
+  animation: none;
+}
+
+.ot-page .ot-start .ot-hero-halo {
+  opacity: 0.3;
+  animation: otHeroSpin 22s linear infinite;
+}
+
+.ot-page .ot-start .ot-hero-orbit {
+  opacity: 0.5;
+  animation: otHeroOrbit 30s linear infinite;
+}
+
+.ot-page .ot-start .ot-hero-orbit i {
+  animation: otOrbitDotIdle 5.6s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+}
+
+.ot-page .ot-start .ot-hero-orbit i:nth-child(2) { animation-delay: -1.9s; }
+.ot-page .ot-start .ot-hero-orbit i:nth-child(3) { animation-delay: -3.8s; }
+
+.ot-page .ot-start .ot-hero-core {
+  animation: otHeroIdle 7.2s ease-in-out -1.6s infinite alternate;
+  will-change: transform;
+}
+
+/* Muza floats on its own rhythm, offset from Leak. */
+.ot-page .ot-start .overthinker-hero-mascot[data-agent="muza"] .ot-hero-core {
+  animation-duration: 6.4s;
+  animation-delay: -4.2s;
+}
+
+.ot-page .ot-start h2 {
+  animation: none;
+}
+
+.ot-page .ot-start .overthinker-hero-sub {
+  animation: none;
+}
+
+.ot-page .ot-start .ot-hero-status {
+  opacity: 0.75;
+  animation: none;
+}
+
+/* Landing idle: the mascot stays almost still. Only the outer float and
+   breath, the soft blink and the tiny LED pulse move. State animations
+   (working, waiting, done) stay untouched. */
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-body,
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-shadow,
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-ring,
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-antenna,
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-ear,
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-pupils,
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-arm-l,
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-arm-r,
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-foot-l,
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-foot-r,
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-ping,
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-spark,
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-star {
+  animation: none;
+}
+
+.ot-page .ot-start .ot-bot[data-state="idle"] .ot-bot-ball-halo {
+  animation-duration: 6.4s;
+}
+
+/* Entrance cascade: next block starts at ~70% of the previous one.
+   Hero 1100ms -> title 770ms -> sub 1330ms -> starters 1820/1880/1940ms
+   -> hint 2275ms -> urgent notice 2590ms. */
+.ot-page .ot-start.is-enter {
+  animation: otCardIn 1000ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.ot-page .ot-start.is-enter .overthinker-hero-mascot {
+  animation: otEnterHero 1100ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.ot-page .ot-start.is-enter .ot-hero-status {
+  animation: otStatusIn 450ms cubic-bezier(0.16, 1, 0.3, 1) 500ms both;
+}
+
+.ot-page .ot-start.is-enter h2 {
+  animation: otEnter 800ms cubic-bezier(0.16, 1, 0.3, 1) 770ms backwards;
+}
+
+.ot-page .ot-start.is-enter .overthinker-hero-sub {
+  animation: otEnter 700ms cubic-bezier(0.16, 1, 0.3, 1) 1330ms backwards;
+}
+
+.ot-page .ot-start.is-enter .ot-starter:nth-child(1) {
+  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 1820ms backwards;
+}
+
+.ot-page .ot-start.is-enter .ot-starter:nth-child(2) {
+  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 1880ms backwards;
+}
+
+.ot-page .ot-start.is-enter .ot-starter:nth-child(3) {
+  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 1940ms backwards;
+}
+
+.ot-page .ot-start.is-enter .ot-starter:nth-child(n + 4) {
+  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 2000ms backwards;
+}
+
+.ot-page .ot-start.is-enter .ot-start-hint {
+  animation: otFade 450ms cubic-bezier(0.16, 1, 0.3, 1) 2275ms backwards;
+}
+
+.ot-page .ot-start.is-enter .ot-start-urgent {
+  animation: otEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) 2590ms backwards;
+}
+
+/* Agent states keep their feedback, smoothed to the house curve. */
+
+.ot-page .ot-start .overthinker-hero-mascot.is-busy,
+.ot-page .ot-start .overthinker-hero-mascot.is-waiting {
+  animation: otHeroPulse 1.8s ease-in-out infinite alternate;
+}
+
+.ot-page .ot-start .overthinker-hero-mascot.is-busy .ot-hero-core {
+  animation-duration: 2.2s;
+  animation-delay: 0s;
+}
+
+.ot-page .ot-start .overthinker-hero-mascot.is-waiting .ot-hero-core {
+  animation-duration: 3.4s;
+  animation-delay: 0s;
+}
+
+.ot-page .ot-start .overthinker-hero-mascot.is-busy .ot-hero-halo {
+  opacity: 0.6;
+  animation-duration: 4s;
+}
+
+.ot-page .ot-start .overthinker-hero-mascot.is-waiting .ot-hero-halo {
+  opacity: 0.45;
+  animation-duration: 8s;
+}
+
+.ot-page .ot-start .overthinker-hero-mascot.is-busy .ot-hero-orbit {
+  animation-duration: 10s;
+}
+
+.ot-page .ot-start .overthinker-hero-mascot.is-waiting .ot-hero-orbit {
+  animation-duration: 16s;
+}
+
+.ot-page .ot-start .overthinker-hero-mascot.is-busy .ot-hero-orbit i {
+  animation-duration: 2.6s;
+}
+
+.ot-page .ot-start .overthinker-hero-mascot.is-waiting .ot-hero-orbit i {
+  animation-duration: 4s;
+}
+
+.ot-page .ot-start .overthinker-hero-mascot.is-busy .ot-hero-status,
+.ot-page .ot-start .overthinker-hero-mascot.is-waiting .ot-hero-status {
+  animation: otStatusPulse 1.8s ease-in-out infinite alternate;
+}
+
+/* Header mark on the public page: no box-shadow idle pulse. */
+.ot-page .overthinker-brand[data-state="idle"] .ot-agent-mark {
+  animation: none;
+}
+
+/* Micro-interactions of the start screen: 300-450ms, house curve. */
+.ot-page .ot-start .ot-starter {
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), border-color 320ms ease, background 320ms ease,
+    box-shadow 360ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ot-page .ot-start .ot-start-glow,
+  .ot-page .ot-start .ot-hero-orbit i {
+    animation: none !important;
+  }
+
+  .ot-page .ot-start.is-enter,
+  .ot-page .ot-start.is-enter > *,
+  .ot-page .ot-start.is-enter .ot-hero-status,
+  .ot-page .ot-start.is-enter .ot-starter {
+    animation-duration: 180ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
