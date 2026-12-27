@@ -410,6 +410,49 @@ function agentIsSpeaking(key) {
   return typingAgent() === key || speakingKey === key
 }
 
+/* A busy agent first looks like it is thinking (searching for the answer).
+   A long wait, or Muza busy with a long task in the urgent chat, turns it
+   into executing (tools, searches and longer actions). */
+const LONG_BUSY_MS = 6500
+let busySince = 0
+let busyPhaseTimer = null
+
+function busyPhase() {
+  if (state.urgentBusy) return 'executing'
+  if (!state.chatBusy) {
+    busySince = 0
+    return ''
+  }
+  if (!busySince) busySince = Date.now()
+  return Date.now() - busySince >= LONG_BUSY_MS ? 'executing' : 'thinking'
+}
+
+function stopBusyPhaseTimer() {
+  if (busyPhaseTimer) {
+    clearTimeout(busyPhaseTimer)
+    busyPhaseTimer = null
+  }
+}
+
+/* Switches the busy lines' state in place when thinking turns into executing,
+   so the line changes behavior without a re-render. */
+function markBusyExecuting() {
+  busyPhaseTimer = null
+  if (!state.chatBusy || busyPhase() !== 'executing') return
+  const key = activeAgentKey()
+  document.querySelectorAll('.ot-line[data-state="thinking"]').forEach((el) => {
+    if (el.getAttribute('data-agent') === key) el.setAttribute('data-state', 'executing')
+  })
+  const header = document.querySelector('#ot-agent')
+  if (header && header.dataset.state === 'thinking') header.dataset.state = 'executing'
+}
+
+function startBusyPhaseTimer() {
+  stopBusyPhaseTimer()
+  busySince = Date.now()
+  busyPhaseTimer = setTimeout(markBusyExecuting, LONG_BUSY_MS)
+}
+
 /* Live hero mascot. The normal chat and ticket show the active agent of the conversation. */
 function mountHeroMascot() {
   const host = document.querySelector('#ot-hero-mascot')
@@ -418,7 +461,7 @@ function mountHeroMascot() {
     return
   }
   const key = activeAgentKey()
-  const avatarState = state.chatBusy || state.urgentBusy ? 'working' : 'idle'
+  const avatarState = state.chatBusy || state.urgentBusy ? busyPhase() : 'idle'
   if (heroMountedKey === key && heroMountedState === avatarState && host.firstChild) return
   heroMountedKey = key
   heroMountedState = avatarState
@@ -431,7 +474,7 @@ function agentHeaderHTML(agentKey, agentState = 'idle') {
   const agent = AGENTS[key]
   const waitingLabel = state.urgentNeedsMikael ? t('waitingMikael') : t('waitMuza')
   const live =
-    agentState === 'working' || agentState === 'speaking'
+    agentState === 'working' || agentState === 'thinking' || agentState === 'executing' || agentState === 'speaking'
       ? t(key === 'muza' ? 'muzaAnalyzing' : 'leakEvaluating')
       : agentState === 'waiting'
         ? waitingLabel
@@ -451,7 +494,7 @@ function paintAgentHeader() {
   const key = activeAgentKey()
   const busy = state.chatBusy || state.urgentBusy
   const speaking = agentIsSpeaking(key)
-  const agentState = busy ? 'working' : speaking ? 'speaking' : state.urgentActive && (state.urgentNeedsMikael || state.urgentMuzaPending) ? 'waiting' : 'idle'
+  const agentState = busy ? busyPhase() : speaking ? 'speaking' : state.urgentActive && (state.urgentNeedsMikael || state.urgentMuzaPending) ? 'waiting' : 'idle'
   wrap.dataset.agent = key
   wrap.dataset.state = agentState
   wrap.innerHTML = agentHeaderHTML(key, agentState)
@@ -462,10 +505,11 @@ function paintAgentHeader() {
 /* What the active agent is doing now: working, waiting for Mikael, or idle. */
 function agentPresenceInfo() {
   const key = activeAgentKey()
-  if (state.chatBusy || state.urgentBusy) {
+  const phase = busyPhase()
+  if (phase) {
     return {
       key,
-      state: 'working',
+      state: phase,
       label: t(key === 'muza' ? 'muzaAnalyzing' : 'leakEvaluating'),
       visible: true,
     }
@@ -507,7 +551,8 @@ function markAgentDone(key) {
 function showCompanion(info) {
   const root = document.querySelector('#ot-companion')
   if (!root) return
-  const mode = info.state === 'done' ? 'done' : info.state
+  const mode =
+    info.state === 'done' ? 'done' : info.state === 'thinking' || info.state === 'executing' ? 'working' : info.state
   const changed = root.hidden || root.dataset.agent !== info.key || root.dataset.mode !== mode
   root.hidden = false
   root.dataset.agent = info.key
@@ -3245,13 +3290,14 @@ function chatHistoryHTML() {
   const busyAgent = activeAgentKey()
   const busy = state.chatBusy || state.urgentBusy
   const busyLabel = busyAgent === 'muza' ? t('muzaAnalyzing') : t('leakEvaluating')
+  const busyState = busy ? busyPhase() : 'idle'
   const waitingMuza = state.urgentActive && !busy && (state.urgentNeedsMikael || state.urgentMuzaPending)
   const waitingLabel = state.urgentNeedsMikael ? t('waitingMikael') : t('waitMuza')
   return [
     ...state.chatMessages.map((message, index) => chatMsgHTML(message, index, index >= paintedChatTotal)),
     busy
       ? `<div class="overthinker-thinking" data-agent="${busyAgent}">
-          <span class="overthinker-thinking-mascot">${mascotSVG(26, busyAgent, 'working')}</span>
+          <span class="overthinker-thinking-mascot">${mascotSVG(26, busyAgent, busyState)}</span>
           <div class="overthinker-thinking-body">
             <span class="ot-msg-prompt" aria-hidden="true"><b>${busyAgent}</b>@nb:~$</span>
             <span class="overthinker-thinking-line">
@@ -3294,7 +3340,7 @@ function paintAgentNote() {
   const agent = activeAgentKey()
   const busy = state.chatBusy || state.urgentBusy
   const speaking = !busy && agentIsSpeaking(agent)
-  const stateName = busy ? 'working' : speaking ? 'speaking' : agent === 'muza' && (state.urgentNeedsMikael || state.urgentMuzaPending) ? 'waiting' : 'idle'
+  const stateName = busy ? busyPhase() : speaking ? 'speaking' : agent === 'muza' && (state.urgentNeedsMikael || state.urgentMuzaPending) ? 'waiting' : 'idle'
   note.hidden = false
   note.dataset.agent = agent
   note.innerHTML = `<span class="ot-agent-note-mascot">${mascotSVG(22, agent, stateName)}</span><span>${esc(agent === 'muza' ? t('noteMuza') : t('noteLeak'))}</span>`
@@ -3391,6 +3437,7 @@ async function sendVisitor(question) {
   if (!text || state.chatBusy) return
 
   state.chatBusy = true
+  startBusyPhaseTimer()
   state.chatError = ''
   state.chatMessages.push({ role: 'user', content: text.slice(0, 800) })
   saveChatMessages()
@@ -3490,6 +3537,7 @@ async function sendVisitor(question) {
       state.urgentMuzaPending = false
     }
     saveChatMessages()
+    stopBusyPhaseTimer()
     state.chatBusy = false
     markAgentDone(activeAgentKey())
     if (data.command) playSound('command')
@@ -3508,6 +3556,7 @@ async function sendVisitor(question) {
     }
     if (data.urgent && !data.closed) pollUrgentOnce()
   } catch (err) {
+    stopBusyPhaseTimer()
     state.chatBusy = false
     if (err && err.status === 423 && err.data && err.data.paused) {
       // The chat is locked (by the admin or by the security system): show the warning.
@@ -3523,6 +3572,7 @@ async function sendVisitor(question) {
     paintChat()
     announce(state.chatError)
   } finally {
+    stopBusyPhaseTimer()
     const liveInput = document.querySelector('#ot-input')
     if (liveInput) {
       liveInput.disabled = false
@@ -3630,6 +3680,7 @@ function bindChatPage() {
       playSound('reset')
       state.chatMessages = [initialMessage()]
       state.chatError = ''
+      stopBusyPhaseTimer()
       state.chatBusy = false
       state.urgentActive = false
       state.urgentSeen = 0

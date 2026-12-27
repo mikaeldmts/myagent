@@ -1234,6 +1234,7 @@ select option {
 /* O movimento (forma, brilho, fala) é desenhado pelo motor em mascot.js. */
 .ot-line-stroke { stroke-width: 2; }
 .ot-line-glow { stroke-width: 6.5; }
+.ot-line-spark { stroke-width: 6; }
 
 [data-agent="leak"] {
   --agent: #34d399;
