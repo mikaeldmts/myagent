@@ -1224,13 +1224,16 @@ select option {
   display: block;
   overflow: visible;
   color: var(--agent, #34d399);
-  filter: drop-shadow(0 0 4px rgba(var(--agent-rgb, 52, 211, 153), 0.55));
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 13%, #000 87%, transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0%, #000 13%, #000 87%, transparent 100%);
 }
 
 .ot-line-leak { --agent: #34d399; --agent-rgb: 52, 211, 153; }
 .ot-line-muza { --agent: #fbbf24; --agent-rgb: 251, 191, 36; }
+
+/* O movimento (forma, brilho, fala) é desenhado pelo motor em mascot.js. */
+.ot-line-stroke { stroke-width: 2; }
+.ot-line-glow { stroke-width: 6.5; }
 
 [data-agent="leak"] {
   --agent: #34d399;
@@ -1258,66 +1261,12 @@ select option {
   height: 100%;
 }
 
-.ot-line-layer,
-.ot-line-breathe,
-.ot-line-flow,
-.ot-line-talk {
-  transform-box: view-box;
-  transform-origin: 60px 18px;
-}
-
-.ot-line-layer {
-  transition: opacity 700ms cubic-bezier(0.16, 1, 0.3, 1), transform 900ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Calmo: onda suave subindo e descendo devagar, como respiração. */
-.ot-line-calm { opacity: 1; transform: scaleY(1); }
-.ot-line-voice { opacity: 0; transform: scaleY(0.4); }
-.ot-line-breathe { animation: otLineBreathe 5.2s cubic-bezier(0.16, 1, 0.3, 1) infinite alternate; }
-.ot-line-flow { animation: otLineFlow 18s linear infinite; }
-
-/* Trabalhando/pensando: a mesma onda calma, acelerada. */
-.ot-line[data-state="working"] .ot-line-breathe { animation-duration: 2.1s; }
-.ot-line[data-state="working"] .ot-line-flow { animation-duration: 9s; }
-.ot-line[data-state="waiting"] .ot-line-breathe { animation-duration: 6.6s; }
-
-/* Falando: forma de onda de voz, com picos irregulares de amplitude. */
-.ot-line[data-state="speaking"] .ot-line-calm { opacity: 0; transform: scaleY(0.45); }
-.ot-line[data-state="speaking"] .ot-line-voice { opacity: 1; transform: scaleY(1); }
-.ot-line[data-state="speaking"] .ot-line-talk { animation: otLineVoice 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
-
-@keyframes otLineBreathe {
-  from { transform: scaleY(0.52); }
-  to { transform: scaleY(1.04); }
-}
-
-@keyframes otLineFlow {
-  from { transform: translateX(0); }
-  to { transform: translateX(-60px); }
-}
-
-@keyframes otLineVoice {
-  0%, 100% { transform: scaleY(0.68); }
-  13% { transform: scaleY(1.16); }
-  26% { transform: scaleY(0.58); }
-  40% { transform: scaleY(1.32); }
-  54% { transform: scaleY(0.78); }
-  67% { transform: scaleY(1.1); }
-  81% { transform: scaleY(0.64); }
-  91% { transform: scaleY(1.22); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ot-line,
   .ot-line * {
     animation: none !important;
     transition: none !important;
   }
-  .ot-line-voice { display: none; }
-  .ot-line-calm { opacity: 1; transform: none; }
-  .ot-line-breathe,
-  .ot-line-flow,
-  .ot-line-talk { transform: none; }
 }
 
 .ot-agent-mark {
