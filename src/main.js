@@ -364,6 +364,52 @@ function activeAgentKey() {
   return state.urgentActive && state.urgentAgent === 'muza' ? 'muza' : 'leak'
 }
 
+/* Line key of a chat message: Leak (emerald) or Muza (amber). */
+function agentKeyOfMessage(message) {
+  const role = message.agentRole || (message.fromMikael ? 'muza' : 'leak')
+  return role === 'muza' || role === 'mikael' ? 'muza' : 'leak'
+}
+
+/* Agent of the reply being typed right now, if any. */
+function typingAgent() {
+  const typing = state.chatTyping
+  if (!typing) return ''
+  const message = state.chatMessages[typing.index]
+  if (!message || message.role !== 'assistant') return ''
+  return agentKeyOfMessage(message)
+}
+
+/* Short speaking window for replies that arrive without the typewriter
+   (urgent polling): the line vibrates as a voice while the message is read. */
+let speakingKey = ''
+let speakingTimer = null
+
+function stopAgentSpeaking() {
+  if (speakingTimer) {
+    clearTimeout(speakingTimer)
+    speakingTimer = null
+  }
+  speakingKey = ''
+}
+
+function pulseAgentSpeaking(key, text) {
+  if (!key) return
+  speakingKey = key
+  if (speakingTimer) clearTimeout(speakingTimer)
+  const ms = Math.max(2200, Math.min(4200, 1000 + String(text || '').length * 16))
+  speakingTimer = setTimeout(() => {
+    speakingTimer = null
+    speakingKey = ''
+    if (document.querySelector('#ot-messages')) paintChat()
+  }, ms)
+}
+
+/* True while the agent is talking: typing its reply or inside the speech window. */
+function agentIsSpeaking(key) {
+  if (!key) return false
+  return typingAgent() === key || speakingKey === key
+}
+
 /* Live hero mascot. The normal chat and ticket show the active agent of the conversation. */
 function mountHeroMascot() {
   const host = document.querySelector('#ot-hero-mascot')
@@ -385,7 +431,7 @@ function agentHeaderHTML(agentKey, agentState = 'idle') {
   const agent = AGENTS[key]
   const waitingLabel = state.urgentNeedsMikael ? t('waitingMikael') : t('waitMuza')
   const live =
-    agentState === 'working'
+    agentState === 'working' || agentState === 'speaking'
       ? t(key === 'muza' ? 'muzaAnalyzing' : 'leakEvaluating')
       : agentState === 'waiting'
         ? waitingLabel
@@ -404,7 +450,8 @@ function paintAgentHeader() {
   if (!wrap) return
   const key = activeAgentKey()
   const busy = state.chatBusy || state.urgentBusy
-  const agentState = busy ? 'working' : state.urgentActive && (state.urgentNeedsMikael || state.urgentMuzaPending) ? 'waiting' : 'idle'
+  const speaking = agentIsSpeaking(key)
+  const agentState = busy ? 'working' : speaking ? 'speaking' : state.urgentActive && (state.urgentNeedsMikael || state.urgentMuzaPending) ? 'waiting' : 'idle'
   wrap.dataset.agent = key
   wrap.dataset.state = agentState
   wrap.innerHTML = agentHeaderHTML(key, agentState)
@@ -420,6 +467,15 @@ function agentPresenceInfo() {
       key,
       state: 'working',
       label: t(key === 'muza' ? 'muzaAnalyzing' : 'leakEvaluating'),
+      visible: true,
+    }
+  }
+  const talker = typingAgent() || speakingKey
+  if (talker) {
+    return {
+      key: talker,
+      state: 'speaking',
+      label: t(talker === 'muza' ? 'muzaAnalyzing' : 'leakEvaluating'),
       visible: true,
     }
   }
@@ -747,7 +803,7 @@ function onUrgentRoute() {
 
 const app = document.querySelector('#app')
 
-const BOOT_HTML = `<div class="boot" role="status"><p class="boot-mark"><b>$</b> LEAK</p><div class="boot-track" aria-hidden="true"><i class="boot-bar"></i></div><p class="boot-note">acordando o leak…</p></div>`
+const BOOT_HTML = `<div class="boot" role="status"><p class="boot-mark"><b>$</b> LEAK</p><div class="boot-line" aria-hidden="true"><svg viewBox="0 0 160 28" preserveAspectRatio="none"><path d="M-80 14 Q-70 2 -60 14 Q-50 26 -40 14 Q-30 2 -20 14 Q-10 26 0 14 Q10 2 20 14 Q30 26 40 14 Q50 2 60 14 Q70 26 80 14 Q90 2 100 14 Q110 26 120 14 Q130 2 140 14 Q150 26 160 14 Q170 2 180 14 Q190 26 200 14 Q210 2 220 14 Q230 26 240 14"/></svg></div><p class="boot-note">acordando o leak…</p></div>`
 
 function dismissBoot(boot) {
   if (!boot) return
@@ -798,6 +854,7 @@ function render() {
   stopUrgentAdminPolling()
   stopHeroMascot()
   stopCompanion()
+  stopAgentSpeaking()
   paintedChatTotal = 0
   paintedUrgTotal = 0
   if (!state.ready) {
@@ -3085,6 +3142,7 @@ function langSwitchHTML() {
 function setLang(next) {
   if (!LANGS.includes(next) || next === lang || state.chatBusy) return
   stopTyping()
+  stopAgentSpeaking()
   lang = next
   try {
     localStorage.setItem(LANG_STORE, next)
@@ -3138,11 +3196,13 @@ function chatHeroHTML() {
 
 function chatMsgHTML(message, index, isNew = false) {
   const agentRole = message.agentRole || (message.fromMikael ? 'muza' : 'leak')
-  const mascotKey = agentRole === 'muza' || agentRole === 'mikael' ? 'muza' : 'leak'
+  const mascotKey = agentKeyOfMessage(message)
+  const isLatest = index === state.chatMessages.length - 1
   // Agent handoff command typed in the chat: leak@nb:~$ @muza / muza@nb:~$ @leak
   if (message.command) {
+    const commandSpeaking = isLatest && agentIsSpeaking(mascotKey)
     return `<div class="ot-cmd" data-agent="${mascotKey}" data-role="command">
-      <span class="ot-cmd-mascot">${mascotSVG(22, mascotKey, 'working')}</span>
+      <span class="ot-cmd-mascot">${mascotSVG(22, mascotKey, commandSpeaking ? 'speaking' : 'idle')}</span>
       <span class="ot-cmd-line">
         <span class="ot-cmd-prompt"><b>${mascotKey}</b>@nb:~$</span>
         <span class="ot-cmd-text">${esc(message.content)}</span>
@@ -3158,6 +3218,7 @@ function chatMsgHTML(message, index, isNew = false) {
   const who = !isBot ? 'visitor' : agentRole === 'mikael' || agentRole === 'muza' ? 'muza' : t('triageLabel')
   const prompt = `<span class="ot-msg-prompt" aria-hidden="true"><b>${who}</b>@nb:~$</span>`
   const typing = Boolean(state.chatTyping && state.chatTyping.index === index)
+  const speaking = typing || (isLatest && agentIsSpeaking(mascotKey))
   let body
   if (isBot && typing) {
     body = `<p class="ot-type-line"><span data-type="1">${esc(state.chatTyping.shown)}</span><span class="ot-type-caret" aria-hidden="true"></span></p>`
@@ -3174,7 +3235,7 @@ function chatMsgHTML(message, index, isNew = false) {
   const agentCls = isBot ? (mascotKey === 'muza' ? ' muza' : ' leak') : ''
   const cls = `overthinker-msg ${isBot ? 'assistant' : 'user'}${agentCls}${fromAssistente ? ' assistente' : ''}${enter}`
   if (!isBot) return `<div class="${cls}"${enterStyle}>${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
-  const mascot = `<span class="ot-msg-mascot${typing ? ' is-working' : ''}">${mascotSVG(26, mascotKey, typing ? 'working' : 'idle')}</span>`
+  const mascot = `<span class="ot-msg-mascot${speaking ? ' is-speaking' : ''}">${mascotSVG(26, mascotKey, speaking ? 'speaking' : 'idle')}</span>`
   return `<div class="${cls} has-mascot" data-agent="${mascotKey}"${enterStyle}>${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div></div>`
 }
 
@@ -3190,7 +3251,7 @@ function chatHistoryHTML() {
     ...state.chatMessages.map((message, index) => chatMsgHTML(message, index, index >= paintedChatTotal)),
     busy
       ? `<div class="overthinker-thinking" data-agent="${busyAgent}">
-          <span class="overthinker-thinking-mascot is-working">${mascotSVG(26, busyAgent, 'working')}</span>
+          <span class="overthinker-thinking-mascot">${mascotSVG(26, busyAgent, 'working')}</span>
           <div class="overthinker-thinking-body">
             <span class="ot-msg-prompt" aria-hidden="true"><b>${busyAgent}</b>@nb:~$</span>
             <span class="overthinker-thinking-line">
@@ -3202,7 +3263,7 @@ function chatHistoryHTML() {
         </div>`
       : waitingMuza
         ? `<div class="overthinker-thinking" data-agent="muza">
-          <span class="overthinker-thinking-mascot is-working">${mascotSVG(26, 'muza', 'waiting')}</span>
+          <span class="overthinker-thinking-mascot">${mascotSVG(26, 'muza', 'waiting')}</span>
           <div class="overthinker-thinking-body">
             <span class="ot-msg-prompt" aria-hidden="true"><b>muza</b>@nb:~$</span>
             <span class="overthinker-thinking-line">
@@ -3232,7 +3293,8 @@ function paintAgentNote() {
   }
   const agent = activeAgentKey()
   const busy = state.chatBusy || state.urgentBusy
-  const stateName = busy ? 'working' : agent === 'muza' && (state.urgentNeedsMikael || state.urgentMuzaPending) ? 'waiting' : 'idle'
+  const speaking = !busy && agentIsSpeaking(agent)
+  const stateName = busy ? 'working' : speaking ? 'speaking' : agent === 'muza' && (state.urgentNeedsMikael || state.urgentMuzaPending) ? 'waiting' : 'idle'
   note.hidden = false
   note.dataset.agent = agent
   note.innerHTML = `<span class="ot-agent-note-mascot">${mascotSVG(22, agent, stateName)}</span><span>${esc(agent === 'muza' ? t('noteMuza') : t('noteLeak'))}</span>`
@@ -3317,6 +3379,7 @@ function startTyping(index) {
     }
     if (pos >= full.length) {
       stopTyping()
+      markAgentDone(activeAgentKey())
       paintChat()
       playSound('done')
     }
@@ -3416,6 +3479,7 @@ async function sendVisitor(question) {
           urgentId: commandUrgentId,
         })
       }
+      pulseAgentSpeaking(agentKeyOfMessage({ agentRole }), data.command)
     }
     if (data.closed) {
       state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true })
@@ -3436,8 +3500,10 @@ async function sendVisitor(question) {
     if (liveButton) liveButton.disabled = false
     announce(reply || '')
     if (reply && replyIndex >= 0) {
+      if (String(reply).length > 1600) pulseAgentSpeaking(agentKeyOfMessage({ agentRole }), reply)
       startTyping(replyIndex)
     } else {
+      if (!reply && !data.command && !data.closed) pulseAgentSpeaking('leak', t('fallbackReply'))
       paintChat()
     }
     if (data.urgent && !data.closed) pollUrgentOnce()
@@ -3560,6 +3626,7 @@ function bindChatPage() {
   if (reset) {
     reset.addEventListener('click', () => {
       stopTyping()
+      stopAgentSpeaking()
       playSound('reset')
       state.chatMessages = [initialMessage()]
       state.chatError = ''
@@ -3728,7 +3795,12 @@ async function pollUrgentOnce() {
       saveChatMessages()
       playSound(lastKind)
       if (lastText) {
-        if (lastAgent) markAgentDone(lastAgent === 'mikael' || lastAgent === 'muza' ? 'muza' : 'leak')
+        if (lastAgent) {
+          markAgentDone(lastAgent === 'mikael' || lastAgent === 'muza' ? 'muza' : 'leak')
+          if (lastKind === 'reply' || lastKind === 'command') {
+            pulseAgentSpeaking(agentKeyOfMessage({ agentRole: lastAgent }), lastText)
+          }
+        }
         announce(lastText)
       }
       paintChat()
@@ -3760,6 +3832,7 @@ async function resumeUrgent(value) {
       body: JSON.stringify({ visitor: true, lang, resume_token: token }),
     })
     stopTyping()
+    stopAgentSpeaking()
     saveUrgentToken(data.token || token)
     const list = Array.isArray(data.messages) ? data.messages : []
     let seen = 0

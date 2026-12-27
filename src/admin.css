@@ -29,18 +29,20 @@
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 38px;
+  width: 66px;
   height: 38px;
+  padding: 0 6px;
   border-radius: var(--radius-xs);
   background: var(--accent-muted);
   color: var(--accent);
-  border: 1px solid rgba(240, 240, 240, 0.2);
+  border: 1px solid rgba(240, 240, 240, 0.16);
   box-shadow: none;
-  font-family: var(--font-logo);
-  font-weight: 700;
-  font-size: 0.78rem;
-  letter-spacing: 0.02em;
   flex-shrink: 0;
+}
+
+.brand-mark .ot-mascot {
+  width: 100%;
+  height: 100%;
 }
 
 .brand-text {
@@ -1609,16 +1611,6 @@ details.endpoint {
   from { transform: scaleX(0); }
 }
 
-@keyframes mxMarkFloat {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-1.6px) rotate(-4deg); }
-}
-
-@keyframes mxMarkGlow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(240, 240, 240, 0); }
-  50% { box-shadow: 0 0 16px -2px rgba(240, 240, 240, 0.35); }
-}
-
 @keyframes mxGlow {
   0%, 100% { transform: scale(1) rotate(0deg); }
   50% { transform: scale(1.05) rotate(5deg); }
@@ -1631,13 +1623,7 @@ details.endpoint {
 
 /* ---------- Brand ---------- */
 
-.brand-mark svg {
-  animation: mxMarkFloat 5.4s ease-in-out infinite;
-}
-
-.brand-mark {
-  animation: mxMarkGlow 4.8s ease-in-out infinite;
-}
+/* The agent line inside .brand-mark runs its own calm motion. */
 
 /* ---------- Shell ---------- */
 
