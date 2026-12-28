@@ -27,22 +27,19 @@ const sql = async (strings, ...values) => {
   if (text.startsWith('WITH last_msg AS (')) {
     return state.autoCloseThreads
   }
-  if (
-    text.startsWith('INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind) SELECT') &&
-    text.includes('WHERE EXISTS (')
-  ) {
+  if (text.endsWith('FOR UPDATE')) return []
+  if (text.startsWith('WITH closed AS')) {
     state.inserted += 1
-    return [{ id: 999 }]
-  }
-  if (text.startsWith("UPDATE public.nb_urgent_threads SET status = 'closed'")) {
     state.closed += 1
-    return []
+    return [{ id: 999 }]
   }
   if (text.startsWith('WITH last_mikael AS') && text.includes('FROM triggers tr')) {
     return state.pending
   }
   throw new Error(`Unexpected SQL: ${text}`)
 }
+
+sql.transaction = queries => Promise.all(queries)
 
 mock.module(new URL('../api/_lib/db.js', import.meta.url).href, {
   namedExports: { db: () => sql, ensureSchema: async () => {} },

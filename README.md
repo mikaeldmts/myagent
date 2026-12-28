@@ -34,7 +34,7 @@ Contagem atual: **12 funções** (teto atingido, sem folga).
 
 - Painel (7): `api/activities.js`, `api/ai.js`, `api/attachments.js`, `api/notes.js`, `api/files/[id].js`, `api/health.js`, `api/setup.js`
 - Chat público (2): `api/chat-status.js` — estado do chat, mensagens e comandos (`@muza`, `@leak`, `@mikael`) do ticket urgente, agente ativo e avisos; `api/urgent-status.js` — status público e leve das conversas urgentes pendentes (sem autenticação), para um vigia externo.
-- API v1 (2): `api/v1/[...slug].js` — roteia `me`, `activities`, `attachments`, `notes`, `urgent` e `urgent-claim`; `api/v1/files/[id].js` — rota própria de download, só reexporta o handler de `api/_lib/v1/files.js`. O catch-all `[...slug]` em função Node pura só casa um segmento, por isso `files/:id` precisa de arquivo próprio e o claim ficou em `/api/v1/urgent-claim` (um segmento só). Os demais handlers ficam em `api/_lib/v1/`.
+- API v1 (2): `api/v1/[...slug].js` — roteia `me`, `activities`, `attachments`, `notes`, `urgent`, `urgent-claim` e `urgent-events`; `api/v1/files/[id].js` — rota própria de download, só reexporta o handler de `api/_lib/v1/files.js`. O catch-all `[...slug]` em função Node pura só casa um segmento, por isso `files/:id` precisa de arquivo próprio e o claim ficou em `/api/v1/urgent-claim` (um segmento só). Os demais handlers ficam em `api/_lib/v1/`.
 - Admin (1): `api/admin/[...slug].js` — roteia `keys`, `users`, `chat` e `urgent`. Os handlers ficam em `api/_lib/admin/`.
 
 O chat público **não** cria função nova: ele usa `api/ai.js` com `visitor: true`. Sem essa flag, `api/ai.js` exige o token do admin, como antes.
@@ -67,7 +67,7 @@ Todas as rotas `/api/v1/*` usam a chave de API no cabeçalho `Authorization: Bea
 ```
 
   Sem pendências: `{ "pending": [], "pending_count": 0 }`. Até 50 threads por resposta, as mais recentes primeiro.
-- `GET /api/v1/urgent?all=1` — lista todas as threads urgentes com status `open`, respondidas ou não, ordenadas pela última mensagem (mais recente primeiro, até 50). `pending` segue a mesma regra da listagem padrão: `true` quando há mensagem do visitante posterior à última resposta do Mikael. `last_message_at` e `preview` (200 primeiros caracteres) são da última mensagem da thread, de qualquer papel:
+- `GET /api/v1/urgent?all=1` — lista todas as threads urgentes com status `open`, respondidas ou não, ordenadas pela última mensagem (mais recente primeiro, até 50). `pending` segue a mesma regra de pendência da Muza da listagem padrão. `unanswered_count` continua contando mensagens do visitante posteriores à última resposta do canal do Mikael. `last_message_at` e `preview` (200 primeiros caracteres) são da última mensagem da thread, de qualquer papel:
 
 ```json
 {
@@ -88,8 +88,28 @@ Todas as rotas `/api/v1/*` usam a chave de API no cabeçalho `Authorization: Bea
 
   Sem threads abertas: `{ "threads": [], "threads_count": 0 }`. Thread sem mensagens aparece com `pending: false`, `unanswered_count: 0`, `last_message_role: ""` e `preview: ""`.
 - `GET /api/v1/urgent?id=<thread_id>` — mensagens da thread (as 50 mais recentes, em ordem cronológica): `{ "thread": { "id": "...", "status": "open" }, "messages": [{ "id": 1, "role": "visitor", "content": "...", "created_at": "..." }] }`. Thread inexistente: `404`.
-- `POST /api/v1/urgent-claim` — body `{ "thread_id": "...", "trigger_message_id": 123, "worker_id": "vigia-1" }`. Reivindica uma pendência da Muza de forma atômica por `(thread_id, trigger_message_id)` no banco (`INSERT ... ON CONFLICT ... DO UPDATE ... WHERE expires_at <= now()`). `trigger_message_id` é a mensagem que gerou a pendência: o `@muza` do Leak, ou a última mensagem do visitante posterior a ele. Só um verificador vence; o vencedor recebe `200` com `{ ok: true, claimed: true, claim_token, expires_at, ... }` e o `claim_token` vale 3 minutos. Quem perde recebe `409` com `{ ok: false, claimed: false, error: "Já reivindicado por outro verificador...", worker_id, expires_at, retry_after_seconds }` e encerra sem responder. Se o vencedor não postar dentro da validade, o claim expira e outro verificador pode reivindicar. Thread fechada: `409`; mensagem de acionamento que não pertence à thread: `400`.
-- `POST /api/v1/urgent` — body `{ "thread_id": "...", "content": "texto da resposta" }`, com os campos opcionais `claim_token`, `trigger_message_id` e `idempotency_key` (ou cabeçalho `Idempotency-Key`). É o canal da Muza (agente Muse externa) e do Mikael: grava a mensagem com `role: 'mikael'` e `kind: 'agente'` e atualiza `updated_at` e `admin_seen_at` da thread, como o painel admin. Se `content` tiver `@leak` como token inteiro, o servidor remove o comando do texto, grava também uma mensagem `kind: 'comando'` com `@leak`, devolve a thread para `active_agent = 'leak'` e o Leak lê o contexto e responde no polling seguinte. Se tiver `@mikael`, marca `needs_mikael`; qualquer outro `@comando` é removido e ignorado. O visitante vê pelo polling de `/api/chat-status`. Sem `idempotency_key` explícita, o servidor deriva uma chave de `thread_id + trigger_message_id` (do `claim_token` ou do campo `trigger_message_id`). Post repetido com a mesma chave devolve `200` com `{ ok: true, duplicate: true, message, command?, active_agent }` e não cria segunda mensagem; um segundo `@leak` na mesma devolução também não é gravado. `claim_token` inválido ou expirado sem post salvo: `409` (`code: "claim_invalid"` ou `"claim_expired"`). Validações: `content` não vazio (até 2000 caracteres, `400` se vazio), thread inexistente (`404`), thread fechada (`409`, com a mesma mensagem do painel). Resposta `201`: `{ "ok": true, "message": { "id": 1, "role": "mikael", "kind": "agente", "content": "...", "created_at": "..." }, "command"?, "active_agent" }`.
+- `GET /api/v1/urgent-events?after=123` — até 100 eventos com ID estritamente maior que o cursor, em ordem crescente. O cursor inicial `0` inclui o histórico disponível. Os IDs são strings decimais e podem ter lacunas. Os tipos são `visitor` para uma mensagem do visitante e `muza_requested` para o comando `@muza` do Leak. Nenhum texto ou token é enviado.
+
+```json
+{
+  "events": [
+    {
+      "event_id": "125",
+      "thread_id": "00000000-0000-4000-8000-000000000001",
+      "trigger_message_id": "125",
+      "type": "muza_requested",
+      "created_at": "2026-12-22T12:00:06.000Z"
+    }
+  ],
+  "next_after": "125"
+}
+```
+
+  Cada vigia guarda seu próprio `next_after`. Em uma página vazia o cursor fica igual. Persista o cursor após processar os eventos. O índice parcial lê as mensagens por ID. Uma trava transacional curta ordena a geração dos IDs de eventos até o commit. O servidor não mantém a trava durante chamadas à IA.
+
+  Um evento sinaliza uma mudança. Para responder, tente o claim do acionamento mais recente por thread. Uma mensagem do visitante enquanto o Leak está à frente não é uma pendência da Muza. Use `GET /api/v1/urgent` para reconciliar pendências após falha ou expiração, pois a expiração não gera outro evento.
+- `POST /api/v1/urgent-claim` — body `{ "thread_id": "...", "trigger_message_id": 123, "worker_id": "vigia-1" }`. Reivindica uma pendência da Muza de forma atômica por `(thread_id, trigger_message_id)` no banco (`INSERT ... ON CONFLICT ... DO UPDATE ... WHERE expires_at <= clock_timestamp()`). `trigger_message_id` é a mensagem que gerou a pendência: o `@muza` do Leak, ou a última mensagem do visitante posterior a ele. Só um verificador vence; o vencedor recebe `200` com `{ ok: true, claimed: true, claim_token, expires_at, ... }` e o `claim_token` vale 3 minutos. Quem perde recebe `409` com `{ ok: false, claimed: false, error: "Já reivindicado por outro verificador...", worker_id, expires_at, retry_after_seconds }` e encerra sem responder. Se o vencedor não postar dentro da validade, o claim expira e outro verificador pode reivindicar. O banco trava a linha da conversa com `FOR UPDATE` e revalida o acionamento antes de reivindicar ou responder. Acionamento superado, já respondido ou thread fechada: `409`; mensagem de acionamento que não pertence à thread: `400`.
+- `POST /api/v1/urgent` — body `{ "thread_id": "...", "content": "texto da resposta" }`, com os campos opcionais `claim_token`, `trigger_message_id` e `idempotency_key` (ou cabeçalho `Idempotency-Key`). É o canal da Muza (agente Muse externa) e do Mikael: grava a mensagem com `role: 'mikael'` e `kind: 'agente'` e atualiza `updated_at` e `admin_seen_at` da thread, como o painel admin. Se `content` tiver `@leak` como token inteiro, o servidor remove o comando do texto, grava também uma mensagem `kind: 'comando'` com `@leak`, devolve a thread para `active_agent = 'leak'` e o Leak lê o contexto e responde no polling seguinte. Se tiver `@mikael`, marca `needs_mikael`; qualquer outro `@comando` é removido e ignorado. O visitante vê pelo polling de `/api/chat-status`. Sem `idempotency_key` explícita, o servidor deriva uma chave de `thread_id + trigger_message_id` (do `claim_token` ou do campo `trigger_message_id`). Envie o texto e o comando de devolução juntos. A resposta, o comando e a troca de agente são gravados na mesma transação. Post repetido com a mesma chave devolve `200` com `{ ok: true, duplicate: true, message, command?, active_agent }` e não cria segunda mensagem; um segundo `@leak` na mesma devolução também não é gravado. `claim_token` inválido ou expirado sem post salvo: `409` (`code: "claim_invalid"` ou `"claim_expired"`). Validações: `content` não vazio (até 2000 caracteres, `400` se vazio), thread inexistente (`404`), thread fechada (`409`, com a mesma mensagem do painel). Resposta `201`: `{ "ok": true, "message": { "id": 1, "role": "mikael", "kind": "agente", "content": "...", "created_at": "..." }, "command"?, "active_agent" }`.
 - `DELETE /api/v1/urgent?id=<thread_id>` — apaga a thread e todas as mensagens dela (`ON DELETE CASCADE`). Resposta `200`: `{ "ok": true, "deleted": { "id": "..." } }`. Thread inexistente: `404`. O painel admin só encerra e reabre a conversa; a API apaga de vez.
 
 As respostas não expõem o `token` curto nem o `conversation_id` do visitante.
@@ -129,3 +149,15 @@ Rota leve para um vigia externo (script sem IA) checar se há conversa urgente p
 ## Testes
 
 `npm test` roda os testes em `tests/` com o runner do Node (`node:test`): ativação do `/carcosa` com o Leak à frente, chamada da Muza via `@muza` sem gerar resposta automática (a Muza é externa), retorno da Muza via `@leak` processado na resposta do canal dela, Leak lendo o contexto e fechando a conversa sozinho quando o visitante confirma que foi resolvido, novo `@muza` depois do retorno, Muza chamando o Mikael via `@mikael` e retomando depois da resposta humana com `@leak`, segurança dos comandos (visitante não executa `@muza`, `@leak` nem outro comando; Leak não emite `@leak`; canal da Muza não aceita `@muza`), Groq fora do ar ou sem chave, retomada pelo código, estado do polling em `/api/chat-status`, claim atômico (dois claims simultâneos: um vence; claim vencido libera outro verificador; novo `@muza` abre novo ciclo), idempotência de posts simultâneos (uma mensagem e um `@leak`; `@leak` repetido não duplica), nova regra de pendência (thread devolvida ao Leak zera a pendência), encerramento automático após 30 minutos sem apagar a thread e fuso de Fortaleza (`15:00` sem offset grava `18:00Z` e a anotação mostra `15:00`).
+
+
+### Integração local com PostgreSQL
+
+A suíte `tests/postgres/urgent.test.js` usa conexões independentes e executa as consultas e transações do cliente Neon em PostgreSQL local. Requer Node 24, o módulo `pg` e um banco local vazio `myagent_test`. Aponte `PGHOST` para o diretório do socket Unix e configure `PGPORT` e `PGUSER` conforme a instalação local. Use um banco descartável novo em cada execução. O teste cria tabelas e dados e não precisa de credenciais de produção.
+
+```sh
+createdb myagent_test
+deps=$(mktemp -d)
+npm install --prefix "$deps" pg@8
+NODE_PATH="$deps/node_modules" node --test tests/postgres/urgent.test.js
+```

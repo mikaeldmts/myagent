@@ -45,6 +45,7 @@ function createVisitorDb() {
   }
   const sql = async (strings, ...values) => {
     const text = strings.join('?').replace(/\s+/g, ' ').trim()
+    if (text.endsWith('FOR UPDATE') || text.startsWith('SELECT pg_advisory_xact_lock')) return []
     if (text.startsWith('SELECT key, value FROM public.nb_settings')) return []
     if (text.startsWith('SELECT count(*)::int AS total FROM public.nb_visitor_hits')) return [{ total: 0 }]
     if (text.startsWith('INSERT INTO public.nb_visitor_hits')) {
@@ -84,10 +85,11 @@ function createVisitorDb() {
       return [{ id: row.id, role, content, created_at: '2026-12-26T12:00:00Z' }]
     }
     if (text.startsWith('INSERT INTO public.nb_urgent_messages (thread_id, role, content)')) {
-      const [threadId, content] = values
+      const [content, threadId] = values
       const row = addMessage(threadId, 'visitor', content)
       return [{ id: row.id }]
     }
+    if (text.startsWith('UPDATE public.nb_urgent_threads SET updated_at')) return []
     if (text.startsWith('UPDATE public.nb_urgent_threads SET activated_after_id')) {
       const [cutoff, threadId] = values
       const thread = state.threads.find((item) => item.id === threadId)
@@ -115,6 +117,7 @@ function createVisitorDb() {
     }
     throw new Error(`Unhandled SQL in visitor test: ${text}`)
   }
+  sql.transaction = queries => Promise.all(queries)
   return { sql, state }
 }
 

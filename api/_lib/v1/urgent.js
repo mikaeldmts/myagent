@@ -5,6 +5,8 @@ import {
   CLAIM_TTL_SECONDS,
   cleanIdempotencyKey,
   urgentMuzaReply,
+  pendingTrigger,
+  lockThread,
   urgentPendingThreads,
 } from '../urgent.js'
 import { json, readBody, methodNotAllowed } from '../http.js'
@@ -60,6 +62,33 @@ function previewOf(value) {
   return String(value ?? '').trim().slice(0, MAX_PREVIEW)
 }
 
+export async function urgentEvents(req, res) {
+  if (req.method !== 'GET') return methodNotAllowed(res, ['GET'])
+  const auth = await requireApiKey(req)
+  if (auth.error) return json(res, auth.status, { error: auth.error })
+
+  const after = String(req.query?.after ?? searchParams(req).get('after') ?? '0')
+  if (!/^\d{1,19}$/.test(after) || BigInt(after) > 9223372036854775807n) {
+    return json(res, 400, { error: 'Cursor inválido.' })
+  }
+  try {
+    await ensureSchema()
+    const sql = db()
+    const events = await sql`
+      SELECT id::text AS event_id, thread_id, id::text AS trigger_message_id,
+             CASE WHEN role = 'visitor' THEN 'visitor' ELSE 'muza_requested' END AS type,
+             created_at
+      FROM public.nb_urgent_messages
+      WHERE id > ${after}::bigint
+        AND (role = 'visitor' OR (role = 'leak' AND kind = 'comando' AND content = '@muza'))
+      ORDER BY id ASC LIMIT 100`
+    return json(res, 200, { events, next_after: events.at(-1)?.event_id ?? after })
+  } catch (error) {
+    console.error('[v1/urgent-events] failed', error)
+    return json(res, 500, { error: 'Falha ao consultar eventos.' })
+  }
+}
+
 /**
  * Atomic claim of a Muza activation (POST /api/v1/urgent-claim).
  * Body: { thread_id, trigger_message_id, worker_id }. Only one verifier wins
@@ -103,16 +132,21 @@ export async function claimUrgent(req, res) {
 
     const token = randomBytes(24).toString('hex')
     // Conditional upsert: inserts a new claim or takes over an expired one, atomically.
-    const claimed = await sql`
-      INSERT INTO public.nb_urgent_claims (thread_id, trigger_message_id, worker_id, claim_token, expires_at)
-      VALUES (${id}::uuid, ${triggerId}, ${workerId}, ${token}, now() + (${CLAIM_TTL_SECONDS}::int * interval '1 second'))
-      ON CONFLICT (thread_id, trigger_message_id) DO UPDATE
-        SET worker_id = EXCLUDED.worker_id,
-            claim_token = EXCLUDED.claim_token,
-            expires_at = EXCLUDED.expires_at,
-            created_at = now()
-        WHERE public.nb_urgent_claims.expires_at <= now()
-      RETURNING trigger_message_id, worker_id, claim_token, expires_at`
+    const [, claimed] = await sql.transaction([
+      lockThread(sql, id),
+      sql`
+        INSERT INTO public.nb_urgent_claims (thread_id, trigger_message_id, worker_id, claim_token, expires_at)
+        SELECT ${id}::uuid, ${triggerId}::bigint, ${workerId}, ${token}, clock_timestamp() + (${CLAIM_TTL_SECONDS}::int * interval '1 second')
+        FROM public.nb_urgent_threads t
+        WHERE t.id = ${id}::uuid AND (${pendingTrigger(sql)}) = ${triggerId}::bigint
+        ON CONFLICT (thread_id, trigger_message_id) DO UPDATE
+          SET worker_id = EXCLUDED.worker_id,
+              claim_token = EXCLUDED.claim_token,
+              expires_at = EXCLUDED.expires_at,
+              created_at = now()
+          WHERE public.nb_urgent_claims.expires_at <= clock_timestamp()
+        RETURNING trigger_message_id, worker_id, claim_token, expires_at`,
+    ])
     if (claimed.length) {
       return json(res, 200, {
         ok: true,
@@ -131,6 +165,9 @@ export async function claimUrgent(req, res) {
       FROM public.nb_urgent_claims
       WHERE thread_id = ${id}::uuid AND trigger_message_id = ${triggerId}
       LIMIT 1`
+    if (!current.length || !Number(current[0].retry_after_seconds)) {
+      return json(res, 409, { ok: false, claimed: false, code: 'not_pending', error: 'Acionamento sem pendência atual.' })
+    }
     return json(res, 409, {
       ok: false,
       claimed: false,
@@ -172,7 +209,7 @@ export default async function handler(req, res) {
         if (!threads.length) return json(res, 404, { error: 'Conversa urgente não encontrada.' })
 
         const messages = await sql`
-          SELECT id, role, content, created_at
+          SELECT id, role, content, kind, created_at
           FROM public.nb_urgent_messages
           WHERE thread_id = ${id}::uuid
           ORDER BY id DESC
@@ -209,6 +246,7 @@ export default async function handler(req, res) {
           )
           SELECT t.id AS thread_id,
                  t.status,
+                 (${pendingTrigger(sql)}) IS NOT NULL AS pending,
                  COALESCE(u.n, 0)::int AS unanswered_count,
                  COALESCE(last.role, '') AS last_message_role,
                  last.content,
@@ -225,7 +263,7 @@ export default async function handler(req, res) {
           return {
             thread_id: row.thread_id,
             status: row.status,
-            pending: unansweredCount > 0,
+            pending: row.pending,
             unanswered_count: unansweredCount,
             last_message_at: row.last_message_at,
             last_message_role: row.last_message_role || '',
@@ -268,6 +306,7 @@ export default async function handler(req, res) {
       if (idemKey) idemKey = `k:${idemKey}`
       const triggerId = cleanTriggerId(body.trigger_message_id)
       const claimToken = String(body.claim_token ?? '').trim()
+      if (body.trigger_message_id != null && !triggerId) return json(res, 400, { error: 'Acionamento inválido.' })
       let claim = null
       if (claimToken) {
         const claims = await sql`
@@ -282,45 +321,27 @@ export default async function handler(req, res) {
           })
         }
         claim = claims[0]
+        if (triggerId && triggerId !== Number(claim.trigger_message_id)) {
+          return json(res, 409, { code: 'claim_invalid', error: 'Claim de outro acionamento.' })
+        }
         if (!idemKey) idemKey = `t:${id}:${Number(claim.trigger_message_id)}`
       }
       if (!idemKey && triggerId) idemKey = `t:${id}:${triggerId}`
 
-      // A retry with the same key returns the message already saved, never a new one.
-      if (idemKey) {
-        const existing = await sql`
-          SELECT id, role, content, kind, created_at
-          FROM public.nb_urgent_messages
-          WHERE thread_id = ${id}::uuid AND idempotency_key = ${idemKey}
-          LIMIT 1`
-        if (existing.length) {
-          const cmdKey = `${idemKey.slice(0, 190)}#cmd`
-          const cmds = await sql`
-            SELECT content
-            FROM public.nb_urgent_messages
-            WHERE thread_id = ${id}::uuid AND idempotency_key = ${cmdKey}
-            LIMIT 1`
-          return json(res, 200, {
-            ok: true,
-            duplicate: true,
-            message: messageView(existing[0]),
-            command: cmds[0]?.content || undefined,
-            active_agent: threads[0].active_agent === 'muza' ? 'muza' : 'leak',
-          })
-        }
-      }
-
-      if (claim && !claim.valid) {
+      // Reply from the Muza channel (external Muse agent / Mikael). @leak returns the chat to Leak.
+      const saved = await urgentMuzaReply(sql, id, content, {
+        idempotencyKey: idemKey,
+        triggerId: claim?.trigger_message_id || triggerId,
+        claimToken,
+        markSeen: true,
+      })
+      if (saved?.conflict) {
         return json(res, 409, {
-          error: 'Claim expirado. Reivindique a conversa de novo.',
-          code: 'claim_expired',
+          code: claim && !claim.valid ? 'claim_expired' : 'not_pending',
+          error: 'Claim expirado ou acionamento sem pendência atual.',
         })
       }
-
-      // Reply from the Muza channel (external Muse agent / Mikael). @leak returns the chat to Leak.
-      const saved = await urgentMuzaReply(sql, id, content, { idempotencyKey: idemKey })
       if (!saved) return json(res, 500, { error: 'Não consegui salvar a resposta agora. Tente de novo.' })
-      await sql`UPDATE public.nb_urgent_threads SET admin_seen_at = now() WHERE id = ${id}::uuid`
       if (saved.duplicate) {
         return json(res, 200, {
           ok: true,

@@ -1,3 +1,4 @@
+import { replyRows } from './urgent-db.js'
 import test, { afterEach, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -69,6 +70,7 @@ function createFakeDb() {
 
   const sql = async (strings, ...values) => {
     const text = strings.join('?').replace(/\s+/g, ' ').trim()
+    if (text.endsWith('FOR UPDATE') || text.startsWith('SELECT pg_advisory_xact_lock')) return []
 
     if (text.startsWith('SELECT id, activated_after_id FROM public.nb_urgent_threads')) {
       const [conversationId, , savedToken] = values
@@ -125,7 +127,7 @@ function createFakeDb() {
 
     if (
       text.startsWith('SELECT id, role, content, kind, created_at FROM public.nb_urgent_messages') &&
-      text.includes('idempotency_key = ?')
+      text.includes('idempotency_key')
     ) {
       const [threadId, key] = values
       const msg = state.messages.find((m) => m.thread_id === threadId && m.idempotency_key === key)
@@ -136,35 +138,15 @@ function createFakeDb() {
 
     if (
       text.startsWith('SELECT content FROM public.nb_urgent_messages') &&
-      text.includes('idempotency_key = ?')
+      text.includes('idempotency_key')
     ) {
       const [threadId, key] = values
       const msg = state.messages.find((m) => m.thread_id === threadId && m.idempotency_key === key)
       return msg ? [{ content: msg.content }] : []
     }
 
-    if (text.startsWith('SELECT (SELECT max(id) FROM public.nb_urgent_messages')) {
-      const [threadId, muzaCmd, , leakCmd] = values
-      const muzaIds = state.messages
-        .filter((m) => m.thread_id === threadId && m.role === 'leak' && m.kind === 'comando' && m.content === muzaCmd)
-        .map((m) => m.id)
-      const leakIds = state.messages
-        .filter((m) => m.thread_id === threadId && m.role === 'mikael' && m.kind === 'comando' && m.content === leakCmd)
-        .map((m) => m.id)
-      return [
-        {
-          muza_id: muzaIds.length ? Math.max(...muzaIds) : null,
-          leak_id: leakIds.length ? Math.max(...leakIds) : null,
-        },
-      ]
-    }
-
-    if (text.startsWith('INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind, idempotency_key) VALUES')) {
-      const [threadId, role, content, kind, key] = values
-      if (state.messages.some((m) => m.thread_id === threadId && m.idempotency_key === key)) return []
-      const row = addMessage(threadId, role, content, { kind: kind ?? 'agente', idempotency_key: key })
-      return [{ id: row.id, role: row.role, content: row.content, created_at: createdIso(row) }]
-    }
+    if (text.startsWith('SELECT max(m.id) FROM public.nb_urgent_messages')) return []
+    if (text.startsWith('WITH input AS')) return replyRows(state, addMessage, values)
 
     if (text.startsWith('WITH last_msg AS (')) {
       const [leakCmd, minutes] = values
@@ -183,25 +165,13 @@ function createFakeDb() {
       return out.slice(0, 20)
     }
 
-    if (text.startsWith('INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind) SELECT') && text.includes('WHERE EXISTS (')) {
-      const [threadId, role, content, , , lastId] = values
+    if (text.startsWith('WITH closed AS')) {
+      const [threadId, lastId, content] = values
       const thread = state.threads.find((t) => t.id === threadId)
-      if (!thread || thread.status !== 'open' || (thread.active_agent || 'leak') !== 'leak') return []
+      if (!thread || thread.status !== 'open' || thread.active_agent !== 'leak') return []
       if (state.messages.some((m) => m.thread_id === threadId && m.id > lastId)) return []
-      const row = addMessage(threadId, role, content, { kind: 'agente' })
-      return [{ id: row.id }]
-    }
-
-    if (text.startsWith("UPDATE public.nb_urgent_threads SET status = 'closed'")) {
-      const [threadId] = values
-      const thread = state.threads.find((t) => t.id === threadId)
-      if (thread && thread.status === 'open') {
-        thread.status = 'closed'
-        thread.active_agent = 'leak'
-        thread.needs_mikael = false
-        thread.updated_ms = state.now
-      }
-      return []
+      thread.status = 'closed'
+      return [addMessage(threadId, 'leak', content, { kind: 'agente' })]
     }
 
     if (text.startsWith('INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind) SELECT')) {
@@ -219,7 +189,7 @@ function createFakeDb() {
     }
 
     if (text.startsWith('INSERT INTO public.nb_urgent_messages (thread_id, role, content)')) {
-      const [threadId, content] = values
+      const [content, threadId] = values
       const row = addMessage(threadId, 'visitor', content)
       return text.includes('RETURNING id') ? [{ id: row.id }] : []
     }
@@ -352,6 +322,7 @@ function createFakeDb() {
     throw new Error(`Unhandled SQL in test fake: ${text}`)
   }
 
+  sql.transaction = queries => Promise.all(queries)
   return {
     sql,
     state,

@@ -174,5 +174,11 @@ export async function ensureSchema() {
       UNIQUE (thread_id, trigger_message_id)
     )`
 
+  // The message itself is the event. This index also covers pre-deploy history.
+  await sql`
+    CREATE INDEX IF NOT EXISTS nb_urgent_events_idx
+    ON public.nb_urgent_messages (id)
+    WHERE role = 'visitor' OR (role = 'leak' AND kind = 'comando' AND content = '@muza')`
+
   schemaReady = true
 }

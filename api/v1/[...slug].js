@@ -3,10 +3,10 @@ import me from '../_lib/v1/me.js'
 import activities from '../_lib/v1/activities.js'
 import attachments from '../_lib/v1/attachments.js'
 import notes from '../_lib/v1/notes.js'
-import urgent, { claimUrgent } from '../_lib/v1/urgent.js'
+import urgent, { claimUrgent, urgentEvents } from '../_lib/v1/urgent.js'
 import file from '../_lib/v1/files.js'
 
-const ROUTES = { me, activities, attachments, notes, urgent, 'urgent-claim': claimUrgent }
+const ROUTES = { me, activities, attachments, notes, urgent, 'urgent-claim': claimUrgent, 'urgent-events': urgentEvents }
 
 function decodeParts(list) {
   return list

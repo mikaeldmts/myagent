@@ -21,3 +21,9 @@ test('anotação mostra o horário de Fortaleza em pt-BR, sem UTC', () => {
   assert.equal(parseDue(''), null)
   assert.equal(parseDue('data inválida'), null)
 })
+
+test('ISO com t minúsculo também respeita o fuso de Fortaleza e offsets explícitos', () => {
+  assert.equal(parseDue('2026-12-22t15:00:00'), '2026-12-22T18:00:00.000Z')
+  assert.equal(parseDue('2026-12-22t15:00:00-03:00'), '2026-12-22T18:00:00.000Z')
+  assert.equal(parseDue('2026-12-22t15:00:00z'), '2026-12-22T15:00:00.000Z')
+})

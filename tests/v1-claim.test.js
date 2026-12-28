@@ -1,3 +1,4 @@
+import { replyRows } from './urgent-db.js'
 import test, { beforeEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -54,6 +55,7 @@ function setup(threadOverrides = {}) {
 
   const sql = async (strings, ...values) => {
     const text = strings.join('?').replace(/\s+/g, ' ').trim()
+    if (text.endsWith('FOR UPDATE') || text.startsWith('SELECT pg_advisory_xact_lock')) return []
 
     if (text.startsWith('SELECT id, status FROM public.nb_urgent_threads WHERE id = ?')) {
       const thread = state.threads.find((t) => t.id === values[0])
@@ -127,7 +129,7 @@ function setup(threadOverrides = {}) {
       ]
     }
 
-    if (text.startsWith('SELECT id, role, content, kind, created_at FROM public.nb_urgent_messages') && text.includes('idempotency_key = ?')) {
+    if (text.startsWith('SELECT id, role, content, kind, created_at FROM public.nb_urgent_messages') && text.includes('idempotency_key')) {
       const [threadId, key] = values
       const row = state.messages.find((m) => m.thread_id === threadId && m.idempotency_key === key)
       return row
@@ -135,7 +137,7 @@ function setup(threadOverrides = {}) {
         : []
     }
 
-    if (text.startsWith('SELECT content FROM public.nb_urgent_messages') && text.includes('idempotency_key = ?')) {
+    if (text.startsWith('SELECT content FROM public.nb_urgent_messages') && text.includes('idempotency_key')) {
       const [threadId, key] = values
       const row = state.messages.find((m) => m.thread_id === threadId && m.idempotency_key === key)
       return row ? [{ content: row.content }] : []
@@ -157,47 +159,13 @@ function setup(threadOverrides = {}) {
         : []
     }
 
-    if (text.startsWith('SELECT (SELECT max(id) FROM public.nb_urgent_messages')) {
-      const [threadId, muzaCmd, , leakCmd] = values
-      const muzaIds = state.messages
-        .filter((m) => m.thread_id === threadId && m.role === 'leak' && m.kind === 'comando' && m.content === muzaCmd)
-        .map((m) => m.id)
-      const leakIds = state.messages
-        .filter((m) => m.thread_id === threadId && m.role === 'mikael' && m.kind === 'comando' && m.content === leakCmd)
-        .map((m) => m.id)
-      return [
-        {
-          muza_id: muzaIds.length ? Math.max(...muzaIds) : null,
-          leak_id: leakIds.length ? Math.max(...leakIds) : null,
-        },
-      ]
-    }
-
-    if (text.startsWith('INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind, idempotency_key) VALUES')) {
-      const [threadId, role, content, kind, key] = values
-      if (state.messages.some((m) => m.thread_id === threadId && m.idempotency_key === key)) return []
-      const row = addMessage(threadId, role, content, { kind, idempotency_key: key })
-      return [{ id: row.id, role: row.role, content: row.content, created_at: iso(row) }]
-    }
-
-    if (text.startsWith('UPDATE public.nb_urgent_threads SET active_agent = ?')) {
-      const [nextAgent, nextNeeds, status, threadId] = values
-      const thread = state.threads.find((t) => t.id === threadId)
-      if (thread) {
-        thread.active_agent = nextAgent
-        thread.needs_mikael = Boolean(nextNeeds)
-        thread.status = status
-      }
-      return []
-    }
-
-    if (text.startsWith('UPDATE public.nb_urgent_threads SET admin_seen_at = now()')) {
-      return []
-    }
+    if (text.startsWith('SELECT max(m.id) FROM public.nb_urgent_messages')) return []
+    if (text.startsWith('WITH input AS')) return replyRows(state, addMessage, values)
 
     throw new Error(`Unhandled SQL in claim test fake: ${text}`)
   }
 
+  sql.transaction = queries => Promise.all(queries)
   current = { state, sql, addMessage }
   return current
 }
@@ -236,7 +204,7 @@ beforeEach(() => {
 })
 
 test('dois claims simultâneos para a mesma thread/acionamento: exatamente um vence', async () => {
-  const env = setup()
+  const env = setup({ active_agent: 'muza' })
   env.addMessage(THREAD, 'visitor', '/carcosa oi')
   const cmd = env.addMessage(THREAD, 'leak', '@muza', { kind: 'comando' })
 
@@ -379,9 +347,8 @@ test('devolver @leak duas vezes (com chaves diferentes) não cria dois @leak na 
   const second = await call(
     post('/urgent', { thread_id: THREAD, content: '@leak', claim_token: token, idempotency_key: 'handoff-2' }),
   )
-  assert.equal(second.statusCode, 200)
-  assert.equal(JSON.parse(second.body).duplicate, true)
-  assert.equal(JSON.parse(second.body).command, undefined)
+  assert.equal(second.statusCode, 409)
+  assert.equal(JSON.parse(second.body).code, 'not_pending')
   assert.equal(env.state.messages.filter((m) => m.role === 'mikael' && m.kind === 'comando' && m.content === '@leak').length, 1)
   assert.equal(env.state.messages.filter((m) => m.content === '@leak').length, 1)
 
@@ -394,7 +361,8 @@ test('devolver @leak duas vezes (com chaves diferentes) não cria dois @leak na 
       idempotency_key: 'handoff-3',
     }),
   )
-  assert.equal(third.statusCode, 201)
+  assert.equal(third.statusCode, 409)
+  assert.equal(env.state.messages.filter(m => m.role === 'mikael').length, 1)
   assert.equal(JSON.parse(third.body).command, undefined)
   assert.equal(env.state.messages.filter((m) => m.role === 'mikael' && m.kind === 'comando' && m.content === '@leak').length, 1)
   assert.equal(env.state.messages.filter((m) => m.content === '@leak').length, 1)
