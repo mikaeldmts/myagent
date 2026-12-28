@@ -1,14 +1,44 @@
-/* ============================================================
-   NB Professional — tema "Observatório"
-   Preto absoluto, vidro fosco (frosted glass), linhas finas
-   translúcidas, Inter + JetBrains Mono, acentos em esmeralda,
-   âmbar e vermelho. Base estética: projeto dashboard.
-   ============================================================ */
-
 :root {
+  /* Critical splash colors (--bg-0, --text, --emerald, --faint) live in index.html. */
   color-scheme: dark;
+  --contrast-rgb: 255, 255, 255;
+  --ambient-rgb: var(--contrast-rgb);
+  --accent-rgb: 240, 240, 240;
+  --amber-rgb: 251, 191, 36;
+  --legacy-rgb: 125, 211, 252;
+  --danger-rgb: 239, 68, 68;
+  --dock-rgb: 3, 3, 3;
+  --strong: rgb(var(--contrast-rgb));
+  --legacy: rgb(var(--legacy-rgb));
+  --chat-header: rgba(4, 4, 4, 0.86);
+  --panel: rgba(9, 9, 9, 0.92);
+  --bar: rgba(11, 11, 11, 0.96);
+  --bar-muted: rgba(8, 8, 8, 0.96);
+  --input-bar: rgba(8, 8, 8, 0.97);
+  --popup: rgba(10, 10, 10, 0.94);
+  --recess: rgba(5, 5, 5, 0.6);
+  --field: rgba(0, 0, 0, 0.55);
+  --field-focus: rgba(0, 0, 0, 0.72);
+  --option: #141414;
+  --secondary-btn: rgba(20, 20, 20, 0.72);
+  --secondary-hover: rgba(30, 30, 30, 0.85);
+  --primary-bg: linear-gradient(180deg, #262626, #0d0d0d);
+  --primary-hover-text: #fff;
+  --primary-text: #f8fafc;
+  --secondary-copy: #878787;
+  --prompt: rgba(var(--contrast-rgb), 0.62);
+  --message-prompt: rgba(var(--contrast-rgb), 0.64);
+  --body-copy: #cfcfcf;
+  --rail-copy: #c2c2c2;
+  --reply-text: #ededed;
+  --code-text: #bdbdbd;
+  --code-strong: #e6e6e6;
+  --success-text: #a7f3d0;
+  --send-text: #d1fae5;
+  --error-text: #fca5a5;
+  --agent-subtitle: rgba(var(--amber-rgb), 0.72);
+  --on-amber: #111;
 
-  --bg-0: #000000;
   --bg-1: #080808;
   --ink: #000000;
   --paper: #e8e8e8;
@@ -16,12 +46,10 @@
   --surface: rgba(19, 19, 19, 0.72);
   --surface-1: rgba(27, 27, 27, 0.68);
   --surface-2: rgba(35, 35, 35, 0.55);
-  --text: #f2f2f2;
   --text-secondary: #c9c9c9;
   --muted: #8f8f8f;
-  --faint: #6b6b6b;
-  --line: rgba(255, 255, 255, 0.1);
-  --line-hover: rgba(255, 255, 255, 0.2);
+  --line: rgba(var(--contrast-rgb), 0.1);
+  --line-hover: rgba(var(--contrast-rgb), 0.2);
 
   /* names kept from the old theme so existing rules keep working */
   --border: var(--line);
@@ -30,13 +58,12 @@
   --accent: #f0f0f0;
   --accent-2: #d4d4d4;
   --accent-soft: #d4d4d4;
-  --accent-muted: rgba(240, 240, 240, 0.12);
-  --emerald: #34d399;
-  --emerald-soft: rgba(52, 211, 153, 0.12);
-  --amber: #fbbf24;
-  --amber-soft: rgba(251, 191, 36, 0.1);
-  --danger: #ef4444;
-  --danger-soft: rgba(239, 68, 68, 0.12);
+  --accent-muted: rgba(var(--accent-rgb), 0.12);
+  --emerald-soft: rgba(var(--emerald-rgb), 0.12);
+  --amber: rgb(var(--amber-rgb));
+  --amber-soft: rgba(var(--amber-rgb), 0.1);
+  --danger: rgb(var(--danger-rgb));
+  --danger-soft: rgba(var(--danger-rgb), 0.12);
   --ok: var(--emerald);
   --ok-soft: var(--emerald-soft);
   --warn: var(--amber);
@@ -45,10 +72,10 @@
   --radius: 22px;
   --radius-sm: 16px;
   --radius-xs: 10px;
-  --shadow-card: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset, 0 16px 40px -16px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 24px 60px -20px rgba(0, 0, 0, 0.8);
+  --shadow-card: 0 1px 0 0 rgba(var(--contrast-rgb), 0.03) inset, 0 16px 40px -16px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 1px 0 0 rgba(var(--contrast-rgb), 0.04) inset, 0 24px 60px -20px rgba(0, 0, 0, 0.8);
   --shadow-btn: 0 14px 34px -12px rgba(0, 0, 0, 0.65);
-  --ring: 0 0 0 3px rgba(240, 240, 240, 0.1);
+  --ring: 0 0 0 3px rgba(var(--accent-rgb), 0.1);
   --transition: 220ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
 
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -60,6 +87,60 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --contrast-rgb: 19, 36, 30;
+  --ambient-rgb: 98, 155, 127;
+  --accent-rgb: 26, 53, 44;
+  --amber-rgb: 137, 73, 0;
+  --legacy-rgb: 17, 89, 123;
+  --danger-rgb: 166, 37, 47;
+  --dock-rgb: 248, 246, 239;
+  --bg-1: #efeee7;
+  --ink: #fffdf7;
+  --paper: #233c33;
+  --surface: #fffdf8;
+  --surface-1: #f1f1e9;
+  --surface-2: #e4e9e1;
+  --text-secondary: #34483f;
+  --muted: #506058;
+  --line: rgba(var(--contrast-rgb), 0.16);
+  --line-hover: rgba(var(--contrast-rgb), 0.42);
+  --accent: #183f33;
+  --accent-2: #37574b;
+  --accent-soft: #005f47;
+  --chat-header: rgba(255, 253, 247, 0.95);
+  --panel: #fffdf7;
+  --bar: #faf9f2;
+  --bar-muted: #eeefe7;
+  --input-bar: var(--bar-muted);
+  --popup: #fffef9;
+  --recess: #f2f2ea;
+  --field: #fffef9;
+  --field-focus: #ffffff;
+  --option: var(--surface);
+  --secondary-btn: var(--surface);
+  --secondary-hover: var(--surface-1);
+  --primary-bg: linear-gradient(180deg, var(--emerald), #00513d);
+  --secondary-copy: #4e6058;
+  --prompt: #495c52;
+  --message-prompt: var(--prompt);
+  --body-copy: var(--text-secondary);
+  --rail-copy: var(--muted);
+  --reply-text: var(--text);
+  --code-text: var(--text-secondary);
+  --code-strong: var(--text);
+  --success-text: #00523d;
+  --send-text: var(--success-text);
+  --error-text: #941d2e;
+  --agent-subtitle: var(--amber);
+  --on-amber: #fffdf7;
+  --shadow-card: 0 10px 34px -20px rgba(42, 61, 46, 0.2);
+  --shadow-lg: 0 22px 60px -24px rgba(42, 61, 46, 0.28);
+  --shadow-btn: 0 10px 24px -12px rgba(var(--emerald-rgb), 0.35);
+  --ring: 0 0 0 3px rgba(var(--emerald-rgb), 0.3);
 }
 
 *,
@@ -90,11 +171,11 @@ body {
   margin: 0;
   color: var(--text);
   background-color: var(--bg-0);
-  /* Ambient glows: luz branca difusa, sempre atrás do conteúdo. */
+  /* Ambient light behind the content. */
   background-image:
-    radial-gradient(620px 620px at 8% 8%, rgba(255, 255, 255, 0.06), transparent 70%),
-    radial-gradient(520px 520px at 92% 12%, rgba(255, 255, 255, 0.045), transparent 70%),
-    radial-gradient(480px 480px at 40% 100%, rgba(255, 255, 255, 0.035), transparent 70%);
+    radial-gradient(620px 620px at 8% 8%, rgba(var(--ambient-rgb), 0.06), transparent 70%),
+    radial-gradient(520px 520px at 92% 12%, rgba(var(--ambient-rgb), 0.045), transparent 70%),
+    radial-gradient(480px 480px at 40% 100%, rgba(var(--ambient-rgb), 0.035), transparent 70%);
   background-attachment: fixed;
   font-family: inherit;
   line-height: 1.5;
@@ -139,7 +220,7 @@ a {
 }
 
 a:hover {
-  color: #fff;
+  color: var(--strong);
 }
 
 h1,
@@ -170,8 +251,8 @@ code {
 }
 
 ::selection {
-  background: rgba(240, 240, 240, 0.22);
-  color: #fff;
+  background: rgba(var(--accent-rgb), 0.22);
+  color: var(--strong);
 }
 
 :focus-visible {
@@ -189,12 +270,12 @@ code {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(var(--contrast-rgb), 0.15);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(var(--contrast-rgb), 0.28);
 }
 
 .hint {
@@ -233,7 +314,7 @@ code {
 }
 
 .btn:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.34);
+  border-color: rgba(var(--contrast-rgb), 0.34);
   color: var(--text);
 }
 
@@ -248,16 +329,16 @@ code {
 }
 
 .btn.primary {
-  background: linear-gradient(180deg, #262626 0%, #0d0d0d 100%);
-  color: #f8fafc;
-  border-color: rgba(240, 240, 240, 0.38);
+  background: var(--primary-bg);
+  color: var(--primary-text);
+  border-color: rgba(var(--accent-rgb), 0.38);
   box-shadow: var(--shadow-btn);
 }
 
 .btn.primary:hover:not(:disabled) {
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.65);
-  box-shadow: 0 18px 38px -10px rgba(255, 255, 255, 0.18);
+  color: var(--primary-hover-text);
+  border-color: rgba(var(--contrast-rgb), 0.65);
+  box-shadow: 0 18px 38px -10px rgba(var(--contrast-rgb), 0.18);
   filter: brightness(1.06);
 }
 
@@ -266,15 +347,15 @@ code {
 }
 
 .btn.secondary {
-  background: rgba(20, 20, 20, 0.72);
+  background: var(--secondary-btn);
   color: var(--text-secondary);
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: rgba(var(--contrast-rgb), 0.18);
 }
 
 .btn.secondary:hover:not(:disabled) {
-  background: rgba(30, 30, 30, 0.85);
+  background: var(--secondary-hover);
   color: var(--text);
-  border-color: rgba(255, 255, 255, 0.34);
+  border-color: rgba(var(--contrast-rgb), 0.34);
 }
 
 .btn.ghost {
@@ -285,13 +366,15 @@ code {
 }
 
 .btn.ghost:hover:not(:disabled) {
-  background: rgba(240, 240, 240, 0.06);
+  background: rgba(var(--accent-rgb), 0.06);
   color: var(--text);
   border-color: var(--line-hover);
 }
 
 .btn:disabled {
-  opacity: 0.45;
+  background: var(--surface-1);
+  border-color: var(--line);
+  color: var(--muted);
   cursor: not-allowed;
   box-shadow: none;
   transform: none;
@@ -305,89 +388,6 @@ code {
   opacity: 0.85;
   pointer-events: none;
 }
-
-/* ---------------------------------------------------------- Boot */
-/* Same splash as the inline styles in index.html. Do not drift them apart. */
-
-.boot {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: #000;
-  transition: opacity 180ms ease;
-}
-
-.boot.is-leaving {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.boot-mark {
-  margin: 0;
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.92rem;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  color: #f2f2f2;
-}
-
-.boot-mark b {
-  color: #34d399;
-  font-weight: 600;
-}
-
-.boot-line {
-  width: 160px;
-  height: 28px;
-  margin-top: 10px;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-}
-
-.boot-line svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  color: #34d399;
-  filter: drop-shadow(0 0 5px rgba(52, 211, 153, 0.6));
-}
-
-.boot-line path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-  animation: bootRun 3.2s linear infinite;
-}
-
-.boot-note {
-  margin: 10px 0 0;
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.62rem;
-  letter-spacing: 0.06em;
-  color: rgba(255, 255, 255, 0.38);
-}
-
-@keyframes bootRun {
-  from { transform: translateX(0); }
-  to { transform: translateX(-40px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-
-  .boot { transition: none; }
-  .boot-line path { animation: none; transform: translateX(-20px); }
-
-}
-
 
 .aurora-blob.a {
   width: 620px;
@@ -410,23 +410,23 @@ code {
   top: 40%;
   left: 36%;
   opacity: 0.7;
-  background: radial-gradient(circle, rgba(52, 211, 153, 0.08), transparent 70%);
+  background: radial-gradient(circle, rgba(var(--emerald-rgb), 0.08), transparent 70%);
   animation-delay: -12s;
 }
 
 select option {
-  background: #141414;
+  background: var(--option);
   color: var(--text);
 }
 
 .form-error {
-  color: #fca5a5;
+  color: var(--error-text);
   font-size: 0.84rem;
   font-weight: 500;
   padding: 11px 14px;
   border-radius: 12px;
   background: var(--danger-soft);
-  border: 1px solid rgba(239, 68, 68, 0.28);
+  border: 1px solid rgba(var(--danger-rgb), 0.28);
 }
 
 .form-success {
@@ -436,7 +436,7 @@ select option {
   padding: 11px 14px;
   border-radius: 12px;
   background: var(--emerald-soft);
-  border: 1px solid rgba(52, 211, 153, 0.26);
+  border: 1px solid rgba(var(--emerald-rgb), 0.26);
 }
 
 .form-error .diag {
@@ -453,7 +453,7 @@ select option {
 .env-check li b.ok {
   color: var(--emerald);
   background: var(--emerald-soft);
-  border-color: rgba(52, 211, 153, 0.26);
+  border-color: rgba(var(--emerald-rgb), 0.26);
 }
 
 /* ---------------------------------------------------------- Shell */
@@ -488,15 +488,15 @@ select option {
 }
 
 .nav-item:hover {
-  background: rgba(240, 240, 240, 0.06);
+  background: rgba(var(--accent-rgb), 0.06);
   color: var(--text);
 }
 
 .nav-item.active {
   color: var(--accent);
   background: var(--accent-muted);
-  border-color: rgba(240, 240, 240, 0.18);
-  box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.05) inset;
+  border-color: rgba(var(--accent-rgb), 0.18);
+  box-shadow: 0 1px 0 0 rgba(var(--contrast-rgb), 0.05) inset;
 }
 
 .nav-item.active .icon {
@@ -529,13 +529,13 @@ select option {
 
 .status.ok .status-dot {
   background: var(--emerald);
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.6);
+  box-shadow: 0 0 8px rgba(var(--emerald-rgb), 0.6);
   animation: pulse-slow 2.2s ease-in-out infinite;
 }
 
 .status.off .status-dot {
   background: var(--danger);
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+  box-shadow: 0 0 8px rgba(var(--danger-rgb), 0.5);
 }
 
 @keyframes pulse-slow {
@@ -603,14 +603,14 @@ select option {
   border-radius: var(--radius-xs);
   color: var(--accent);
   background: var(--accent-muted);
-  border: 1px solid rgba(240, 240, 240, 0.18);
+  border: 1px solid rgba(var(--accent-rgb), 0.18);
   box-shadow: none;
 }
 
 .card-icon.accent {
   color: var(--emerald);
   background: var(--emerald-soft);
-  border-color: rgba(52, 211, 153, 0.26);
+  border-color: rgba(var(--emerald-rgb), 0.26);
 }
 
 .card-icon.accent .icon {
@@ -639,18 +639,18 @@ select option {
 .badge.ok {
   color: var(--emerald);
   background: var(--emerald-soft);
-  border-color: rgba(52, 211, 153, 0.26);
+  border-color: rgba(var(--emerald-rgb), 0.26);
 }
 
 .badge.off {
   color: var(--amber);
   background: var(--amber-soft);
-  border-color: rgba(251, 191, 36, 0.3);
+  border-color: rgba(var(--amber-rgb), 0.3);
 }
 
 .badge.neutral {
   color: var(--text-secondary);
-  background: rgba(240, 240, 240, 0.06);
+  background: rgba(var(--accent-rgb), 0.06);
   border-color: var(--line);
 }
 
@@ -721,7 +721,7 @@ select option {
   padding: 3px 8px;
   border-radius: 4px;
   color: var(--accent);
-  background: rgba(240, 240, 240, 0.1);
+  background: rgba(var(--accent-rgb), 0.1);
   border: 1px solid var(--line);
   flex-shrink: 0;
 }
@@ -729,19 +729,19 @@ select option {
 .method.post {
   color: var(--emerald);
   background: var(--emerald-soft);
-  border-color: rgba(52, 211, 153, 0.26);
+  border-color: rgba(var(--emerald-rgb), 0.26);
 }
 
 .method.patch {
   color: var(--amber);
   background: var(--amber-soft);
-  border-color: rgba(251, 191, 36, 0.3);
+  border-color: rgba(var(--amber-rgb), 0.3);
 }
 
 .method.delete {
-  color: #fca5a5;
+  color: var(--error-text);
   background: var(--danger-soft);
-  border-color: rgba(239, 68, 68, 0.28);
+  border-color: rgba(var(--danger-rgb), 0.28);
 }
 
 /* ---------------------------------------------------------- Views */
@@ -757,16 +757,16 @@ select option {
 }
 
 .stat.alert {
-  border-color: rgba(239, 68, 68, 0.35);
-  background: linear-gradient(180deg, rgba(239, 68, 68, 0.12), rgba(19, 19, 19, 0.72));
+  border-color: rgba(var(--danger-rgb), 0.35);
+  background: linear-gradient(180deg, rgba(var(--danger-rgb), 0.12), rgba(19, 19, 19, 0.72));
 }
 
 .stat.alert .stat-label {
-  color: #fca5a5;
+  color: var(--error-text);
 }
 
 .stat.alert .stat-value {
-  color: #fca5a5;
+  color: var(--error-text);
 }
 
 .dash-grid .panel {
@@ -775,16 +775,16 @@ select option {
 
 .seg button.active {
   color: var(--accent);
-  background: rgba(240, 240, 240, 0.16);
-  border-color: rgba(240, 240, 240, 0.22);
+  background: rgba(var(--accent-rgb), 0.16);
+  border-color: rgba(var(--accent-rgb), 0.22);
   font-weight: 600;
 }
 
 .mascot-wrap.open .mascot-btn {
   animation: none;
-  color: #34d399;
-  border-color: rgba(52, 211, 153, 0.55);
-  box-shadow: 0 12px 32px -4px rgba(52, 211, 153, 0.34), 0 1px 0 0 rgba(255, 255, 255, 0.14) inset;
+  color: var(--emerald);
+  border-color: rgba(var(--emerald-rgb), 0.55);
+  box-shadow: 0 12px 32px -4px rgba(var(--emerald-rgb), 0.34), 0 1px 0 0 rgba(var(--contrast-rgb), 0.14) inset;
 }
 
 .mascot-btn.busy .claw-l {
@@ -816,9 +816,9 @@ select option {
 .mascot-chat .ai-form .btn {
   padding: 9px 14px;
   border-radius: 4px;
-  border-color: rgba(52, 211, 153, 0.38);
-  background: rgba(52, 211, 153, 0.12);
-  color: #a7f3d0;
+  border-color: rgba(var(--emerald-rgb), 0.38);
+  background: rgba(var(--emerald-rgb), 0.12);
+  color: var(--success-text);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 600;
@@ -826,10 +826,10 @@ select option {
 }
 
 .mascot-chat .ai-form .btn:hover:not(:disabled) {
-  border-color: rgba(52, 211, 153, 0.7);
-  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.3);
+  border-color: rgba(var(--emerald-rgb), 0.7);
+  box-shadow: 0 0 0 1px rgba(var(--emerald-rgb), 0.3);
   filter: none;
-  color: #d1fae5;
+  color: var(--send-text);
 }
 
 /* ---------------------------------------------------------- Focus & motion */
@@ -941,8 +941,8 @@ select option {
   height: 34px;
   padding: 0 6px;
   border-radius: 9px;
-  background: rgba(240, 240, 240, 0.05);
-  border: 1px solid rgba(240, 240, 240, 0.14);
+  background: rgba(var(--accent-rgb), 0.05);
+  border: 1px solid rgba(var(--accent-rgb), 0.14);
   flex-shrink: 0;
 }
 
@@ -966,7 +966,7 @@ select option {
   font-size: 0.62rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #c2c2c2;
+  color: var(--rail-copy);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -987,8 +987,8 @@ select option {
   gap: 2px;
   padding: 3px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(var(--contrast-rgb), 0.14);
+  background: rgba(var(--contrast-rgb), 0.04);
   flex-shrink: 0;
 }
 
@@ -1012,12 +1012,12 @@ select option {
 }
 
 .ot-lang-switch button.active {
-  color: #f0f0f0;
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.22);
+  color: var(--accent);
+  background: rgba(var(--contrast-rgb), 0.12);
+  border-color: rgba(var(--contrast-rgb), 0.22);
 }
 
-/* Botão de áudio ao lado do seletor de idioma --------------------- */
+/* Controles ao lado do seletor de idioma */
 
 .ot-rail-tools {
   display: inline-flex;
@@ -1025,6 +1025,7 @@ select option {
   gap: 8px;
 }
 
+.ot-theme-toggle,
 .ot-audio-toggle,
 .ot-home-link {
   display: grid;
@@ -1033,8 +1034,8 @@ select option {
   height: 30px;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(var(--contrast-rgb), 0.14);
+  background: rgba(var(--contrast-rgb), 0.04);
   color: var(--text);
   cursor: pointer;
   flex-shrink: 0;
@@ -1042,32 +1043,36 @@ select option {
   transition: color 180ms ease, background 180ms ease, border-color 180ms ease, transform 120ms ease;
 }
 
+.ot-theme-toggle .icon,
 .ot-audio-toggle .icon,
 .ot-home-link .icon {
   width: 15px;
   height: 15px;
 }
 
+.ot-theme-toggle:hover,
 .ot-audio-toggle:hover,
 .ot-home-link:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.1);
+  color: var(--strong);
+  background: rgba(var(--contrast-rgb), 0.1);
 }
 
+.ot-theme-toggle:active,
 .ot-audio-toggle:active,
 .ot-home-link:active {
   transform: scale(0.94);
 }
 
+.ot-theme-toggle:focus-visible,
 .ot-audio-toggle:focus-visible,
 .ot-home-link:focus-visible {
-  outline: 2px solid rgba(var(--agent-rgb, 52, 211, 153), 0.6);
+  outline: 2px solid rgba(var(--agent-rgb, var(--emerald-rgb)), 0.6);
   outline-offset: 2px;
 }
 
 .ot-audio-toggle.is-muted {
   color: var(--muted);
-  border-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(var(--contrast-rgb), 0.08);
 }
 
 .ot-notice {
@@ -1080,7 +1085,7 @@ select option {
   width: 100%;
   height: clamp(480px, calc(100dvh - 240px), 720px);
   border-radius: 16px;
-  background: rgba(9, 9, 9, 0.92);
+  background: var(--panel);
   border: 1px solid var(--line);
   box-shadow: 0 24px 60px -32px rgba(0, 0, 0, 0.85);
   overflow: hidden;
@@ -1098,7 +1103,7 @@ select option {
 
 .overthinker-header {
   padding: 12px 16px;
-  background: rgba(11, 11, 11, 0.96);
+  background: var(--bar);
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
@@ -1151,8 +1156,8 @@ select option {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(var(--contrast-rgb), 0.14);
+  background: rgba(var(--contrast-rgb), 0.04);
   color: var(--muted);
   cursor: pointer;
   display: flex;
@@ -1165,8 +1170,8 @@ select option {
 .overthinker-icon-btn[hidden] { display: none; }
 
 .overthinker-icon-btn:hover {
-  border-color: rgba(52, 211, 153, 0.45);
-  color: #a7f3d0;
+  border-color: rgba(var(--emerald-rgb), 0.45);
+  color: var(--success-text);
 }
 
 /* Código de urgência (retomar conversa) ------------------------ */
@@ -1174,7 +1179,7 @@ select option {
 .ot-token-wrap {
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
-  background: rgba(8, 8, 8, 0.96);
+  background: var(--bar-muted);
 }
 
 .ot-token-wrap[hidden] {
@@ -1193,9 +1198,9 @@ select option {
   height: 34px;
   padding: 0 10px;
   border-radius: 8px;
-  border: 1px solid rgba(240, 240, 240, 0.16);
-  background: rgba(0, 0, 0, 0.55);
-  color: #ffffff;
+  border: 1px solid rgba(var(--accent-rgb), 0.16);
+  background: var(--field);
+  color: var(--strong);
   font-family: var(--font-mono);
   font-size: 0.78rem;
   letter-spacing: 0.06em;
@@ -1203,15 +1208,15 @@ select option {
 }
 
 .ot-token-bar input::placeholder {
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--muted);
   text-transform: none;
   letter-spacing: 0.02em;
 }
 
 .ot-token-bar input:focus {
   outline: none;
-  border-color: rgba(52, 211, 153, 0.5);
-  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.14);
+  border-color: rgba(var(--emerald-rgb), 0.5);
+  box-shadow: 0 0 0 2px rgba(var(--emerald-rgb), 0.14);
 }
 
 .ot-token-error {
@@ -1223,13 +1228,13 @@ select option {
 .ot-line {
   display: block;
   overflow: visible;
-  color: var(--agent, #34d399);
+  color: var(--agent, var(--emerald));
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 13%, #000 87%, transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0%, #000 13%, #000 87%, transparent 100%);
 }
 
-.ot-line-leak { --agent: #34d399; --agent-rgb: 52, 211, 153; }
-.ot-line-muza { --agent: #fbbf24; --agent-rgb: 251, 191, 36; }
+.ot-line-leak { --agent: var(--emerald); --agent-rgb: var(--emerald-rgb); }
+.ot-line-muza { --agent: var(--amber); --agent-rgb: var(--amber-rgb); }
 
 /* O movimento (forma, brilho, fala) é desenhado pelo motor em mascot.js. */
 .ot-line-stroke { stroke-width: 2; }
@@ -1237,13 +1242,13 @@ select option {
 .ot-line-spark { stroke-width: 6; }
 
 [data-agent="leak"] {
-  --agent: #34d399;
-  --agent-rgb: 52, 211, 153;
+  --agent: var(--emerald);
+  --agent-rgb: var(--emerald-rgb);
 }
 
 [data-agent="muza"] {
-  --agent: #fbbf24;
-  --agent-rgb: 251, 191, 36;
+  --agent: var(--amber);
+  --agent-rgb: var(--amber-rgb);
 }
 
 .ot-mascot {
@@ -1254,7 +1259,7 @@ select option {
   height: 100%;
   line-height: 0;
   flex-shrink: 0;
-  color: var(--agent, #34d399);
+  color: var(--agent, var(--emerald));
 }
 
 .ot-mascot .ot-line {
@@ -1271,8 +1276,8 @@ select option {
 }
 
 .ot-agent-mark {
-  --agent: #34d399;
-  --agent-rgb: 52, 211, 153;
+  --agent: var(--emerald);
+  --agent-rgb: var(--emerald-rgb);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -1284,11 +1289,11 @@ select option {
 }
 
 .overthinker-brand[data-agent="muza"] .overthinker-title-wrap h3::before {
-  color: #fbbf24;
+  color: var(--amber);
 }
 
 .overthinker-brand[data-agent="muza"] .overthinker-title-wrap p {
-  color: rgba(251, 191, 36, 0.72);
+  color: var(--agent-subtitle);
 }
 
 /* Mensagens ----------------------------------------------------- */
@@ -1304,27 +1309,27 @@ select option {
   flex-direction: column;
   gap: 10px;
   background:
-    radial-gradient(120% 90% at 50% 0%, rgba(52, 211, 153, 0.04), transparent 60%),
-    rgba(5, 5, 5, 0.6);
+    radial-gradient(120% 90% at 50% 0%, rgba(var(--emerald-rgb), 0.04), transparent 60%),
+    var(--recess);
 }
 
 .overthinker-messages::-webkit-scrollbar { width: 4px; }
 .overthinker-messages::-webkit-scrollbar-track { background: transparent; }
 .overthinker-messages::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(var(--contrast-rgb), 0.18);
   border-radius: 999px;
 }
 
 .overthinker-msg {
-  --agent: #34d399;
-  --agent-rgb: 52, 211, 153;
+  --agent: var(--emerald);
+  --agent-rgb: var(--emerald-rgb);
   max-width: 100%;
   align-self: stretch;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(240, 240, 240, 0.08);
-  border-left: 2px solid rgba(240, 240, 240, 0.3);
-  background: rgba(240, 240, 240, 0.022);
+  border: 1px solid rgba(var(--accent-rgb), 0.08);
+  border-left: 2px solid rgba(var(--accent-rgb), 0.3);
+  background: rgba(var(--accent-rgb), 0.022);
   font-family: var(--font-mono);
   font-size: 0.78rem;
   line-height: 1.62;
@@ -1335,34 +1340,34 @@ select option {
 }
 
 .overthinker-msg.assistant {
-  border-left-color: rgba(240, 240, 240, 0.5);
-  background: rgba(240, 240, 240, 0.04);
-  color: #ededed;
+  border-left-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.04);
+  color: var(--reply-text);
 }
 
 .overthinker-msg.user {
-  border-color: rgba(52, 211, 153, 0.28);
-  border-left: 2px solid #34d399;
-  background: rgba(52, 211, 153, 0.07);
-  color: #ffffff;
+  border-color: rgba(var(--emerald-rgb), 0.28);
+  border-left: 2px solid var(--emerald);
+  background: rgba(var(--emerald-rgb), 0.07);
+  color: var(--strong);
 }
 
 .overthinker-msg.mikael {
-  --agent: #fbbf24;
-  --agent-rgb: 251, 191, 36;
-  border-left-color: #fbbf24;
-  background: rgba(251, 191, 36, 0.06);
+  --agent: var(--amber);
+  --agent-rgb: var(--amber-rgb);
+  border-left-color: var(--amber);
+  background: rgba(var(--amber-rgb), 0.06);
 }
 
 .overthinker-msg.mikael .ot-msg-prompt b {
-  color: #fbbf24;
+  color: var(--amber);
 }
 
 .overthinker-msg.assistente {
-  --agent: #7dd3fc;
-  --agent-rgb: 125, 211, 252;
-  border-left-color: #7dd3fc;
-  background: rgba(125, 211, 252, 0.06);
+  --agent: var(--legacy);
+  --agent-rgb: var(--legacy-rgb);
+  border-left-color: var(--legacy);
+  background: rgba(var(--legacy-rgb), 0.06);
 }
 
 .overthinker-msg.has-mascot {
@@ -1390,36 +1395,36 @@ select option {
 }
 
 .overthinker-msg.assistente .ot-msg-prompt b {
-  color: #7dd3fc;
+  color: var(--legacy);
 }
 
 /* Leak (teal) and Muza (gold) replies, so it is clear who is talking. */
 .overthinker-msg.leak {
-  --agent: #34d399;
-  --agent-rgb: 52, 211, 153;
-  border-left-color: #34d399;
-  background: rgba(52, 211, 153, 0.055);
+  --agent: var(--emerald);
+  --agent-rgb: var(--emerald-rgb);
+  border-left-color: var(--emerald);
+  background: rgba(var(--emerald-rgb), 0.055);
 }
 
 .overthinker-msg.leak .ot-msg-prompt b {
-  color: #34d399;
+  color: var(--emerald);
 }
 
 .overthinker-msg.muza {
-  --agent: #fbbf24;
-  --agent-rgb: 251, 191, 36;
-  border-left-color: #fbbf24;
-  background: rgba(251, 191, 36, 0.07);
+  --agent: var(--amber);
+  --agent-rgb: var(--amber-rgb);
+  border-left-color: var(--amber);
+  background: rgba(var(--amber-rgb), 0.07);
 }
 
 .overthinker-msg.muza .ot-msg-prompt b {
-  color: #fbbf24;
+  color: var(--amber);
 }
 
 /* Agent commands typed in the chat: leak@nb:~$ @muza / muza@nb:~$ @leak */
 .ot-cmd {
-  --agent: #34d399;
-  --agent-rgb: 52, 211, 153;
+  --agent: var(--emerald);
+  --agent-rgb: var(--emerald-rgb);
   align-self: stretch;
   display: flex;
   align-items: center;
@@ -1436,8 +1441,8 @@ select option {
 }
 
 .ot-cmd[data-agent="muza"] {
-  --agent: #fbbf24;
-  --agent-rgb: 251, 191, 36;
+  --agent: var(--amber);
+  --agent-rgb: var(--amber-rgb);
 }
 
 .ot-cmd-mascot {
@@ -1459,7 +1464,7 @@ select option {
 }
 
 .ot-cmd-prompt {
-  color: rgba(255, 255, 255, 0.62);
+  color: var(--prompt);
 }
 
 .ot-cmd-prompt b {
@@ -1500,8 +1505,8 @@ select option {
 
 /* Info bar that reinforces which agent is in front of the ticket. */
 .ot-agent-note {
-  --agent: #34d399;
-  --agent-rgb: 52, 211, 153;
+  --agent: var(--emerald);
+  --agent-rgb: var(--emerald-rgb);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1520,8 +1525,8 @@ select option {
 }
 
 .ot-agent-note[data-agent="muza"] {
-  --agent: #fbbf24;
-  --agent-rgb: 251, 191, 36;
+  --agent: var(--amber);
+  --agent-rgb: var(--amber-rgb);
 }
 
 .ot-agent-note-mascot {
@@ -1545,19 +1550,19 @@ select option {
   gap: 8px;
   padding: 7px 11px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(var(--contrast-rgb), 0.1);
+  background: rgba(var(--contrast-rgb), 0.03);
   font-family: var(--font-mono);
   font-size: 0.68rem;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(var(--contrast-rgb), 0.72);
 }
 
 .ot-sys-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #fbbf24;
-  box-shadow: 0 0 8px #fbbf24;
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
   flex-shrink: 0;
 }
 
@@ -1566,14 +1571,14 @@ select option {
   font-family: var(--font-mono);
   font-size: 0.64rem;
   letter-spacing: 0.01em;
-  color: rgba(255, 255, 255, 0.64);
+  color: var(--message-prompt);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.ot-msg-prompt b { font-weight: 600; color: #34d399; }
-.overthinker-msg.user .ot-msg-prompt b { color: #fbbf24; }
+.ot-msg-prompt b { font-weight: 600; color: var(--emerald); }
+.overthinker-msg.user .ot-msg-prompt b { color: var(--amber); }
 
 .ot-msg-body { min-width: 0; }
 
@@ -1591,7 +1596,7 @@ select option {
   height: 1em;
   margin-left: 2px;
   vertical-align: text-bottom;
-  background: #34d399;
+  background: var(--emerald);
   animation: otCaretBlink 1.05s steps(2, end) infinite;
 }
 
@@ -1612,11 +1617,11 @@ select option {
   margin-top: 2px;
   padding: 2px 8px;
   border-radius: 4px;
-  background: rgba(52, 211, 153, 0.08);
-  border: 1px solid rgba(52, 211, 153, 0.24);
+  background: rgba(var(--emerald-rgb), 0.08);
+  border: 1px solid rgba(var(--emerald-rgb), 0.24);
   font-family: var(--font-mono);
   font-size: 0.6rem;
-  color: #a7f3d0;
+  color: var(--success-text);
 }
 
 /* Tela de boot (hero) ------------------------------------------- */
@@ -1642,14 +1647,14 @@ select option {
   font-family: var(--font-mono);
   font-size: 0.84rem;
   line-height: 1.65;
-  color: #cfcfcf;
+  color: var(--body-copy);
 }
 
 /* Processando --------------------------------------------------- */
 
 .overthinker-thinking {
-  --agent: #34d399;
-  --agent-rgb: 52, 211, 153;
+  --agent: var(--emerald);
+  --agent-rgb: var(--emerald-rgb);
   align-self: stretch;
   max-width: 100%;
   display: flex;
@@ -1663,14 +1668,14 @@ select option {
   background: linear-gradient(90deg, rgba(var(--agent-rgb), 0.1), rgba(var(--agent-rgb), 0.03) 60%);
   font-family: var(--font-mono);
   font-size: 0.7rem;
-  color: #a7f3d0;
-  color: color-mix(in srgb, var(--agent) 60%, #ffffff);
+  color: var(--success-text);
+  color: color-mix(in srgb, var(--agent) 60%, var(--strong));
   box-shadow: 0 0 28px -18px rgba(var(--agent-rgb), 0.9);
 }
 
 .overthinker-thinking[data-agent="muza"] {
-  --agent: #fbbf24;
-  --agent-rgb: 251, 191, 36;
+  --agent: var(--amber);
+  --agent-rgb: var(--amber-rgb);
 }
 
 .overthinker-thinking-mascot {
@@ -1690,7 +1695,7 @@ select option {
 }
 
 .overthinker-thinking[data-agent="muza"] .ot-msg-prompt b {
-  color: #fbbf24;
+  color: var(--amber);
 }
 
 /* Muza answers more slowly: her processing dots breathe slower. */
@@ -1713,7 +1718,7 @@ select option {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #d4d4d4;
+  background: var(--accent-2);
   animation: otDotBounce 1.1s ease-in-out infinite;
 }
 
@@ -1728,9 +1733,9 @@ select option {
 .overthinker-error {
   padding: 9px 12px;
   border-radius: 4px;
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.28);
-  color: #fca5a5;
+  background: rgba(var(--danger-rgb), 0.12);
+  border: 1px solid rgba(var(--danger-rgb), 0.28);
+  color: var(--error-text);
   font-family: var(--font-mono);
   font-size: 0.72rem;
 }
@@ -1755,9 +1760,9 @@ select option {
   display: grid;
   place-items: center;
   border-radius: 12px;
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  color: #fca5a5;
+  background: rgba(var(--danger-rgb), 0.1);
+  border: 1px solid rgba(var(--danger-rgb), 0.3);
+  color: var(--error-text);
 }
 
 .overthinker-paused-icon .icon {
@@ -1770,7 +1775,7 @@ select option {
   font-family: var(--font-mono);
   font-size: 1.05rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--strong);
 }
 
 .overthinker-paused p {
@@ -1788,7 +1793,7 @@ select option {
   align-items: center;
   gap: 8px;
   padding: 12px 14px;
-  background: rgba(8, 8, 8, 0.97);
+  background: var(--input-bar);
   border-top: 1px solid var(--line);
 }
 
@@ -1799,36 +1804,36 @@ select option {
   max-height: 96px;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(240, 240, 240, 0.14);
-  background: rgba(0, 0, 0, 0.55);
-  color: #ffffff;
+  border: 1px solid rgba(var(--accent-rgb), 0.14);
+  background: var(--field);
+  color: var(--strong);
   font-family: var(--font-mono);
   font-size: 0.86rem;
   line-height: 1.4;
-  caret-color: #34d399;
+  caret-color: var(--emerald);
   resize: none;
   transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
 }
 
 .overthinker-input-bar textarea::placeholder {
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--muted);
   font-family: var(--font-mono);
 }
 
 .overthinker-input-bar textarea:focus {
   outline: none;
-  border-color: rgba(52, 211, 153, 0.5);
-  background: rgba(0, 0, 0, 0.72);
-  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.14);
+  border-color: rgba(var(--emerald-rgb), 0.5);
+  background: var(--field-focus);
+  box-shadow: 0 0 0 2px rgba(var(--emerald-rgb), 0.14);
 }
 
 .overthinker-send-btn {
   width: 40px;
   height: 40px;
   border-radius: 8px;
-  border: 1px solid rgba(52, 211, 153, 0.38);
-  background: rgba(52, 211, 153, 0.12);
-  color: #a7f3d0;
+  border: 1px solid rgba(var(--emerald-rgb), 0.38);
+  background: rgba(var(--emerald-rgb), 0.12);
+  color: var(--success-text);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1839,12 +1844,13 @@ select option {
 
 .overthinker-send-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: rgba(52, 211, 153, 0.7);
-  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.3);
+  border-color: rgba(var(--emerald-rgb), 0.7);
+  box-shadow: 0 0 0 1px rgba(var(--emerald-rgb), 0.3);
 }
 
 .overthinker-send-btn:disabled {
-  opacity: 0.4;
+  background: var(--surface-1);
+  color: var(--muted);
   cursor: not-allowed;
 }
 
@@ -1888,7 +1894,7 @@ select option {
   flex-direction: column;
   min-height: 0;
   border-radius: 16px;
-  background: rgba(9, 9, 9, 0.92);
+  background: var(--panel);
   border: 1px solid var(--line);
   box-shadow: 0 24px 60px -32px rgba(0, 0, 0, 0.85);
   overflow: hidden;
@@ -1941,12 +1947,12 @@ select option {
 }
 
 .urg-thread:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--contrast-rgb), 0.05);
 }
 
 .urg-thread.active {
-  border-color: rgba(251, 191, 36, 0.4);
-  background: rgba(251, 191, 36, 0.08);
+  border-color: rgba(var(--amber-rgb), 0.4);
+  background: rgba(var(--amber-rgb), 0.08);
 }
 
 .urg-thread-top {
@@ -1958,7 +1964,7 @@ select option {
 
 .urg-thread p {
   margin: 0;
-  color: #cfcfcf;
+  color: var(--body-copy);
   font-size: 0.68rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1978,7 +1984,7 @@ select option {
   padding: 0 4px;
   border-radius: 999px;
   background: var(--amber);
-  color: #111;
+  color: var(--on-amber);
   font-size: 0.58rem;
   font-weight: 700;
 }
@@ -2014,7 +2020,7 @@ select option {
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px dashed var(--line-hover);
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(var(--contrast-rgb), 0.02);
   font-family: var(--font-mono);
   font-size: 0.7rem;
   line-height: 1.6;
@@ -2024,7 +2030,7 @@ select option {
 }
 
 .urg-msg-time {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--faint);
   font-size: 0.58rem;
   margin-left: 6px;
 }
@@ -2077,8 +2083,8 @@ select option {
 /* Companheiro flutuante dos agentes ----------------------------- */
 
 .ot-companion {
-  --agent: #34d399;
-  --agent-rgb: 52, 211, 153;
+  --agent: var(--emerald);
+  --agent-rgb: var(--emerald-rgb);
   position: fixed;
   left: 20px;
   bottom: 22px;
@@ -2090,12 +2096,12 @@ select option {
   max-width: min(340px, calc(100vw - 32px));
   padding: 12px 46px 16px 12px;
   border-radius: 18px;
-  background: linear-gradient(135deg, rgba(var(--agent-rgb), 0.16), rgba(10, 10, 10, 0.94) 58%);
+  background: linear-gradient(135deg, rgba(var(--agent-rgb), 0.16), var(--popup) 58%);
   border: 1px solid rgba(var(--agent-rgb), 0.42);
   box-shadow:
     0 24px 50px -18px rgba(0, 0, 0, 0.92),
     0 0 36px -12px rgba(var(--agent-rgb), 0.7),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    inset 0 1px 0 rgba(var(--contrast-rgb), 0.06);
   backdrop-filter: blur(16px) saturate(1.15);
   -webkit-backdrop-filter: blur(16px) saturate(1.15);
   overflow: hidden;
@@ -2148,7 +2154,7 @@ select option {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #ffffff;
+  color: var(--strong);
 }
 
 .ot-companion-led {
@@ -2190,7 +2196,7 @@ select option {
   right: 0;
   bottom: 0;
   height: 2px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--contrast-rgb), 0.06);
   overflow: hidden;
 }
 
@@ -2211,7 +2217,7 @@ select option {
   box-shadow:
     0 24px 50px -18px rgba(0, 0, 0, 0.92),
     0 0 46px -8px rgba(var(--agent-rgb), 0.85),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    inset 0 1px 0 rgba(var(--contrast-rgb), 0.08);
 }
 
 .ot-companion[data-mode="done"] .ot-companion-bar i {
@@ -2306,8 +2312,8 @@ select option {
 }
 
 @keyframes mxBadgeGlow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
-  50% { box-shadow: 0 0 12px -2px rgba(52, 211, 153, 0.5); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--emerald-rgb), 0); }
+  50% { box-shadow: 0 0 12px -2px rgba(var(--emerald-rgb), 0.5); }
 }
 
 @keyframes mxTickPop {
@@ -2337,8 +2343,8 @@ select option {
 }
 
 @keyframes mxThreadGlow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
-  50% { box-shadow: 0 0 18px -4px rgba(251, 191, 36, 0.5); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--amber-rgb), 0); }
+  50% { box-shadow: 0 0 18px -4px rgba(var(--amber-rgb), 0.5); }
 }
 
 @keyframes mxUnreadPop {
@@ -2347,8 +2353,8 @@ select option {
 }
 
 @keyframes mxPillPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
-  50% { box-shadow: 0 0 14px -2px rgba(251, 191, 36, 0.6); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--amber-rgb), 0); }
+  50% { box-shadow: 0 0 14px -2px rgba(var(--amber-rgb), 0.6); }
 }
 
 /* ---------- Buttons ---------- */
@@ -2367,7 +2373,7 @@ select option {
   width: 55%;
   pointer-events: none;
   opacity: 0;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+  background: linear-gradient(100deg, transparent, rgba(var(--contrast-rgb), 0.18), transparent);
   transform: translateX(-160%) skewX(-16deg);
 }
 
@@ -2407,7 +2413,7 @@ select option {
   width: 2px;
   border-radius: 2px;
   background: var(--accent);
-  box-shadow: 0 0 10px rgba(240, 240, 240, 0.7);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.7);
   animation: mxMarkerIn 0.28s ease backwards;
 }
 
@@ -2582,7 +2588,7 @@ select option {
 }
 
 .overthinker-input-bar:focus-within {
-  box-shadow: inset 0 1px 0 rgba(52, 211, 153, 0.28);
+  box-shadow: inset 0 1px 0 rgba(var(--emerald-rgb), 0.28);
 }
 
 .overthinker-send-btn:hover:not(:disabled) .icon {
@@ -2676,12 +2682,12 @@ select option {
 
 @keyframes mxGroqBusy {
   0%, 100% {
-    box-shadow: 0 10px 28px -6px rgba(9, 9, 9, 0.8), 0 0 18px -2px rgba(52, 211, 153, 0.45),
-      0 1px 0 0 rgba(255, 255, 255, 0.08) inset;
+    box-shadow: 0 10px 28px -6px rgba(9, 9, 9, 0.8), 0 0 18px -2px rgba(var(--emerald-rgb), 0.45),
+      0 1px 0 0 rgba(var(--contrast-rgb), 0.08) inset;
   }
   50% {
-    box-shadow: 0 10px 28px -6px rgba(9, 9, 9, 0.8), 0 0 34px 0 rgba(52, 211, 153, 0.85),
-      0 1px 0 0 rgba(255, 255, 255, 0.12) inset;
+    box-shadow: 0 10px 28px -6px rgba(9, 9, 9, 0.8), 0 0 34px 0 rgba(var(--emerald-rgb), 0.85),
+      0 1px 0 0 rgba(var(--contrast-rgb), 0.12) inset;
   }
 }
 
@@ -2714,8 +2720,8 @@ select option {
 }
 
 .overthinker-thinking[data-agent="muza"] {
-  --agent: #fbbf24;
-  --agent-rgb: 251, 191, 36;
+  --agent: var(--amber);
+  --agent-rgb: var(--amber-rgb);
 }
 
 /* Floating companion card: dots follow the agent pace; the line itself shows the state. */
@@ -2799,7 +2805,7 @@ select option {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--agent, #34d399);
+  color: var(--agent, var(--emerald));
   font-weight: 600;
   animation: mxLiveText 1.8s ease-in-out infinite;
 }
@@ -2815,8 +2821,8 @@ select option {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--agent, #34d399);
-  box-shadow: 0 0 6px var(--agent, #34d399);
+  background: var(--agent, var(--emerald));
+  box-shadow: 0 0 6px var(--agent, var(--emerald));
   animation: otDotBounce 1.1s ease-in-out infinite;
 }
 
@@ -2851,8 +2857,8 @@ select option {
   position: sticky;
   top: 0;
   z-index: 30;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(4, 4, 4, 0.86);
+  border-bottom: 1px solid rgba(var(--contrast-rgb), 0.07);
+  background: var(--chat-header);
   backdrop-filter: blur(14px) saturate(1.1);
   -webkit-backdrop-filter: blur(14px) saturate(1.1);
 }
@@ -2892,7 +2898,7 @@ select option {
 
 .ot-page .overthinker-thinking-line {
   font-size: 0.76rem;
-  color: color-mix(in srgb, var(--agent) 72%, #ffffff);
+  color: color-mix(in srgb, var(--agent) 72%, var(--strong));
 }
 
 /* Send bar: a terminal command line docked to the bottom of the page.
@@ -2908,9 +2914,9 @@ select option {
   padding: 20px 20px calc(14px + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(
     to top,
-    rgba(3, 3, 3, 0.98) 42%,
-    rgba(3, 3, 3, 0.88) 72%,
-    rgba(3, 3, 3, 0)
+    rgba(var(--dock-rgb), 0.98) 42%,
+    rgba(var(--dock-rgb), 0.88) 72%,
+    rgba(var(--dock-rgb), 0)
   );
   pointer-events: none;
 }
@@ -2939,15 +2945,15 @@ select option {
   right: 0;
   bottom: 0;
   height: 1px;
-  background: linear-gradient(90deg, rgba(var(--agent-rgb, 52, 211, 153), 0.75), rgba(var(--agent-rgb, 52, 211, 153), 0.06) 82%, transparent);
-  box-shadow: 0 0 12px rgba(var(--agent-rgb, 52, 211, 153), 0.35);
+  background: linear-gradient(90deg, rgba(var(--agent-rgb, var(--emerald-rgb)), 0.75), rgba(var(--agent-rgb, var(--emerald-rgb)), 0.06) 82%, transparent);
+  box-shadow: 0 0 12px rgba(var(--agent-rgb, var(--emerald-rgb)), 0.35);
   transform-origin: left center;
   transition: height 200ms ease, box-shadow 240ms ease;
 }
 
 .ot-composer:focus-within .ot-composer-line::after {
   height: 2px;
-  box-shadow: 0 0 20px rgba(var(--agent-rgb, 52, 211, 153), 0.85), 0 -4px 22px rgba(var(--agent-rgb, 52, 211, 153), 0.22);
+  box-shadow: 0 0 20px rgba(var(--agent-rgb, var(--emerald-rgb)), 0.85), 0 -4px 22px rgba(var(--agent-rgb, var(--emerald-rgb)), 0.22);
 }
 
 .ot-composer-prompt {
@@ -2956,14 +2962,14 @@ select option {
   font-family: var(--font-mono);
   font-size: 0.78rem;
   line-height: 1.2;
-  color: rgba(255, 255, 255, 0.62);
+  color: var(--prompt);
   white-space: nowrap;
   user-select: none;
 }
 
 .ot-composer-prompt b {
   font-weight: 600;
-  color: var(--agent, #34d399);
+  color: var(--agent, var(--emerald));
 }
 
 .ot-composer textarea {
@@ -2975,17 +2981,17 @@ select option {
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #ffffff;
+  color: var(--strong);
   font-family: var(--font-mono);
   font-size: 0.92rem;
   line-height: 1.45;
-  caret-color: var(--agent, #34d399);
+  caret-color: var(--agent, var(--emerald));
   resize: none;
   outline: none;
 }
 
 .ot-composer textarea::placeholder {
-  color: rgba(255, 255, 255, 0.42);
+  color: var(--faint);
   font-family: var(--font-mono);
 }
 
@@ -2998,16 +3004,16 @@ select option {
   height: 42px;
   padding: 0 15px;
   border-radius: 999px;
-  border: 1px solid rgba(var(--agent-rgb, 52, 211, 153), 0.55);
-  background: linear-gradient(135deg, rgba(var(--agent-rgb, 52, 211, 153), 0.3), rgba(var(--agent-rgb, 52, 211, 153), 0.08));
-  color: #d1fae5;
+  border: 1px solid rgba(var(--agent-rgb, var(--emerald-rgb)), 0.55);
+  background: linear-gradient(135deg, rgba(var(--agent-rgb, var(--emerald-rgb)), 0.3), rgba(var(--agent-rgb, var(--emerald-rgb)), 0.08));
+  color: var(--send-text);
   font-family: var(--font-mono);
   font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   cursor: pointer;
-  box-shadow: 0 0 24px -10px rgba(var(--agent-rgb, 52, 211, 153), 0.9);
+  box-shadow: 0 0 24px -10px rgba(var(--agent-rgb, var(--emerald-rgb)), 0.9);
   transition: transform 180ms ease, box-shadow 200ms ease, opacity 180ms ease;
 }
 
@@ -3018,7 +3024,7 @@ select option {
 
 .ot-composer-send:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 0 28px -6px rgba(var(--agent-rgb, 52, 211, 153), 0.95);
+  box-shadow: 0 0 28px -6px rgba(var(--agent-rgb, var(--emerald-rgb)), 0.95);
 }
 
 .ot-composer-send:active:not(:disabled) {
@@ -3026,7 +3032,10 @@ select option {
 }
 
 .ot-composer-send:disabled {
-  opacity: 0.4;
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--line-hover);
+  box-shadow: none;
   cursor: not-allowed;
 }
 
@@ -3035,7 +3044,7 @@ select option {
   font-family: var(--font-mono);
   font-size: 0.6rem;
   letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--faint);
 }
 
 /* The floating companion sits above the dock, away from the composer. */
@@ -3066,7 +3075,7 @@ select option {
   border-radius: 18px;
   background:
     radial-gradient(ellipse at 50% 0%, rgba(var(--agent-rgb), 0.12), transparent 58%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(255, 255, 255, 0) 42%);
+    linear-gradient(180deg, rgba(var(--contrast-rgb), 0.028), rgba(var(--contrast-rgb), 0) 42%);
   box-shadow: 0 28px 70px -48px rgba(var(--agent-rgb), 0.85);
   overflow: hidden;
   isolation: isolate;
@@ -3119,7 +3128,7 @@ select option {
   margin: 0;
   font-size: 0.92rem;
   line-height: 1.55;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(var(--contrast-rgb), 0.86);
   text-align: left;
   text-wrap: pretty;
 }
@@ -3129,7 +3138,7 @@ select option {
   font-weight: 500;
   line-height: 1.45;
   letter-spacing: -0.015em;
-  color: rgba(255, 255, 255, 0.94);
+  color: rgba(var(--contrast-rgb), 0.94);
 }
 
 .ot-start-rest {
@@ -3137,7 +3146,7 @@ select option {
   font-size: 0.78rem;
   font-weight: 400;
   line-height: 1.55;
-  color: rgba(255, 255, 255, 0.46);
+  color: var(--secondary-copy);
 }
 
 .ot-starters {
@@ -3162,7 +3171,7 @@ select option {
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: rgba(255, 255, 255, 0.84);
+  color: rgba(var(--contrast-rgb), 0.84);
   font-family: var(--font-mono);
   font-size: 0.78rem;
   font-weight: 500;
@@ -3197,7 +3206,7 @@ select option {
   margin-right: 4px;
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
-  color: rgba(255, 255, 255, 0.32);
+  color: var(--faint);
   transform: rotate(-45deg);
   flex-shrink: 0;
   transition: color 320ms ease, transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -3230,7 +3239,7 @@ select option {
   font-family: var(--font-mono);
   font-size: 0.62rem;
   letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.38);
+  color: var(--faint);
   text-align: left;
 }
 
@@ -3241,12 +3250,12 @@ select option {
   padding: 12px var(--ot-start-pad-x) 14px;
   border: 0;
   border-radius: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(var(--contrast-rgb), 0.08);
   background: transparent;
   font-family: var(--font-mono);
   font-size: 0.64rem;
   line-height: 1.45;
-  color: rgba(255, 255, 255, 0.46);
+  color: var(--secondary-copy);
   text-align: left;
 }
 
@@ -3453,3 +3462,92 @@ select option {
 
 }
 
+
+/* Change palettes in one paint, without interrupting the SVG motion. */
+:root[data-switching-theme] * {
+  transition: none !important;
+}
+
+/* Warm paper, translucent ink washes and a quieter glow in daylight. */
+:root[data-theme="light"] .ot-page .ot-start {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(var(--agent-rgb), 0.065), transparent 62%),
+    var(--surface);
+  border-color: rgba(var(--agent-rgb), 0.24);
+  box-shadow: 0 24px 56px -38px rgba(var(--agent-rgb), 0.28);
+}
+
+:root[data-theme="light"] .ot-lang-switch button.active {
+  background: var(--emerald);
+  color: var(--surface);
+}
+
+:root[data-theme="light"] .ot-theme-toggle:hover,
+:root[data-theme="light"] .ot-audio-toggle:hover,
+:root[data-theme="light"] .ot-home-link:hover {
+  color: var(--success-text);
+  background: var(--emerald-soft);
+}
+
+:root[data-theme="light"] .ot-composer-send:not(:disabled) {
+  background: linear-gradient(135deg, rgba(var(--agent-rgb), 0.13), rgba(var(--agent-rgb), 0.04));
+  border-color: rgba(var(--agent-rgb), 0.78);
+  color: var(--agent);
+  box-shadow: 0 6px 18px -10px rgba(var(--agent-rgb), 0.38);
+}
+
+:root[data-theme="light"] .ot-composer-send:hover:not(:disabled) {
+  background: var(--agent);
+  color: var(--surface);
+}
+
+:root[data-theme="light"] .ot-composer:focus-within .ot-composer-line::after {
+  box-shadow: 0 0 12px rgba(var(--agent-rgb), 0.25);
+}
+
+:root[data-theme="light"] .ot-page .overthinker-msg {
+  box-shadow: 0 4px 16px -12px rgba(var(--agent-rgb), 0.22);
+}
+
+:root[data-theme="light"] .ot-page .overthinker-msg.user {
+  background: var(--surface);
+}
+
+:root[data-theme="light"] .ot-page .overthinker-thinking,
+:root[data-theme="light"] .ot-companion {
+  background: linear-gradient(90deg, rgba(var(--agent-rgb), 0.06), transparent), var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+:root[data-theme="light"] .ot-agent-note,
+:root[data-theme="light"] .ot-companion-label {
+  color: var(--agent);
+}
+
+:root[data-theme="light"] .ot-line-glow {
+  opacity: 0.65;
+}
+
+:root[data-theme="light"] .ot-line-spark {
+  opacity: 0.75;
+}
+
+:root[data-theme="light"] .ot-cmd-text,
+:root[data-theme="light"] .overthinker-thinking-line {
+  text-shadow: none !important;
+}
+
+:root[data-theme="light"] .overthinker-brand .overthinker-title-wrap p.is-live {
+  color: var(--agent);
+  animation: none;
+}
+
+:root[data-theme="light"] .ot-token-bar input,
+:root[data-theme="light"] .overthinker-input-bar textarea {
+  border-color: var(--muted);
+}
+
+:root[data-theme="light"] :is(button, a, input):focus-visible {
+  outline: 2px solid var(--emerald);
+  outline-offset: 2px;
+}

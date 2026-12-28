@@ -33,8 +33,8 @@
    interface. */
 
 export const AGENTS = {
-  leak: { name: 'Leak', color: '#34d399' },
-  muza: { name: 'Muza', color: '#fbbf24' },
+  leak: { name: 'Leak' },
+  muza: { name: 'Muza' },
 }
 
 let lineUid = 0

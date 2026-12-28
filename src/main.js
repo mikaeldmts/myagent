@@ -22,6 +22,8 @@ const VIEWS = {
 }
 
 const ICONS = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
+  moon: '<path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>',
   painel: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
   atividades: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 6l1.2 1.2L7.5 4.5M4 12l1.2 1.2L7.5 10.5M4 18l1.2 1.2L7.5 16.5"/>',
   notas: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h5"/>',
@@ -120,6 +122,8 @@ const I18N = {
     urgentResumed: 'Conversa urgente retomada.',
     adminLink: 'acesso admin',
     langAria: 'Idioma da página',
+    themeLight: 'Ativar tema claro',
+    themeDark: 'Ativar tema escuro',
     audioOn: 'Desativar sons do site',
     audioOff: 'Ativar sons do site',
     home: 'Ir para o site principal',
@@ -184,6 +188,8 @@ const I18N = {
     urgentResumed: 'Urgent chat resumed.',
     adminLink: 'admin access',
     langAria: 'Page language',
+    themeLight: 'Switch to light theme',
+    themeDark: 'Switch to dark theme',
     audioOn: 'Turn off site sounds',
     audioOff: 'Turn on site sounds',
     home: 'Go to the main site',
@@ -3170,6 +3176,18 @@ function paintAudioToggle() {
   button.innerHTML = icon(audioEnabled ? 'volumeOn' : 'volumeOff')
 }
 
+function paintThemeToggle() {
+  const button = document.querySelector('#ot-theme-toggle')
+  if (!button) return
+  const light = document.documentElement.dataset.theme === 'light'
+  const label = t(light ? 'themeDark' : 'themeLight')
+  button.title = label
+  button.setAttribute('aria-label', label)
+  button.innerHTML = icon(light ? 'moon' : 'sun')
+}
+
+document.addEventListener('leak-theme-change', paintThemeToggle)
+
 function langSwitchHTML() {
   return `<div class="ot-rail-tools">
             <div class="ot-lang-switch" role="group" aria-label="${esc(t('langAria'))}">
@@ -3178,6 +3196,7 @@ function langSwitchHTML() {
                   `<button type="button" data-lang="${code}" class="${lang === code ? 'active' : ''}" aria-pressed="${lang === code}">${code.toUpperCase()}</button>`,
               ).join('')}
             </div>
+            <button type="button" class="ot-theme-toggle" id="ot-theme-toggle"></button>
             ${audioToggleHTML()}
             <a class="ot-home-link" href="https://datazeromi.vercel.app" title="${esc(t('home'))}" aria-label="${esc(t('home'))}">${icon('home')}</a>
           </div>`
@@ -3711,6 +3730,9 @@ function bindChatPage() {
   document.querySelectorAll('.ot-lang-switch [data-lang]').forEach((button) => {
     button.addEventListener('click', () => setLang(button.dataset.lang))
   })
+
+  paintThemeToggle()
+  document.querySelector('#ot-theme-toggle')?.addEventListener('click', window.toggleLeakTheme)
 
   const audioBtn = document.querySelector('#ot-audio-toggle')
   if (audioBtn) {
