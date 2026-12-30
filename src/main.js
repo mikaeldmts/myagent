@@ -41,6 +41,8 @@ const ICONS = {
   up: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h3"/>',
+  interview: '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/>',
   chat: '<path d="M4 5h16v11H9l-5 4V5z"/><path d="M8 9h8M8 12h5"/>',
   volumeOn: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/>',
   volumeOff: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
@@ -105,7 +107,10 @@ const I18N = {
     errorDefault: 'Não consegui falar com o Leak agora. Tente de novo.',
     urgentPill: 'ticket urgente',
     urgentWaiting: 'Muza acionada · aguardando resposta',
-    triageLabel: 'Leak',
+    replying: 'Respondendo',
+    awaiting: 'Aguardando resposta',
+    callingMuza: 'Chamando a Muza',
+    callingLeak: 'Chamando o Leak',
     urgentClosed: 'A conversa urgente foi encerrada automaticamente pelo Leak. Pode continuar falando com o Leak.',
     leakEvaluating: 'lendo o contexto e avaliando a complexidade',
     muzaAnalyzing: 'Muza está à frente · aguardando a resposta dela',
@@ -171,7 +176,10 @@ const I18N = {
     errorDefault: 'I could not talk to Leak now. Try again.',
     urgentPill: 'urgent ticket',
     urgentWaiting: 'Muza called · waiting for reply',
-    triageLabel: 'Leak',
+    replying: 'Replying',
+    awaiting: 'Waiting for a reply',
+    callingMuza: 'Calling Muza',
+    callingLeak: 'Calling Leak',
     urgentClosed: 'The urgent chat was closed automatically by Leak. You can keep talking to Leak.',
     leakEvaluating: 'reading the context and assessing complexity',
     muzaAnalyzing: 'Muza is in front · waiting for her reply',
@@ -478,13 +486,13 @@ function mountHeroMascot() {
 function agentHeaderHTML(agentKey, agentState = 'idle') {
   const key = AGENTS[agentKey] ? agentKey : 'leak'
   const agent = AGENTS[key]
-  const waitingLabel = state.urgentNeedsMikael ? t('waitingMikael') : t('waitMuza')
-  const live =
-    agentState === 'working' || agentState === 'thinking' || agentState === 'executing' || agentState === 'speaking'
-      ? t(key === 'muza' ? 'muzaAnalyzing' : 'leakEvaluating')
-      : agentState === 'waiting'
-        ? waitingLabel
-        : ''
+  const live = {
+    thinking: t('thinking'),
+    working: t('thinking'),
+    executing: t(key === 'muza' ? 'taskMuza' : 'taskLeak'),
+    speaking: t('replying'),
+    waiting: t('awaiting'),
+  }[agentState]
   const sub = live || (key === 'muza' ? t('muzaSub') : t('panelSub'))
   const dots = live ? '<span class="ot-live-dots" aria-hidden="true"><i></i><i></i><i></i></span>' : ''
   return `<span class="ot-agent-mark" data-agent="${key}">${mascotSVG(24, key, agentState)}</span>
@@ -570,7 +578,13 @@ function showCompanion(info) {
   const nameNode = root.querySelector('#ot-companion-name')
   const labelNode = root.querySelector('#ot-companion-state')
   if (nameNode) nameNode.textContent = AGENTS[info.key].name
-  if (labelNode) labelNode.textContent = info.label
+  if (labelNode) {
+    const labels = {
+      speaking: t('replying'),
+      calling: t(info.key === 'leak' ? 'callingMuza' : 'callingLeak'),
+    }
+    labelNode.textContent = labels[info.state] || info.label
+  }
   const host = root.querySelector('#ot-companion-avatar')
   if (!host) return
   if (companionKey === info.key && companionState === info.state && host.firstChild) return
@@ -3232,12 +3246,13 @@ function setLang(next) {
 function chatHeroHTML() {
   const key = activeAgentKey()
   const starters = t('starters')
+  const starterIcons = ['chat', 'calendar', 'interview']
   const starterButtons = Array.isArray(starters) && starters.length
     ? `<div class="ot-starters" role="group" aria-label="${esc(t('startersAria'))}">
         ${starters
           .map(
             (item, index) =>
-              `<button type="button" class="ot-starter" data-starter="${index}"><span class="ot-starter-prompt" aria-hidden="true">&gt;</span><span class="ot-starter-label">${esc(item.label)}</span><span class="ot-starter-arrow" aria-hidden="true"></span></button>`,
+              `<button type="button" class="ot-starter" data-starter="${index}">${icon(starterIcons[index])}<span class="ot-starter-label">${esc(item.label)}</span><span class="ot-starter-arrow" aria-hidden="true"></span></button>`,
           )
           .join('')}
       </div>
@@ -3249,16 +3264,25 @@ function chatHeroHTML() {
   const heroRest = heroCut < 0 ? '' : heroSub.slice(heroCut + 2)
   return `
   <div class="overthinker-hero ot-start${startIntroPlayed ? '' : ' is-enter'}" data-agent="${key}">
-    <span class="ot-start-glow" aria-hidden="true"></span>
-    <p class="ot-start-status"><i class="ot-start-status-dot" aria-hidden="true"></i><span>${esc(t('heroStatusIdle'))}</span></p>
+    <p class="ot-start-status"><i class="ot-start-status-dot" aria-hidden="true"></i><span>${esc(t('heroStatusIdle'))}</span><span id="ot-hero-mascot" aria-hidden="true"></span></p>
     <p class="overthinker-hero-sub"><span class="ot-start-lead">${esc(heroLead)}</span>${heroRest ? `<span class="ot-start-rest">${esc(heroRest)}</span>` : ''}</p>
     ${starterButtons}
-    <p class="ot-start-urgent">${esc(t('startUrgent'))}</p>
+    <p class="ot-start-urgent">${esc(t('startUrgent')).replace('/carcosa', '<code>/carcosa</code>')}</p>
   </div>`
 }
 
+/* Group the welcome text for reading without changing the stored message. */
+function greetingHTML(content) {
+  const sentences = esc(content).match(/[^.]+[.]*/g) || []
+  const paragraphs = [sentences.slice(0, 2).join(''), ...sentences.slice(2)]
+  return paragraphs
+    .map(text => `<p>${text.trim()}</p>`)
+    .join('')
+    .replace(/\/carcosa/g, '<code>/carcosa</code>')
+    .replace(/@muza/g, '<code data-agent="muza">@muza</code>')
+}
+
 function chatMsgHTML(message, index, isNew = false) {
-  const agentRole = message.agentRole || (message.fromMikael ? 'muza' : 'leak')
   const mascotKey = agentKeyOfMessage(message)
   const isLatest = index === state.chatMessages.length - 1
   // Agent handoff command typed in the chat: leak@nb:~$ @muza / muza@nb:~$ @leak
@@ -3279,15 +3303,13 @@ function chatMsgHTML(message, index, isNew = false) {
   }
   const isBot = message.role === 'assistant'
   const fromAssistente = Boolean(message.fromAssistente)
-  const who = !isBot ? 'visitor' : agentRole === 'mikael' || agentRole === 'muza' ? 'muza' : t('triageLabel')
-  const prompt = `<span class="ot-msg-prompt" aria-hidden="true"><b>${who}</b>@nb:~$</span>`
   const typing = Boolean(state.chatTyping && state.chatTyping.index === index)
   const speaking = typing || (isLatest && agentIsSpeaking(mascotKey))
   let body
   if (isBot && typing) {
     body = `<p class="ot-type-line"><span data-type="1">${esc(state.chatTyping.shown)}</span><span class="ot-type-caret" aria-hidden="true"></span></p>`
   } else if (isBot) {
-    body = mdHTML(message.content)
+    body = message.greeting ? greetingHTML(message.content) : mdHTML(message.content)
   } else {
     body = `<p class="ot-type-line">${esc(message.content).replace(/\n/g, '<br>')}</p>`
   }
@@ -3298,10 +3320,13 @@ function chatMsgHTML(message, index, isNew = false) {
   const enterStyle = enter ? ` style="animation-delay:${Math.min(index, 8) * 35}ms"` : ''
   const agentCls = isBot ? (mascotKey === 'muza' ? ' muza' : ' leak') : ''
   const cls = `overthinker-msg ${isBot ? 'assistant' : 'user'}${agentCls}${fromAssistente ? ' assistente' : ''}${enter}`
-  if (!isBot) return `<div class="${cls}"${enterStyle}>${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
+  if (!isBot) return `<div class="${cls}"${enterStyle}><div class="ot-msg-body">${body}</div>${badge}</div>`
   const lineState = typing ? 'typing' : speaking ? 'speaking' : 'idle'
   const mascot = `<span class="ot-msg-mascot${speaking ? ' is-speaking' : ''}" data-line-slot="msg-${index}">${mascotSVG(26, mascotKey, lineState)}</span>`
-  return `<div class="${cls} has-mascot" data-agent="${mascotKey}"${enterStyle}>${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div></div>`
+  return `<div class="${cls}" data-agent="${mascotKey}"${enterStyle}>
+    <div class="ot-msg-author">${mascot}${AGENTS[mascotKey].name}</div>
+    <div class="ot-msg-body">${body}</div>${badge}
+  </div>`
 }
 
 function chatHistoryHTML() {
@@ -3309,37 +3334,18 @@ function chatHistoryHTML() {
   if (!hasUser) return chatHeroHTML()
   const busyAgent = activeAgentKey()
   const busy = state.chatBusy || state.urgentBusy
-  const busyLabel = busyAgent === 'muza' ? t('muzaAnalyzing') : t('leakEvaluating')
   const busyState = busy ? busyPhase() : 'idle'
   const waitingMuza = state.urgentActive && !busy && (state.urgentNeedsMikael || state.urgentMuzaPending)
-  const waitingLabel = state.urgentNeedsMikael ? t('waitingMikael') : t('waitMuza')
+  const activity = busy ? busyAgent : waitingMuza ? 'muza' : ''
   return [
     ...state.chatMessages.map((message, index) => chatMsgHTML(message, index, index >= paintedChatTotal)),
-    busy
-      ? `<div class="overthinker-thinking" data-agent="${busyAgent}">
-          <span class="overthinker-thinking-mascot" data-line-slot="activity">${mascotSVG(26, busyAgent, busyState)}</span>
-          <div class="overthinker-thinking-body">
-            <span class="ot-msg-prompt" aria-hidden="true"><b>${busyAgent}</b>@nb:~$</span>
-            <span class="overthinker-thinking-line">
-              <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-              <span>${esc(busyLabel)}</span>
-              <span class="ot-type-caret" aria-hidden="true"></span>
-            </span>
-          </div>
+    activity
+      ? `<div class="overthinker-thinking" data-agent="${activity}">
+          <span class="overthinker-thinking-mascot" data-line-slot="activity">${mascotSVG(26, activity, busy ? busyState : 'waiting')}</span>
+          <span>${AGENTS[activity].name}</span>
+          <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
         </div>`
-      : waitingMuza
-        ? `<div class="overthinker-thinking" data-agent="muza">
-          <span class="overthinker-thinking-mascot" data-line-slot="activity">${mascotSVG(26, 'muza', 'waiting')}</span>
-          <div class="overthinker-thinking-body">
-            <span class="ot-msg-prompt" aria-hidden="true"><b>muza</b>@nb:~$</span>
-            <span class="overthinker-thinking-line">
-              <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-              <span>${esc(waitingLabel)}</span>
-              <span class="ot-type-caret" aria-hidden="true"></span>
-            </span>
-          </div>
-        </div>`
-        : '',
+      : '',
     state.chatError ? `<div class="overthinker-error" role="alert">${esc(state.chatError)}</div>` : '',
   ].join('')
 }
@@ -3636,16 +3642,20 @@ function chatPageHTML() {
           ${state.chatEnabled
             ? `<div class="overthinker-messages" id="ot-messages"></div>
           <p class="ot-sr" id="ot-status" role="status" aria-live="polite"></p>
-          <form class="ot-composer" id="ot-form" data-agent="${activeAgentKey()}">
-            <div class="ot-composer-inner">
+          <div class="ot-dock">
+            <div class="ot-companion" id="ot-companion" hidden role="status" aria-live="polite" aria-label="${esc(t('companionAria'))}">
+              <span class="ot-companion-avatar" id="ot-companion-avatar"></span>
+              <strong id="ot-companion-name"></strong>
+              <span class="ot-companion-label" id="ot-companion-state"></span>
+            </div>
+            <form class="ot-composer" id="ot-form" data-agent="${activeAgentKey()}">
               <div class="ot-composer-line">
-                <span class="ot-composer-prompt" aria-hidden="true"><b>visitor</b>@nb:~$</span>
                 <textarea id="ot-input" rows="1" maxlength="800" placeholder="${esc(t('inputPlaceholder'))}" aria-label="${esc(t('inputAria'))}"></textarea>
                 <button type="submit" class="ot-composer-send" id="ot-send" aria-label="${esc(t('sendAria'))}"><span class="ot-composer-key">${esc(t('sendLabel'))}</span>${icon('up')}</button>
               </div>
               <p class="ot-composer-hint">${esc(t('composerHint'))}</p>
-            </div>
-          </form>`
+            </form>
+          </div>`
             : `<div class="overthinker-paused" role="alert">
             <span class="overthinker-paused-icon">${icon('lock')}</span>
             <h2>${esc(t('pausedTitle'))}</h2>
@@ -3653,15 +3663,6 @@ function chatPageHTML() {
           </div>`}
         </div>
       </section>
-    </div>
-    <div class="ot-companion" id="ot-companion" hidden role="status" aria-live="polite" aria-label="${esc(t('companionAria'))}">
-      <span class="ot-companion-avatar"><span id="ot-companion-avatar"></span></span>
-      <span class="ot-companion-info">
-        <span class="ot-companion-head"><strong id="ot-companion-name"></strong><i class="ot-companion-led" aria-hidden="true"></i></span>
-        <span class="ot-companion-label" id="ot-companion-state"></span>
-        <span class="ot-companion-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-      </span>
-      <span class="ot-companion-bar" aria-hidden="true"><i></i></span>
     </div>
   </div>`
 }
