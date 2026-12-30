@@ -1236,10 +1236,18 @@ select option {
 .ot-line-leak { --agent: var(--emerald); --agent-rgb: var(--emerald-rgb); }
 .ot-line-muza { --agent: var(--amber); --agent-rgb: var(--amber-rgb); }
 
-/* O movimento (forma, brilho, fala) é desenhado pelo motor em mascot.js. */
-.ot-line-stroke { stroke-width: 2; }
-.ot-line-glow { stroke-width: 6.5; }
-.ot-line-spark { stroke-width: 6; }
+/* A linha em repouso se expande levemente ao receber atenção. */
+@media (prefers-reduced-motion: no-preference) {
+  #ot-agent .ot-line {
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: center;
+  }
+
+  #ot-agent:hover .ot-line[data-state="idle"],
+  .ot-body:has(#ot-input:focus) #ot-agent .ot-line[data-state="idle"] {
+    transform: scale(1.05, 1.22);
+  }
+}
 
 [data-agent="leak"] {
   --agent: var(--emerald);
@@ -1437,7 +1445,10 @@ select option {
   font-size: 0.76rem;
   color: var(--agent);
   overflow: hidden;
-  animation: otCmdIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ot-cmd.is-new {
+  animation: otCmdIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .ot-cmd[data-agent="muza"] {
@@ -1477,7 +1488,10 @@ select option {
   letter-spacing: 0.04em;
   color: var(--agent);
   text-shadow: 0 0 12px rgba(var(--agent-rgb), 0.5);
-  animation: otCmdReveal 0.9s steps(8, end) both, otCmdGlow 1.8s ease-in-out 0.9s infinite;
+}
+
+.ot-cmd.is-new .ot-cmd-text {
+  animation: otCmdReveal 650ms steps(6, end) both, otCmdGlow 950ms ease-out 500ms;
 }
 
 .ot-cmd-caret {
@@ -1485,11 +1499,15 @@ select option {
   width: 0.5em;
   height: 1em;
   background: var(--agent);
-  animation: otCaretBlink 1.05s steps(2, end) infinite;
+  opacity: 0;
+}
+
+.ot-cmd.is-new .ot-cmd-caret {
+  animation: otCaretBlink 800ms steps(2, end) 2;
 }
 
 @keyframes otCmdIn {
-  from { opacity: 0; transform: translateX(-14px) scale(0.96); }
+  from { opacity: 0; transform: translateX(-6px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -1596,7 +1614,7 @@ select option {
   height: 1em;
   margin-left: 2px;
   vertical-align: text-bottom;
-  background: var(--emerald);
+  background: var(--agent, var(--emerald));
   animation: otCaretBlink 1.05s steps(2, end) infinite;
 }
 
@@ -2066,7 +2084,7 @@ select option {
 
   .overthinker-thinking-dots span,
   .ot-type-caret,
-  .ot-companion.entering,
+  .ot-companion:not([hidden]),
   .ot-companion-avatar::after,
   .ot-companion-dots span,
   .ot-companion-bar i,
@@ -2083,8 +2101,6 @@ select option {
 /* Companheiro flutuante dos agentes ----------------------------- */
 
 .ot-companion {
-  --agent: var(--emerald);
-  --agent-rgb: var(--emerald-rgb);
   position: fixed;
   left: 20px;
   bottom: 22px;
@@ -2110,7 +2126,7 @@ select option {
 
 .ot-companion[hidden] { display: none; }
 
-.ot-companion.entering {
+.ot-companion:not([hidden]) {
   animation: otCompanionIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -2231,7 +2247,7 @@ select option {
 }
 
 @keyframes otCompanionIn {
-  from { opacity: 0; transform: translateY(18px) scale(0.94); }
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
@@ -2570,9 +2586,9 @@ select option {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(var(--agent-rgb), 0.14), transparent);
+  background: linear-gradient(90deg, transparent, rgba(var(--agent-rgb), 0.06), transparent);
   transform: translateX(-100%);
-  animation: mxShimmer 2s linear infinite;
+  animation: mxShimmer 3.2s ease-in-out infinite;
 }
 
 .overthinker-error {
@@ -2670,16 +2686,6 @@ select option {
 }
 
 
-@keyframes mxThinkBar {
-  from { background-position: -60% 0; }
-  to { background-position: 160% 0; }
-}
-
-@keyframes mxThinkGlow {
-  0%, 100% { box-shadow: 0 0 28px -18px rgba(var(--agent-rgb), 0.9); }
-  50% { box-shadow: 0 0 34px -9px rgba(var(--agent-rgb), 1); }
-}
-
 @keyframes mxGroqBusy {
   0%, 100% {
     box-shadow: 0 10px 28px -6px rgba(9, 9, 9, 0.8), 0 0 18px -2px rgba(var(--emerald-rgb), 0.45),
@@ -2696,32 +2702,22 @@ select option {
   50% { opacity: 0.9; }
 }
 
-/* Line marks carry their own motion (calm, working, speaking) in `.ot-line`. */
-
-/* Processing card: pulse, shimmer and a moving bar in the agent color. */
-
-.overthinker-thinking {
-  animation: mxFadeIn 0.3s ease backwards, mxThinkGlow 1.6s ease-in-out infinite;
-  transition: border-color 0.3s ease;
-}
+/* O brilho do cartão é fixo. Só a faixa se desloca, via transform. */
 
 .overthinker-thinking::before {
   content: '';
   position: absolute;
   left: 0;
-  right: 0;
   bottom: 0;
+  width: 42%;
   height: 2px;
   pointer-events: none;
   background: linear-gradient(90deg, transparent, var(--agent), transparent);
-  background-size: 45% 100%;
-  background-repeat: no-repeat;
-  animation: mxThinkBar 1.2s linear infinite;
+  animation: otCompanionScan 2s linear infinite;
 }
 
-.overthinker-thinking[data-agent="muza"] {
-  --agent: var(--amber);
-  --agent-rgb: var(--amber-rgb);
+.overthinker-thinking[data-agent="muza"]::before {
+  animation-duration: 3.2s;
 }
 
 /* Floating companion card: dots follow the agent pace; the line itself shows the state. */
@@ -2786,12 +2782,7 @@ select option {
 
 @keyframes mxLiveText {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
-}
-
-@keyframes mxThinkLabel {
-  0%, 100% { opacity: 1; text-shadow: 0 0 10px rgba(var(--agent-rgb), 0.35); }
-  50% { opacity: 0.84; text-shadow: 0 0 18px rgba(var(--agent-rgb), 0.8); }
+  50% { opacity: 0.84; }
 }
 
 /* Header subtitle shows what the agent is doing right now. */
@@ -2807,7 +2798,7 @@ select option {
   gap: 6px;
   color: var(--agent, var(--emerald));
   font-weight: 600;
-  animation: mxLiveText 1.8s ease-in-out infinite;
+  animation: mxLiveText 3.2s ease-in-out infinite;
 }
 
 .ot-live-dots {
@@ -2893,7 +2884,6 @@ select option {
 .overthinker-thinking-line {
   flex-wrap: wrap;
   font-weight: 600;
-  animation: mxThinkLabel 1.4s ease-in-out infinite;
 }
 
 .ot-page .overthinker-thinking-line {

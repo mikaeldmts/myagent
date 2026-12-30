@@ -508,6 +508,11 @@ function paintAgentHeader() {
   if (composer) composer.dataset.agent = key
 }
 
+/* Only an agent command can animate a handoff. Visitor text never triggers it. */
+function isAgentCall(message) {
+  return message?.command && (message.content === '@muza' || message.content === '@leak')
+}
+
 /* What the active agent is doing now: working, waiting for Mikael, or idle. */
 function agentPresenceInfo() {
   const key = activeAgentKey()
@@ -524,7 +529,7 @@ function agentPresenceInfo() {
   if (talker) {
     return {
       key: talker,
-      state: 'speaking',
+      state: isAgentCall(state.chatMessages.at(-1)) ? 'calling' : 'speaking',
       label: t(talker === 'muza' ? 'muzaAnalyzing' : 'leakEvaluating'),
       visible: true,
     }
@@ -559,7 +564,6 @@ function showCompanion(info) {
   if (!root) return
   const mode =
     info.state === 'done' ? 'done' : info.state === 'thinking' || info.state === 'executing' ? 'working' : info.state
-  const changed = root.hidden || root.dataset.agent !== info.key || root.dataset.mode !== mode
   root.hidden = false
   root.dataset.agent = info.key
   root.dataset.mode = mode
@@ -567,11 +571,6 @@ function showCompanion(info) {
   const labelNode = root.querySelector('#ot-companion-state')
   if (nameNode) nameNode.textContent = AGENTS[info.key].name
   if (labelNode) labelNode.textContent = info.label
-  if (changed) {
-    root.classList.remove('entering')
-    void root.offsetWidth
-    root.classList.add('entering')
-  }
   const host = root.querySelector('#ot-companion-avatar')
   if (!host) return
   if (companionKey === info.key && companionState === info.state && host.firstChild) return
@@ -3265,8 +3264,9 @@ function chatMsgHTML(message, index, isNew = false) {
   // Agent handoff command typed in the chat: leak@nb:~$ @muza / muza@nb:~$ @leak
   if (message.command) {
     const commandSpeaking = isLatest && agentIsSpeaking(mascotKey)
-    return `<div class="ot-cmd" data-agent="${mascotKey}" data-role="command">
-      <span class="ot-cmd-mascot">${mascotSVG(22, mascotKey, commandSpeaking ? 'speaking' : 'idle')}</span>
+    const commandState = !commandSpeaking ? 'idle' : isAgentCall(message) ? 'calling' : 'speaking'
+    return `<div class="ot-cmd${isNew && commandSpeaking ? ' is-new' : ''}" data-agent="${mascotKey}" data-role="command" data-line-slot="cmd-${index}">
+      <span class="ot-cmd-mascot">${mascotSVG(22, mascotKey, commandState)}</span>
       <span class="ot-cmd-line">
         <span class="ot-cmd-prompt"><b>${mascotKey}</b>@nb:~$</span>
         <span class="ot-cmd-text">${esc(message.content)}</span>
@@ -3299,7 +3299,8 @@ function chatMsgHTML(message, index, isNew = false) {
   const agentCls = isBot ? (mascotKey === 'muza' ? ' muza' : ' leak') : ''
   const cls = `overthinker-msg ${isBot ? 'assistant' : 'user'}${agentCls}${fromAssistente ? ' assistente' : ''}${enter}`
   if (!isBot) return `<div class="${cls}"${enterStyle}>${prompt}<div class="ot-msg-body">${body}</div>${badge}</div>`
-  const mascot = `<span class="ot-msg-mascot${speaking ? ' is-speaking' : ''}">${mascotSVG(26, mascotKey, speaking ? 'speaking' : 'idle')}</span>`
+  const lineState = typing ? 'typing' : speaking ? 'speaking' : 'idle'
+  const mascot = `<span class="ot-msg-mascot${speaking ? ' is-speaking' : ''}" data-line-slot="msg-${index}">${mascotSVG(26, mascotKey, lineState)}</span>`
   return `<div class="${cls} has-mascot" data-agent="${mascotKey}"${enterStyle}>${mascot}<div class="ot-msg-main">${prompt}<div class="ot-msg-body">${body}</div>${badge}</div></div>`
 }
 
@@ -3316,7 +3317,7 @@ function chatHistoryHTML() {
     ...state.chatMessages.map((message, index) => chatMsgHTML(message, index, index >= paintedChatTotal)),
     busy
       ? `<div class="overthinker-thinking" data-agent="${busyAgent}">
-          <span class="overthinker-thinking-mascot">${mascotSVG(26, busyAgent, busyState)}</span>
+          <span class="overthinker-thinking-mascot" data-line-slot="activity">${mascotSVG(26, busyAgent, busyState)}</span>
           <div class="overthinker-thinking-body">
             <span class="ot-msg-prompt" aria-hidden="true"><b>${busyAgent}</b>@nb:~$</span>
             <span class="overthinker-thinking-line">
@@ -3328,7 +3329,7 @@ function chatHistoryHTML() {
         </div>`
       : waitingMuza
         ? `<div class="overthinker-thinking" data-agent="muza">
-          <span class="overthinker-thinking-mascot">${mascotSVG(26, 'muza', 'waiting')}</span>
+          <span class="overthinker-thinking-mascot" data-line-slot="activity">${mascotSVG(26, 'muza', 'waiting')}</span>
           <div class="overthinker-thinking-body">
             <span class="ot-msg-prompt" aria-hidden="true"><b>muza</b>@nb:~$</span>
             <span class="overthinker-thinking-line">
@@ -4248,7 +4249,7 @@ function paintUrgChat() {
     const enterStyle = enter ? ` style="animation-delay:${Math.min(index, 8) * 35}ms"` : ''
     if (msg.kind === 'comando') {
       const cmdAgent = msg.role === 'muza' || msg.role === 'mikael' ? 'muza' : 'leak'
-      parts.push(`<div class="ot-cmd" data-agent="${cmdAgent}">
+      parts.push(`<div class="ot-cmd${enter ? ' is-new' : ''}" data-agent="${cmdAgent}">
         <span class="ot-cmd-mascot">${mascotSVG(20, cmdAgent, 'idle')}</span>
         <span class="ot-cmd-line"><span class="ot-cmd-prompt"><b>${cmdAgent}</b>@nb:~$</span> <span class="ot-cmd-text">${esc(msg.content)}</span></span>
       </div>`)
