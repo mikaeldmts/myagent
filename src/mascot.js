@@ -1,36 +1,5 @@
-/* Leak e Muza: linhas vivas em SVG inline.
-   Não há bonequinhos: cada agente é UMA linha fluida na cor dele.
-   Leak é esmeralda/verde-azulado; Muza é âmbar/amarelo.
-
-   O desenho é um SVG com a linha, o brilho dela e uma faísca curta de luz
-   (vazia em repouso); o movimento é gerado em tempo real por um motor
-   próprio, leve, com requestAnimationFrame:
-   - a forma vem da soma de três ondas de frequências diferentes, com fases
-     que derivam devagar e componentes que viajam em sentidos opostos;
-   - um ruído suave (valor interpolado) muda amplitude, velocidade e brilho,
-     e abre micro-pausas ocasionais, como respiração de verdade;
-   - cada agente tem ritmo próprio: Leak é mais ágil e contido, Muza é mais
-     lenta e ampla;
-   - cada estado de atividade tem um desenho próprio:
-       idle       respiração calma;
-       waiting    quase idle, com um respiro ocasional mais fundo, atento;
-       thinking   linha contida que varre de um lado ao outro com um pulso de
-                  luz irregular, tensão que cresce devagar e um nó que se
-                  forma e se desfaz, como uma ideia tomando forma;
-       speaking   forma de onda de voz em sílabas; durante a digitação a
-                  energia segue os caracteres que surgem, com micro-pausas em
-                  espaços e pontuação e trechos mais fortes e mais calmos ao
-                  longo da resposta;
-       executing  duas trilhas finas que se separam e se reencontram, com
-                  pacotes curtos de luz viajando num sentido só; a intensidade
-                  sobe devagar com o tempo de atividade, sem ficar frenética;
-   - a troca de estado é uma mistura contínua de pesos, sem corte seco;
-   - o motor pausa quando a aba fica oculta e quando a linha sai da tela, e
-     não roda com prefers-reduced-motion (a linha fica estática).
-
-   O estado chega pelo atributo `data-state` do próprio SVG (idle, waiting,
-   thinking/working, speaking, executing), escrito por quem renderiza a
-   interface. */
+/* Uma curva por agente. O brilho e a luz móvel usam a mesma geometria.
+   Os estados visuais vêm do data-state do SVG, sem timers de conversa. */
 
 export const AGENTS = {
   leak: { name: 'Leak' },
@@ -44,15 +13,15 @@ const VIEW_H = 36
 const MID_Y = VIEW_H / 2
 const STEP = 2
 const TAU = Math.PI * 2
-const FRAME_MS = 32
 
 /* Temperamento de cada agente: o mesmo motor, ritmos diferentes. */
 const TUNING = {
   leak: {
     seed: 1.37,
     tempo: 1,
+    callDirection: 1,
     breatheHz: 0.19,
-    amp: 2.35,
+    amp: 2.65,
     cycles: [1.75, 2.65, 4.15],
     weights: [0.56, 0.28, 0.16],
     speechCycles: [5.8, 8.6, 12.4],
@@ -63,6 +32,7 @@ const TUNING = {
   muza: {
     seed: 4.91,
     tempo: 0.68,
+    callDirection: -1,
     breatheHz: 0.125,
     amp: 3.25,
     cycles: [1.3, 2.05, 3.2],
@@ -74,10 +44,7 @@ const TUNING = {
   },
 }
 
-/* Estados do motor e tempos da mistura entre eles (segundos). */
-const STATES = ['idle', 'waiting', 'thinking', 'speaking', 'executing']
-const STATE_IN = 0.34
-const STATE_OUT = 0.6
+const STATES = ['idle', 'waiting', 'thinking', 'typing', 'speaking', 'executing', 'calling', 'done']
 
 /* ---------- Ruído e curvas ---------- */
 
@@ -107,46 +74,36 @@ function fract(v) {
   return v - Math.floor(v)
 }
 
-/* Curva suave por pontos médios entre os índices a e b: nunca estoura a
+/* Curva suave por pontos médios: nunca estoura a
    amplitude e dá a leitura fluida da linha em qualquer tamanho. */
-function buildPath(ys, a = 0, b = ys.length - 1) {
-  let d = `M${a * STEP} ${ys[a].toFixed(1)}`
-  for (let i = a + 1; i < b; i++) {
-    const mx = i * STEP + STEP / 2
-    const my = (ys[i] + ys[i + 1]) / 2
-    d += ` Q${i * STEP} ${ys[i].toFixed(1)} ${mx} ${my.toFixed(1)}`
+function buildPath(ys) {
+  let d = `M0 ${ys[0].toFixed(2)}`
+  for (let i = 1; i < ys.length - 1; i++) {
+    const mid = (ys[i] + ys[i + 1]) / 2
+    d += ` Q${i * STEP} ${ys[i].toFixed(2)} ${(i + 0.5) * STEP} ${mid.toFixed(2)}`
   }
-  if (b > a) d += ` L${b * STEP} ${ys[b].toFixed(1)}`
-  return d
-}
-
-/* Onda calma no instante zero: usada como desenho inicial (sem JS ou com
-   movimento reduzido), e o motor parte dela. */
-function calmShape(key) {
-  const P = TUNING[key]
-  const ys = []
-  for (let x = 0; x <= VIEW_W; x += STEP) {
-    let y = 0
-    for (let i = 0; i < 3; i++) {
-      const dir = i === 1 ? 1 : -1
-      y += P.weights[i] * Math.sin(TAU * P.cycles[i] * (x / VIEW_W) + P.phase * (i + 1))
-    }
-    ys.push(MID_Y + y * P.amp * 0.9)
-  }
-  return buildPath(ys)
-}
-
-const STATIC_D = {
-  leak: calmShape('leak'),
-  muza: calmShape('muza'),
+  return d + ` L${VIEW_W} ${ys[ys.length - 1].toFixed(2)}`
 }
 
 function lineState(state) {
-  if (state === 'speaking' || state === 'voice') return 'speaking'
-  if (state === 'executing' || state === 'tools' || state === 'tool') return 'executing'
-  if (state === 'waiting') return 'waiting'
-  if (state === 'thinking' || state === 'working') return 'thinking'
-  return 'idle'
+  if (state === 'voice') return 'speaking'
+  if (state === 'tools' || state === 'tool') return 'executing'
+  if (state === 'working') return 'thinking'
+  return STATES.includes(state) ? state : 'idle'
+}
+
+/* A versão estática mantém a silhueta de cada atividade. */
+const stills = new Map()
+function stillPath(key, state) {
+  const id = key + state
+  if (!stills.has(id)) {
+    const motion = newMotion(state)
+    motion.energy = 0.72
+    motion.callTime = 0.48
+    motion.doneTime = 0.32
+    stills.set(id, frame(motion, TUNING[key], 0).d)
+  }
+  return stills.get(id)
 }
 
 /* ---------- SVG ---------- */
@@ -157,11 +114,19 @@ export function agentMascotSVG(agentKey = 'leak', state = 'idle', size = 24) {
   const current = lineState(state)
   const height = Math.max(12, Math.round(Number(size) || 24))
   const width = Math.round(height * 1.9)
-  const d = STATIC_D[key]
-  return `<svg id="${uid}" class="ot-line ot-line-${key}" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="none" data-agent="${key}" data-state="${current}" role="img" aria-label="${AGENTS[key].name}">
-      <path class="ot-line-glow" d="${d}" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.14" vector-effect="non-scaling-stroke"/>
-      <path class="ot-line-spark" d="" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0" vector-effect="non-scaling-stroke"/>
-      <path class="ot-line-stroke" d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.94" vector-effect="non-scaling-stroke"/>
+  const d = stillPath(key, canMove && !reduceQuery?.matches ? 'idle' : current)
+  return `<svg id="${uid}" class="ot-line ot-line-${key}" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="none" data-agent="${key}" data-state="${current}" role="img" aria-label="${AGENTS[key].name}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <defs>
+        <path id="${uid}-curve" d="${d}" vector-effect="non-scaling-stroke"/>
+        <linearGradient id="${uid}-light" gradientUnits="userSpaceOnUse" x1="-17" x2="17">
+          <stop stop-color="currentColor" stop-opacity="0"/>
+          <stop offset=".5" stop-color="currentColor"/>
+          <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <use href="#${uid}-curve" class="ot-line-glow" stroke-width="5" stroke-opacity="0.12"/>
+      <use href="#${uid}-curve" class="ot-line-stroke" stroke-width="1.65"/>
+      <use href="#${uid}-curve" class="ot-line-spark" stroke="url(#${uid}-light)" stroke-width="4" stroke-opacity="0"/>
     </svg>`
 }
 
@@ -180,21 +145,13 @@ const canMove =
   typeof requestAnimationFrame === 'function'
 
 const lines = new Map()
-const clocks = { leak: 3.2, muza: 9.4 }
-/* Último estado ativo de cada agente que saiu do DOM: a linha nova herda esses
-   pesos e assenta (ou faz a transição) sem corte quando o chat se redesenha. */
-const lastActive = { leak: null, muza: null }
+const visible = new Set()
+let clock = 0
 
-let engineOn = false
 let rafId = 0
 let lastTick = 0
-let watcher = null
 let onScreen = null
 let reduceQuery = null
-
-function prefersReduced() {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
 
 /* Sílaba: intervalo curto de fala com altura e duração próprias; de vez em
    quando entra uma pausa maior, como quem respira entre frases. Usada quando
@@ -301,481 +258,260 @@ function speechEnv(inst, P, t, dt, sp, typedText) {
   return speechEnvelope(inst, sp, P)
 }
 
-function drawLine(el, inst, t, dt, typedText) {
-  const P = TUNING[inst.key]
-  const seed = P.seed
-  const target = lineState(el.getAttribute('data-state'))
-  const w = inst.w
-
-  /* Mistura contínua entre estados: cada peso caminha para 0 ou 1. */
-  let tot = 0
-  for (let i = 0; i < STATES.length; i++) {
-    const s = STATES[i]
-    const goal = s === target ? 1 : 0
-    const cur = w[s]
-    if (cur !== goal) {
-      const tau = goal > cur ? STATE_IN : STATE_OUT
-      let next = cur + (goal - cur) * (1 - Math.exp(-dt / tau))
-      if (Math.abs(goal - next) < 0.003) next = goal
-      w[s] = next
-    }
-    tot += w[s]
+function newMotion(state = 'idle') {
+  return {
+    target: state, callTime: 0, doneTime: 0,
+    w: Object.fromEntries(STATES.map(s => [s, Number(s === state)])),
+    syllable: null, syllCount: 0, energy: 0,
+    typingOn: false, typingLen: 0, charEnergy: 0, pauseUntil: 0,
   }
-  if (tot <= 0) {
-    w.idle = 1
-    tot = 1
-  }
-  const wIdle = w.idle / tot
-  const wWait = w.waiting / tot
-  const wThink = w.thinking / tot
-  const wSpeak = w.speaking / tot
-  const wExec = w.executing / tot
+}
 
+/* Mesma constante para todos os pesos: a soma continua em 1 mesmo se a
+   atividade mudar de novo durante a transição. O repouso assenta devagar. */
+function advance(motion, target, dt) {
+  const w = motion.w
+  // Deixa o gesto terminar durante a mistura, inclusive se a próxima
+  // chamada começar antes de o peso anterior chegar a zero.
+  if (motion.target !== target) {
+    if (target === 'calling') motion.callTime = 0
+    if (target === 'done') motion.doneTime = 0
+    motion.target = target
+  }
+  if (target === 'calling' || w.calling) motion.callTime += dt
+  if (target === 'done' || w.done) motion.doneTime += dt
+  if (w[target] === 1) return
+  const tau = target === 'idle' || target === 'waiting' ? 0.24 : 0.11
+  const blend = 1 - Math.exp(-dt / tau)
+  for (const state of STATES) {
+    w[state] += (Number(state === target) - w[state]) * blend
+  }
+  if (w[target] > 0.998) {
+    for (const state of STATES) w[state] = Number(state === target)
+  }
+}
+
+/* O pulso e a ondulação viajam juntos, sem arredondar a posição da luz
+   para o ponto mais próximo da curva. */
+function packet(x, center, width) {
+  const dx = (x - center) / width
+  return Math.exp(-dx * dx) * Math.sin(dx * 3)
+}
+
+function frame(motion, P, t) {
+  const { w, energy, callTime, doneTime } = motion
+  const { seed, phase } = P
   const sp = t * P.tempo
-  const ph = P.phase + 0.62 * signedNoise(sp * 0.12 + seed + 3.1)
-  const slow = signedNoise(sp * 0.22 + seed * 1.7 + 11)
-  const slower = signedNoise(sp * 0.085 + seed * 3.1 + 53)
-  const breath = Math.sin(
-    sp * TAU * P.breatheHz + P.phase + 0.72 * signedNoise(sp * 0.16 + seed * 2.1 + 7) + 0.45 * slow,
-  )
-  const rest = smoothstep(0.48, 0.95, signedNoise(sp * 0.5 + seed * 2.3 + 71))
-  const baseAmp = P.amp * (0.84 + 0.15 * slow + 0.1 * slower + 0.15 * breath)
-  const calmAmp = baseAmp * (1 - 0.76 * rest)
-  const drift = 0.75 * signedNoise(sp * 0.1 + seed + 29)
+  const breath = Math.sin(sp * TAU * P.breatheHz + phase + 0.45 * signedNoise(sp * 0.16 + seed))
+  const drift = signedNoise(sp * 0.12 + seed)
+  const ph = phase + 0.6 * drift
+  const amp = P.amp * (0.9 + 0.18 * breath + 0.16 * signedNoise(sp * 0.3 + seed))
+  const inhale = Math.pow(0.5 + 0.5 * breath, 4)
+  const scan = 0.5 - 0.5 * Math.cos(sp * 1.95 + phase)
+  const run = fract(sp * 0.52 + seed)
+  const runFade = smoothstep(0, 0.12, run) * (1 - smoothstep(0.88, 1, run))
 
-  /* Tempo dentro de cada atividade: a tensão de pensar e a intensidade de
-     executar sobem devagar e param quando o estado sai. */
-  if (target === 'thinking') inst.thinkT = Math.min(30, inst.thinkT + dt)
-  else if (wThink < 0.02) inst.thinkT = 0
-  if (target === 'executing') inst.execT = Math.min(40, inst.execT + dt)
-  else if (wExec < 0.02) inst.execT = 0
+  // Chamada: um impulso principal e um eco menor na direção da troca.
+  const echo = callTime > 1
+  const progress = Math.min(1, echo ? callTime - 1 : callTime)
+  const callX = VIEW_W * (P.callDirection > 0 ? progress : 1 - progress)
+  const callStrength = Math.sin(Math.PI * progress) * (echo ? 0.52 : 1)
+  const settle = w.done * Math.sin(5 * doneTime) * Math.exp(-2.7 * doneTime)
 
-  /* Fala e envelope. */
-  const speakingOn = target === 'speaking' || wSpeak > 0.004
-  let env = 0
-  let voiceAmp = 0
-  if (speakingOn) {
-    env = speechEnv(inst, P, t, dt, sp, typedText)
-    const segMood = 0.58 + 0.42 * (0.5 + 0.5 * signedNoise(sp * 0.26 + seed * 8.7 + 23))
-    voiceAmp = P.amp * 2.7 * segMood * (0.86 + 0.14 * slow)
-  } else {
-    inst.syllable = null
-    inst.syllCount = 0
-    inst.typingLen = 0
-    inst.charEnergy = 0
-    inst.pauseUntil = 0
-    inst.typingOn = false
-  }
-
-  /* Aguardando: respiro ocasional mais fundo, com o resto igual ao idle. */
-  const inhaleCycle = sp * 0.17 + 0.55 * signedNoise(sp * 0.09 + seed * 2.1 + 9)
-  const inhaleSwell = Math.pow(0.5 + 0.5 * Math.sin(TAU * inhaleCycle + seed), 3)
-  const inhaleGate = smoothstep(-0.5, 0.0, signedNoise(sp * 0.22 + seed * 5.3 + 47))
-  const inhale = inhaleSwell * inhaleGate
-  /* No respiro fundo a micro-pausa some e a onda cresce de verdade. */
-  const waitAmp = baseAmp * (1 - 0.76 * rest * (1 - inhale)) * (1 + 0.65 * inhale)
-
-  /* Pensando: varredura com pulso de luz e nó ocasional; tensão crescente.
-     A amplitude não depende da micro-pausa do idle, para a tensão ficar
-     legível enquanto o agente procura. */
-  const tension = 1 - Math.exp(-inst.thinkT / 4.2)
-  const thinkAmp = baseAmp * (0.56 + 0.36 * tension)
-  const thinkFlow = 1 + 0.5 * tension
-  const scanGate = wThink > 0.002 ? smoothstep(-0.55, -0.1, signedNoise(sp * 0.45 + seed * 5.1 + 19)) : 0
-  const scanSweep =
-    0.5 +
-    0.5 *
-      Math.sin(sp * 0.66 + 0.85 * Math.sin(sp * 0.23 + seed * 1.3) + 0.5 * signedNoise(sp * 0.29 + seed * 2.7 + 3))
-  const scanX = 7 + 106 * scanSweep
-  const knotPhase = fract(sp * 0.1 + 0.6 * signedNoise(sp * 0.06 + seed * 7.3 + 37))
-  const knotGate = smoothstep(0, 0.14, knotPhase) * (1 - smoothstep(0.3, 0.42, knotPhase))
-  const knotX = 20 + 80 * (0.5 + 0.5 * signedNoise(sp * 0.09 + seed * 3.3 + 5))
-  const knotW = 6.5 + 1.5 * signedNoise(sp * 0.33 + seed + 2)
-
-  /* Executando: trilhas que se separam e voltam, pacotes de luz num sentido
-     só, intensidade que sobe devagar com o tempo. */
-  const ramp = 1 - Math.exp(-inst.execT / 5.5)
-  const execFlow = 1.25 + 0.5 * ramp
-  const execAmp = calmAmp * (0.72 + 0.16 * ramp)
-  const splitPhase = fract(sp * 0.42 + 0.7 * signedNoise(sp * 0.17 + seed * 6.1 + 17))
-  const splitGate =
-    wExec > 0.002 ? smoothstep(0, 0.16, splitPhase) * (1 - smoothstep(0.62, 0.78, splitPhase)) : 0
-  const splitSep = wExec * (2.2 + 0.9 * slow + 0.9 * ramp) * splitGate
-  const splitCX = 60 + 26 * signedNoise(sp * 0.21 + seed * 2.9 + 7)
-  const splitHL = (15 + 9 * signedNoise(sp * 0.27 + seed * 1.7 + 23)) * Math.min(1, splitGate * 1.2)
-  const pktPhase = fract(sp * 0.21 + 0.1 + 0.12 * signedNoise(sp * 0.14 + seed * 3.1 + 57))
-  const pktFade = smoothstep(0, 0.08, pktPhase) * (1 - smoothstep(0.92, 1, pktPhase))
-  const pktX = 8 + 104 * pktPhase
-  const pktStrength = wExec * pktFade * (1 - 0.85 * Math.min(1, splitGate))
-
+  const voiceAmp = (P.amp + 10) * (0.18 + 0.82 * energy)
+  const tap = 0.5 + 0.5 * Math.sin(TAU * sp * 3.4 + phase)
+  const typeX = VIEW_W * (0.5 + 0.27 * Math.sin(sp * 3 + phase))
+  const thinkX = 14 + 92 * scan
+  const runX = VIEW_W * run
+  const calmWeight =
+    w.idle + w.waiting + w.done + w.calling + 0.68 * w.thinking + 0.52 * w.executing + 0.36 * w.typing
   const ys = []
   for (let x = 0; x <= VIEW_W; x += STEP) {
     const u = x / VIEW_W
     let wave = 0
-    let waveT = 0
-    let waveS = 0
-    let waveE = 0
+    let voice = 0
     for (let i = 0; i < 3; i++) {
       const dir = i === 1 ? 1 : -1
-      const baseArg = TAU * P.cycles[i] * u + ph * (i + 1)
-      const travel = sp * dir * (0.85 + i * 0.5)
-      wave += P.weights[i] * Math.sin(baseArg + travel)
-      waveT += P.weights[i] * Math.sin(baseArg + travel * thinkFlow)
-      waveE += P.weights[i] * Math.sin(baseArg + travel * execFlow)
-      waveS += P.speechWeights[i] * Math.sin(
-        TAU * P.speechCycles[i] * u + P.phase * (i + 1) + sp * P.speechRate * dir * (2.2 + i * 1.1),
-      )
-    }
-
-    const yIdle = wave * calmAmp + drift
-    const yWait = wave * waitAmp + drift - 1.5 * inhale
-
-    let yThink = waveT * thinkAmp + drift * 0.6
-    const sdx = (x - scanX) / 11
-    if (scanGate > 0.01) {
-      yThink += Math.exp(-sdx * sdx) * scanGate * thinkAmp * 0.55 * Math.sin(sdx * 2.1 + sp * 2.4 + seed * 2)
-    }
-    if (knotGate > 0.01) {
-      const kk = (x - knotX) / knotW
-      const kexp = Math.exp(-kk * kk)
-      /* Dobra em S: sobe de um lado e desce do outro, e se desfaz. */
-      const knotShape = kk * kexp * 1.35 + 0.9 * Math.sin(kk * 1.9) * Math.exp(-kk * kk * 0.45)
-      yThink += knotGate * knotShape * thinkAmp * (0.7 + 0.4 * tension) * 0.85
-    }
-
-    let yExec = waveE * execAmp + drift * 0.65
-    if (wExec > 0.01) {
-      yExec += 0.16 * execAmp * ramp * Math.sin(TAU * 5.2 * u - sp * (2.2 + 0.8 * ramp) + seed)
-      const pdx = (x - pktX) / 7
-      yExec += Math.exp(-pdx * pdx) * pktStrength * execAmp * 0.32 * Math.sin(pdx * 2.2 + sp * 3.1 + seed)
-    }
-
-    let ySpeak = 0
-    if (wSpeak > 0.004 || target === 'speaking') {
-      const wobble = signedNoise(x * 0.14 + sp * 0.9 + seed * 4.1 + 17)
-      ySpeak = waveS * (0.55 + 0.45 * wobble) * env * voiceAmp
-    }
-
-    const mixed = wIdle * yIdle + wWait * yWait + wThink * yThink + wSpeak * ySpeak + wExec * yExec
-    ys.push(clamp(MID_Y + mixed, 3.2, 32.8))
-  }
-
-  const n = ys.length - 1
-  let strokeD = buildPath(ys, 0, n)
-
-  /* Brilho extra: trechos repetidos na mesma linha deixam o pulso de luz
-     (pensando) e os pacotes (executando) visíveis sem outro elemento. */
-  const overlays = []
-  if (wThink > 0.02 && scanGate > 0.02) {
-    const hw = 10 * scanGate * wThink * (0.7 + 0.3 * tension)
-    if (hw > 1.2) {
-      const ia = Math.max(0, Math.min(n, Math.round((scanX - hw) / STEP)))
-      const ib = Math.max(0, Math.min(n, Math.round((scanX + hw) / STEP)))
-      if (ib - ia >= 2) overlays.push(buildPath(ys, ia, ib))
-    }
-  }
-  if (pktStrength > 0.03) {
-    const hw = 6.5 * pktStrength
-    const ia = Math.max(0, Math.min(n, Math.round((pktX - hw) / STEP)))
-    const ib = Math.max(0, Math.min(n, Math.round((pktX + hw) / STEP)))
-    if (ib - ia >= 2) overlays.push(buildPath(ys, ia, ib))
-  }
-
-  /* Executando: a linha abre em duas trilhas finas e volta a se encontrar. */
-  if (splitSep > 0.25) {
-    const ia = Math.max(2, Math.min(n - 2, Math.round((splitCX - splitHL) / STEP)))
-    const ib = Math.max(2, Math.min(n - 2, Math.round((splitCX + splitHL) / STEP)))
-    if (ib - ia >= 4) {
-      const upper = ys.slice()
-      const lower = ys.slice()
-      const flow = sp * (2.4 + 0.8 * ramp)
-      for (let i = ia; i <= ib; i++) {
-        const p = (i - ia) / (ib - ia)
-        const arch = Math.sin(Math.PI * p)
-        const sep = splitSep * arch
-        const up = sep + 0.28 * sep * arch * Math.sin(TAU * 1.4 * p - flow + seed)
-        const lo = sep + 0.28 * sep * arch * Math.sin(TAU * 1.4 * p - flow * 0.8 + 1.7)
-        upper[i] = clamp(ys[i] - up, 3.2, 32.8)
-        lower[i] = clamp(ys[i] + lo, 3.2, 32.8)
+      wave += P.weights[i] * Math.sin(TAU * P.cycles[i] * u + ph * (i + 1) + sp * dir * (0.85 + i * 0.5))
+      if (w.speaking) {
+        voice += P.speechWeights[i] * Math.sin(
+          TAU * P.speechCycles[i] * u + phase * (i + 1) + sp * P.speechRate * dir * (5 + i * 2.5),
+        )
       }
-      strokeD = `${buildPath(ys, 0, ia)} ${buildPath(upper, ia, ib)} ${buildPath(lower, ia, ib)} ${buildPath(ys, ib, n)}`
     }
+    const calm = wave * amp + 0.5 * drift
+    let y = calm * calmWeight
+    if (w.waiting) y += w.waiting * inhale * (1.6 * wave - 1)
+    if (w.thinking) y += w.thinking * 5 * packet(x, thinkX, 15)
+    if (w.executing) y += w.executing * (6.5 * runFade * packet(x, runX, 13) + 1.6 * Math.sin(TAU * 4 * u - sp * 6))
+    if (w.typing) {
+      const ripple = packet(x, typeX, 10) + 0.45 * (1 - tap) * packet(x, typeX - 16, 9)
+      y += w.typing * (2 + 6 * energy + 2 * tap) * ripple
+    }
+    if (w.speaking) {
+      const envelope = 0.28 + 0.72 * Math.sin(Math.PI * u)
+      y += w.speaking * voice * voiceAmp * envelope
+    }
+    if (w.calling) y += w.calling * 11 * callStrength * packet(x, callX, 18)
+    if (w.done) y += 9 * settle * packet(x, 60, 24)
+    ys.push(MID_Y + y)
   }
 
-  let glowD = strokeD
-  if (overlays.length) {
-    const extra = ` ${overlays.join(' ')}`
-    strokeD += extra
-    glowD += extra
-  }
-  if (strokeD !== inst.lastD) {
-    inst.lastD = strokeD
-    inst.stroke.setAttribute('d', strokeD)
-  }
-  if (glowD !== inst.lastGlowD) {
-    inst.lastGlowD = glowD
-    inst.glow.setAttribute('d', glowD)
-  }
-
-  /* Faísca: trecho curto e mais largo acompanhando o pulso de luz de pensar
-     e os pacotes de executar, para a luz viajando ficar bem legível. */
-  let sparkD = ''
-  let sparkOp = 0
-  if (wThink > 0.02 && scanGate > 0.02) {
-    const hw = 8 * scanGate * wThink * (0.7 + 0.3 * tension)
-    const ia = Math.max(0, Math.min(n, Math.round((scanX - hw) / STEP)))
-    const ib = Math.max(0, Math.min(n, Math.round((scanX + hw) / STEP)))
-    if (ib - ia >= 2) {
-      sparkD = buildPath(ys, ia, ib)
-      sparkOp = 0.5 * wThink * scanGate
-    }
-  }
-  if (pktStrength > 0.04 && splitSep <= 0.25) {
-    const hw = 5 * pktStrength
-    const ia = Math.max(0, Math.min(n, Math.round((pktX - hw) / STEP)))
-    const ib = Math.max(0, Math.min(n, Math.round((pktX + hw) / STEP)))
-    if (ib - ia >= 2) {
-      const pd = buildPath(ys, ia, ib)
-      sparkD = sparkD ? `${sparkD} ${pd}` : pd
-      sparkOp = Math.max(sparkOp, 0.55 * pktStrength)
-    }
-  }
-  if (inst.spark) {
-    if (sparkD !== inst.lastSparkD) {
-      inst.lastSparkD = sparkD
-      inst.spark.setAttribute('d', sparkD)
-    }
-    const op = sparkOp.toFixed(3)
-    if (op !== inst.lastSparkOp) {
-      inst.lastSparkOp = op
-      inst.spark.setAttribute('stroke-opacity', op)
-    }
-  }
-
-  const breath01 = 0.5 + 0.5 * breath
-  const env01 = Math.min(1, env)
-  const glow =
-    0.1 +
-    0.07 * breath01 +
-    0.05 * (1 - rest) +
-    wWait * 0.2 * inhale +
-    wThink * (0.05 * tension + 0.05 * scanGate) +
-    wSpeak * (0.06 + 0.08 * env01) +
-    wExec * (0.04 + 0.045 * ramp + 0.035 * splitGate)
-  const alpha = Math.min(
-    1,
-    0.88 +
-      0.1 * breath01 +
-      wSpeak * (0.02 + 0.025 * env01) +
-      wThink * 0.035 * tension +
-      wExec * 0.03 * ramp +
-      wWait * 0.03 * inhale,
-  )
-  inst.glow.setAttribute('stroke-opacity', glow.toFixed(3))
-  inst.stroke.setAttribute('stroke-opacity', alpha.toFixed(3))
-}
-
-function isSettleTarget(el, lastMsg, lastCmd) {
-  if (el.closest('.ot-msg-mascot')) return el === lastMsg
-  if (el.closest('.ot-cmd-mascot')) return el === lastCmd
-  return true
-}
-
-function addLines(elements, now) {
-  const lastMsg = lastOf('.ot-msg-mascot .ot-line')
-  const lastCmd = lastOf('.ot-cmd-mascot .ot-line')
-  for (const el of elements) {
-    if (!el || lines.has(el) || !el.isConnected) continue
-    const attr = el.getAttribute('data-agent')
-    const key = AGENTS[attr] ? attr : 'leak'
-    const state = el.getAttribute('data-state')
-    const inst = {
-      key,
-      w: { idle: 1, waiting: 0, thinking: 0, speaking: 0, executing: 0 },
-      visible: false,
-      last: 0,
-      syllable: null,
-      syllCount: 0,
-      typingLen: 0,
-      charEnergy: 0,
-      pauseUntil: 0,
-      typingOn: false,
-      thinkT: 0,
-      execT: 0,
-      lastD: '',
-      lastGlowD: '',
-      lastSparkD: '',
-      lastSparkOp: '',
-      glow: el.querySelector('.ot-line-glow'),
-      spark: el.querySelector('.ot-line-spark'),
-      stroke: el.querySelector('.ot-line-stroke'),
-    }
-    /* Depois de uma atividade, quem substitui a linha (re-render do chat)
-       herda os pesos e assenta até o calmo (ou faz a troca de estado) sem
-       corte. */
-    const rec = lastActive[key]
-    if (rec && now - rec.at < 700 && isSettleTarget(el, lastMsg, lastCmd)) {
-      const target = lineState(state)
-      if (target === 'idle') {
-        const k = Math.min(0.8, rec.weight)
-        inst.w = { idle: 1 - k, waiting: 0, thinking: 0, speaking: 0, executing: 0 }
-        inst.w[rec.state] = k
-      } else {
-        inst.w = { ...rec.w }
-      }
-      inst.thinkT = Math.min(rec.thinkT || 0, 8)
-      inst.execT = Math.min(rec.execT || 0, 10)
-    }
-    lines.set(el, inst)
-    if (onScreen) onScreen.observe(el)
-    else inst.visible = true
+  const scanLight = w.thinking * 0.55
+  const runLight = w.executing * runFade * 0.68
+  const typeLight = w.typing * (0.18 + 0.4 * energy + 0.2 * tap)
+  const callLight = w.calling * callStrength
+  const light = scanLight + runLight + typeLight + callLight
+  const glow = 0.105 + 0.025 * breath + 0.07 * w.waiting * inhale +
+    0.12 * w.speaking * energy + 0.07 * light + 0.14 * settle
+  return {
+    d: buildPath(ys),
+    glow: glow.toFixed(3),
+    light: light.toFixed(3),
+    x: light ? (thinkX * scanLight + runX * runLight + typeX * typeLight + callX * callLight) / light : 0,
   }
 }
 
-function lastOf(selector) {
-  const all = document.querySelectorAll(selector)
-  return all.length ? all[all.length - 1] : null
+function paint(inst, next) {
+  const prev = inst.last
+  if (prev?.d !== next.d) inst.curve.setAttribute('d', next.d)
+  if (prev?.glow !== next.glow) inst.glow.setAttribute('stroke-opacity', next.glow)
+  if (prev?.light !== next.light) inst.spark.setAttribute('stroke-opacity', next.light)
+  if (next.light !== '0.000') inst.gradient.setAttribute('gradientTransform', `translate(${next.x.toFixed(2)} 0)`)
+  inst.last = next
 }
 
-function dropLine(el, now) {
-  const inst = lines.get(el)
-  if (!inst) return
-  const w = inst.w
-  let topState = 'idle'
-  let topWeight = 0
-  for (let i = 1; i < STATES.length; i++) {
-    const s = STATES[i]
-    if (w[s] > topWeight) {
-      topWeight = w[s]
-      topState = s
-    }
-  }
-  if (topWeight > 0.15) {
-    lastActive[inst.key] = {
-      at: now,
-      state: topState,
-      weight: topWeight,
-      w: { ...w },
-      thinkT: inst.thinkT,
-      execT: inst.execT,
-    }
-  }
-  if (onScreen) onScreen.unobserve(el)
-  lines.delete(el)
+function freeze(inst) {
+  inst.motion = newMotion(inst.target)
+  paint(inst, { d: stillPath(inst.key, inst.target), glow: '0.12', light: '0.000' })
 }
 
-function handleMutations(records) {
-  const now = performance.now()
-  const added = []
-  for (const record of records) {
-    for (const node of record.removedNodes) {
-      if (node.nodeType !== 1) continue
-      if (node.matches && node.matches('.ot-line')) dropLine(node, now)
-      else if (node.querySelectorAll) node.querySelectorAll('.ot-line').forEach((el) => dropLine(el, now))
-    }
+function syncFrames() {
+  if (document.hidden || reduceQuery?.matches || !visible.size) {
+    if (rafId) cancelAnimationFrame(rafId)
+    rafId = 0
+  } else if (!rafId) {
+    lastTick = performance.now()
+    rafId = requestAnimationFrame(tick)
   }
-  for (const record of records) {
-    for (const node of record.addedNodes) {
-      if (node.nodeType !== 1) continue
-      if (node.matches && node.matches('.ot-line')) added.push(node)
-      else if (node.querySelectorAll) node.querySelectorAll('.ot-line').forEach((el) => added.push(el))
-    }
-  }
-  if (added.length) addLines(added, now)
-}
-
-/* Texto que está sendo digitado agora na resposta do agente, se houver. */
-function readTypedText() {
-  const node = document.querySelector('#ot-messages [data-type]')
-  return node && node.textContent ? node.textContent : ''
 }
 
 function tick(now) {
-  if (!engineOn) return
-  rafId = requestAnimationFrame(tick)
-  if (document.hidden) return
-  const dt = Math.min(0.09, Math.max(0.001, (now - lastTick) / 1000))
+  const dt = clamp((now - lastTick) / 1000, 0, 0.05)
   lastTick = now
-  let leakOn = false
-  let muzaOn = false
-  for (const [el, inst] of lines) {
-    if (!el.isConnected) {
-      dropLine(el, now)
+  clock += dt
+  // No histórico, todas as linhas em repouso do mesmo agente compartilham o quadro.
+  const idle = {}
+  let typed
+  for (const inst of visible) {
+    const { key, motion, target } = inst
+    advance(motion, target, dt)
+    if (motion.w.idle === 1) {
+      idle[key] ??= frame(motion, TUNING[key], clock)
+      paint(inst, idle[key])
       continue
     }
-    if (!inst.visible) continue
-    if (inst.key === 'muza') muzaOn = true
-    else leakOn = true
+    const P = TUNING[key]
+    if (target === 'speaking' || target === 'typing') {
+      typed ??= document.querySelector('#ot-messages [data-type]')?.textContent || ''
+      const level = speechEnv(motion, P, clock, dt, clock * P.tempo, typed)
+      // Ataque curto e queda macia preservam as pausas entre sílabas.
+      const tau = level > motion.energy ? 0.038 : 0.115
+      motion.energy += (level - motion.energy) * (1 - Math.exp(-dt / tau))
+    } else if (motion.w.speaking || motion.w.typing) {
+      motion.energy *= Math.exp(-dt / 0.16)
+      motion.syllable = null
+      motion.typingLen = 0
+      motion.charEnergy = 0
+      motion.pauseUntil = 0
+    }
+    paint(inst, frame(motion, P, clock))
   }
-  if (leakOn) clocks.leak += dt
-  if (muzaOn) clocks.muza += dt
-  let typed = null
-  for (const [el, inst] of lines) {
-    if (!inst.visible || !el.isConnected || !inst.stroke || !inst.glow) continue
-    if (inst.last && now - inst.last < FRAME_MS) continue
-    const step = inst.last ? Math.min(0.09, Math.max(0.001, (now - inst.last) / 1000)) : dt
-    inst.last = now
-    if (typed === null) typed = readTypedText()
-    drawLine(el, inst, clocks[inst.key], step, typed)
-  }
-}
-
-function startMotion() {
-  if (engineOn || !canMove) return
-  engineOn = true
-  watcher = new MutationObserver(handleMutations)
-  watcher.observe(document.documentElement, { childList: true, subtree: true })
-  if (typeof IntersectionObserver === 'function') {
-    onScreen = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const inst = lines.get(entry.target)
-          if (inst) inst.visible = entry.isIntersecting
-        }
-      },
-      { rootMargin: '48px' },
-    )
-  }
-  const now = performance.now()
-  addLines(Array.from(document.querySelectorAll('.ot-line')), now)
-  lastTick = now
   rafId = requestAnimationFrame(tick)
 }
 
-function stopMotion() {
-  if (!engineOn) return
-  engineOn = false
-  if (rafId) cancelAnimationFrame(rafId)
-  rafId = 0
-  if (watcher) {
-    watcher.disconnect()
-    watcher = null
+/* paintChat recria os SVGs com innerHTML. Reaproveita a fase, a energia e
+   o último quadro somente na mesma posição e para o mesmo agente. */
+function addLine(el, removed) {
+  if (!el.isConnected || lines.has(el)) return
+  const key = el.dataset.agent
+  const host = el.closest('[data-line-slot], #ot-agent, #ot-agent-note, #ot-companion-avatar')
+  const slot = host && key + ':' + (host.dataset.lineSlot || host.id)
+  const previous = removed?.get(slot)
+  const inst = {
+    key, slot,
+    target: lineState(el.dataset.state),
+    motion: previous?.motion || newMotion(),
+    curve: el.querySelector('path'),
+    gradient: el.querySelector('linearGradient'),
+    glow: el.querySelector('.ot-line-glow'),
+    spark: el.querySelector('.ot-line-spark'),
   }
-  if (onScreen) {
-    onScreen.disconnect()
-    onScreen = null
+  lines.set(el, inst)
+  if (reduceQuery?.matches) freeze(inst)
+  else if (previous?.last) paint(inst, previous.last)
+  if (onScreen) onScreen.observe(el)
+  else visible.add(inst)
+}
+
+function eachLine(nodes, visit) {
+  for (const node of nodes) {
+    if (node.nodeType !== 1) continue
+    if (node.matches('.ot-line')) visit(node)
+    else node.querySelectorAll('.ot-line').forEach(visit)
   }
-  lines.clear()
+}
+
+function handleMutations(records) {
+  const removed = new Map()
+  for (const record of records) {
+    eachLine(record.removedNodes, el => {
+      const inst = lines.get(el)
+      if (!inst) return
+      if (inst.slot) removed.set(inst.slot, inst)
+      onScreen?.unobserve(el)
+      visible.delete(inst)
+      lines.delete(el)
+    })
+  }
+  for (const record of records) {
+    eachLine(record.addedNodes, el => addLine(el, removed))
+    if (record.type === 'attributes') {
+      const inst = lines.get(record.target)
+      if (inst) {
+        inst.target = lineState(record.target.dataset.state)
+        if (reduceQuery?.matches) freeze(inst)
+      }
+    }
+  }
+  syncFrames()
 }
 
 function initMotion() {
-  if (!canMove) return
-  document.addEventListener('visibilitychange', () => {
-    lastTick = performance.now()
+  reduceQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+  reduceQuery?.addEventListener?.('change', () => {
+    if (reduceQuery.matches) lines.forEach(freeze)
+    syncFrames()
   })
-  const sync = () => {
-    if (prefersReduced()) stopMotion()
-    else startMotion()
+  document.addEventListener('visibilitychange', syncFrames)
+  if (typeof IntersectionObserver === 'function') {
+    onScreen = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const inst = lines.get(entry.target)
+        if (!inst) continue
+        if (entry.isIntersecting) visible.add(inst)
+        else visible.delete(inst)
+      }
+      syncFrames()
+    })
   }
-  reduceQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
-  if (reduceQuery && typeof reduceQuery.addEventListener === 'function') {
-    reduceQuery.addEventListener('change', sync)
-  }
-  sync()
+  new MutationObserver(handleMutations).observe(document.documentElement, {
+    childList: true, subtree: true, attributeFilter: ['data-state'],
+  })
+  document.querySelectorAll('.ot-line').forEach(el => addLine(el))
+  syncFrames()
 }
 
-/* Expostos para diagnóstico e testes de apresentação; não mudam o contrato
-   usado pela interface. */
 export const LINE_TUNING = TUNING
 export const LINE_VIEW = { width: VIEW_W, height: VIEW_H }
 
