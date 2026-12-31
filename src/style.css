@@ -2577,7 +2577,29 @@ body:has(.ot-page) { background: var(--bg-0); }
   background: transparent;
 }
 
-#ot-history { display: contents; }
+#ot-history {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+}
+.ot-page #ot-messages { padding-bottom: max(22px, 3cqh); }
+#ot-latest {
+  position: absolute;
+  z-index: 1;
+  right: var(--gutter);
+  bottom: calc(100% + 8px);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--input-border);
+  background: var(--input);
+  color: var(--agent);
+  box-shadow: 0 3px 12px rgb(0 0 0 / .18);
+  cursor: pointer;
+}
+#ot-latest:not([hidden]) { display: grid; place-items: center; }
+#ot-latest .icon { transform: rotate(180deg); width: 22px; height: 22px; }
 .ot-page .overthinker-messages > *, #ot-history > * { flex: none; }
 .ot-page .overthinker-error {
   color: var(--copy);

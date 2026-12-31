@@ -55,6 +55,14 @@ def check(browser, width, height, lang):
         sessionStorage.setItem('nb_ot_chat' + (navigator.language === 'en' ? '_en' : ''), JSON.stringify(messages))
     """)
     page.goto("http://localhost:4173/")
+    def at_end():
+        page.wait_for_function('''() => {
+            const list = document.querySelector('#ot-messages')
+            const last = document.querySelector('#ot-history > :last-child')
+            return last && list.scrollHeight - list.scrollTop - list.clientHeight <= 1 &&
+                last.getBoundingClientRect().bottom <= document.querySelector('.ot-dock').getBoundingClientRect().top - 14
+        }''', timeout=3500)
+
     stage = page.locator("#ot-agent")
     waves = stage.locator(".ot-waves")
     field = page.locator("#ot-input")
@@ -68,6 +76,7 @@ def check(browser, width, height, lang):
     assert (0.32 <= ratio <= 0.38) if mobile else (0.38 <= ratio <= 0.45)
     check_layout(page)
     assert history.evaluate("n => n.scrollTop > 1000")
+    at_end()
     field.fill("@muza")
     if mobile:
         waves.tap()
@@ -86,6 +95,8 @@ def check(browser, width, height, lang):
     posts.pop().fulfill(json={"reply": "Posso ajudar com isso. " * 32})
     expect(stage).to_have_attribute("data-state", "speaking")
     expect(page.locator("[data-type]")).not_to_be_empty()
+    page.wait_for_function("document.querySelector('[data-type]').textContent.length > 260")
+    at_end()
     history.evaluate("n => n.scrollTop = 400")
     expect(stage).to_have_attribute("data-state", "idle", timeout=10000)
     assert history.evaluate("n => n.scrollTop === 400")
@@ -93,6 +104,7 @@ def check(browser, width, height, lang):
     field.fill("Chame a Muza, por favor.")
     field.press("Enter")
     expect(stage).to_have_attribute("data-state", "thinking")
+    at_end()
     urgent.update(active=True, active_agent="muza", muza_pending=True)
     posts.pop().fulfill(json={
         **urgent, "urgent": True, "agentRole": "leak", "command": "@muza",
@@ -107,12 +119,47 @@ def check(browser, width, height, lang):
     check_layout(page)
     urgent.update(needs_mikael=True, muza_pending=False)
     expect(status).to_have_text("Aguardando o Mikael" if mobile else "Waiting for Mikael")
+    at_end()
+    history.evaluate("n => n.scrollTop -= 96")
     urgent.update(needs_mikael=False, messages=[{"id": 32, "role": "muza", "content": "Já avisei o Mikael."}])
     expect(stage).to_have_attribute("data-state", "speaking")
-    urgent.update(active_agent="leak", messages=[{"id": 33, "role": "muza", "kind": "comando", "content": "@leak"}])
+    at_end()
+    shot("reply")
+    page.set_viewport_size({"width": width, "height": 390})
+    at_end()
+    page.set_viewport_size({"width": width, "height": height})
+    at_end()
+    # Crescimento tardio, como ao carregar uma imagem.
+    history.evaluate("""n => {
+        const image = new Image()
+        n.querySelector('#ot-history > :last-child').append(image)
+        image.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="200"/>'
+    }""")
+    page.wait_for_function("document.querySelector('#ot-history img').naturalHeight === 200")
+    at_end()
+    history.evaluate("n => n.scrollTop = 400")
+    latest = page.locator("#ot-latest")
+    urgent.update(messages=[{"id": 34, "role": "mikael", "content": "Recebi o recado."}])
+    expect(history).to_contain_text("Recebi o recado.")
+    assert history.evaluate("n => n.scrollTop === 400")
+    expect(latest).to_have_accessible_name("Ir para a mensagem mais recente" if mobile else "Go to the latest message")
+    expect(latest).to_be_visible()
+    shot("reading")
+    if mobile:
+        latest.tap()
+    else:
+        latest.press("Enter")
+    at_end()
+    expect(latest).to_be_hidden()
+    history.evaluate("n => n.scrollTop = 400")
+    expect(latest).to_be_visible()
+    history.evaluate("n => n.scrollTop = n.scrollHeight")
+    expect(latest).to_be_hidden()
+    urgent.update(active_agent="leak", messages=[{"id": 35, "role": "muza", "kind": "comando", "content": "@leak"}])
     expect(stage).to_have_attribute("data-agent", "leak")
     page.wait_for_timeout(1100)
     expect(waves.locator(".ot-line-muza")).to_be_hidden()
+    at_end()
     shot("leak")
     urgent.update(active=False, status="closed", messages=[])
     expect(stage).to_have_attribute("data-state", "done")
@@ -149,6 +196,15 @@ def check(browser, width, height, lang):
     shot("light")
     page.locator("#ot-reset").click()
     expect(page.locator("#ot-history")).to_be_empty()
+    page.locator("#ot-token-btn").click()
+    page.locator("#ot-token-input").fill("ABCD-EFGH")
+    with page.expect_request("**/api/ai"):
+        page.locator("#ot-token-send").click()
+    posts.pop().fulfill(json={"active": True, "active_agent": "muza", "messages": [
+        {"id": i, "role": "visitor" if i % 2 else "muza", "content": f"Retomada {i}"} for i in range(1, 41)
+    ]})
+    expect(history).to_contain_text("Retomada 40")
+    at_end()
     assert not posts and not errors, errors
     page.close()
     print(f"OK {width}x{height} {lang}", flush=True)

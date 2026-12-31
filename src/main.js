@@ -77,6 +77,7 @@ const I18N = {
     chatAria: 'Conversa',
     muzaInputAria: 'Mensagem para a Muza',
     listening: 'Ouvindo',
+    latest: 'Ir para a mensagem mais recente',
     closed: 'Conversa encerrada',
     reset: 'Reiniciar conversa',
     inputPlaceholder: 'Escreva sua mensagem',
@@ -124,6 +125,7 @@ const I18N = {
     chatAria: 'Conversation',
     muzaInputAria: 'Message to Muza',
     listening: 'Listening',
+    latest: 'Go to the latest message',
     closed: 'Conversation closed',
     reset: 'Restart conversation',
     inputPlaceholder: 'Type your message',
@@ -3339,6 +3341,7 @@ function chatPageHTML() {
           </div>
           <p class="ot-sr" id="ot-status" role="status"></p>
           <div class="ot-dock">
+            <button type="button" id="ot-latest" data-agent="leak" aria-controls="ot-messages" aria-label="${esc(t('latest'))}" title="${esc(t('latest'))}" hidden>${icon('up')}</button>
             <form class="ot-composer" id="ot-form" data-agent="leak">
               <div class="ot-composer-line">
                 <textarea id="ot-input" rows="1" maxlength="800" placeholder="${esc(t('inputPlaceholder'))}" aria-label="${esc(t('inputAria'))}"></textarea>

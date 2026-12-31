@@ -49,14 +49,13 @@ export function mountChat(page, t) {
   const endPulse = () => impulse.classList.remove('sending')
   impulse.addEventListener('animationend', endPulse)
   impulse.addEventListener('animationcancel', endPulse)
-  let following = true
-  let lastTop = 0
 
   function update({ agent, motion, label }) {
     const line = waves.querySelector(`.ot-line-${agent}`)
     if (stage.dataset.agent !== agent) {
       stage.dataset.agent = agent
       if (composer) composer.dataset.agent = agent
+      if (latest) latest.dataset.agent = agent
       pulseLine(line, .5)
     }
     if (stage.dataset.state !== motion) {
@@ -88,23 +87,63 @@ export function mountChat(page, t) {
   viewport?.addEventListener('resize', fit)
   viewport?.addEventListener('scroll', fit)
 
+  const latest = page.querySelector('#ot-latest')
+  const nearEnd = 144
+  let following = true
+  let lastTop = 0
+  let frame = 0
+  let instant = false
+
+  // Só um deslocamento do leitor interrompe o acompanhamento. Uma resposta
+  // maior que o painel também aumenta a distância ao fim, sem mover o leitor.
+  function track() {
+    const top = Math.max(0, list.scrollTop)
+    if (top === lastTop || instant) return
+    const remaining = list.scrollHeight - list.clientHeight - top
+    if (top < lastTop || remaining <= nearEnd) following = remaining <= nearEnd
+    lastTop = top
+    latest.hidden = following
+  }
+
+  function scrollFrame() {
+    frame = 0
+    track()
+    if (!following) return
+    const bottom = Math.max(0, list.scrollHeight - list.clientHeight)
+    const distance = bottom - list.scrollTop
+    // Um único movimento converge para o destino atualizado a cada quadro,
+    // sem reiniciar uma animação nativa a cada trecho de texto.
+    const snap = instant || reduced.matches || distance <= 8
+    instant = false
+    list.scrollTop = snap ? bottom : list.scrollTop + distance * .32
+    lastTop = list.scrollTop
+    if (!snap) frame = requestAnimationFrame(scrollFrame)
+  }
+
   function follow(force = false) {
     if (!list) return
-    // Um trecho pode chegar antes do evento scroll do mesmo quadro.
-    if (list.scrollTop < lastTop) track()
-    if (force) following = true
-    if (!following) return
-    list.scrollTop = list.scrollHeight
-    lastTop = list.scrollTop
+    if (force) {
+      instant = true
+      following = true
+      latest.hidden = true
+    }
+    if (following && !frame) frame = requestAnimationFrame(scrollFrame)
   }
-  function track() {
-    lastTop = list.scrollTop
-    following = list.scrollHeight - lastTop - list.clientHeight < 48
+
+  function jump() {
+    following = true
+    latest.hidden = true
+    list.focus({ preventScroll: true })
+    follow()
   }
+
   const resize = new ResizeObserver(() => follow())
   if (list) {
+    latest.addEventListener('click', jump)
     list.addEventListener('scroll', track)
     resize.observe(list)
+    resize.observe(page.querySelector('#ot-history'))
+    resize.observe(page.querySelector('#ot-agent-note'))
   }
 
   return {
@@ -114,6 +153,8 @@ export function mountChat(page, t) {
     },
     destroy() {
       resize.disconnect()
+      cancelAnimationFrame(frame)
+      latest?.removeEventListener('click', jump)
       impulse.removeEventListener('animationend', endPulse)
       impulse.removeEventListener('animationcancel', endPulse)
       waves.onpointerdown = waves.onpointermove = waves.onmousedown = null
