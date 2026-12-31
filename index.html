@@ -27,6 +27,7 @@
         --bg-0: #000000;
         --text: #f2f2f2;
         --emerald-rgb: 52, 211, 153;
+        --amber-rgb: 251, 191, 36;
         --emerald: rgb(var(--emerald-rgb));
         --faint: #808080;
         --boot-glow: 0.6;
@@ -35,6 +36,7 @@
         --bg-0: #f8f6ef;
         --text: #192923;
         --emerald-rgb: 0, 101, 74;
+        --amber-rgb: 137, 73, 0;
         --faint: #56625b;
         --boot-glow: 0.32;
       }
@@ -70,28 +72,37 @@
       .boot-line {
         width: min(88vw, 28rem);
         height: auto;
-        color: var(--emerald);
         fill: none;
-        stroke: currentColor;
+        stroke-width: 1.55;
         stroke-linecap: round;
-        -webkit-mask-image: linear-gradient(90deg, transparent, #000 28% 72%, transparent);
-        mask-image: linear-gradient(90deg, transparent, #000 28% 72%, transparent);
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 23% 77%, transparent);
+        mask-image: linear-gradient(90deg, transparent, #000 23% 77%, transparent);
+      }
+      .boot-leak {
+        --ink-rgb: var(--emerald-rgb);
+        --lift: -15px;
+        --drift: 16px;
+      }
+      .boot-muza {
+        --ink-rgb: var(--amber-rgb);
+        --lift: 15px;
+        --drift: -16px;
       }
       .boot-line g {
+        color: rgb(var(--ink-rgb));
+        stroke: currentColor;
         transform-origin: center;
-        filter: drop-shadow(0 0 5px rgba(var(--emerald-rgb), var(--boot-glow)));
+        filter: drop-shadow(0 0 5px rgba(var(--ink-rgb), var(--boot-glow)));
       }
       .boot-line path {
-        stroke-width: 1.65;
         vector-effect: non-scaling-stroke;
       }
       .boot-line use {
-        stroke: color-mix(in srgb, var(--emerald) 24%, var(--text));
+        stroke: color-mix(in srgb, currentColor 24%, var(--text));
         stroke-width: 4;
-        /* Um único ponto de luz percorre os 100 passos da própria curva. */
         stroke-dasharray: 0 100;
-        stroke-dashoffset: -48;
-        filter: drop-shadow(0 0 4px var(--emerald));
+        stroke-dashoffset: -38;
+        filter: drop-shadow(0 0 4px currentColor);
       }
       .boot-note {
         margin: 0;
@@ -101,16 +112,22 @@
         line-height: 1.5;
       }
       @media (prefers-reduced-motion: no-preference) {
-        .boot-line g { animation: bootWave 5.6s ease-in-out infinite; }
-        .boot-line use { animation: bootLight 3.8s linear -1.25s infinite; }
+        /* A Muza responde depois do Leak. As luzes se encontram no cruzamento das curvas. */
+        .boot-line g { animation: bootWave 3.6s ease-in-out -1.5s infinite; }
+        .boot-line .boot-muza { animation-delay: -1.1s; }
+        .boot-line use { animation: bootLight 3.6s linear -1.55s infinite; }
+        .boot-muza use { animation-delay: -0.9s; }
       }
       @keyframes bootWave {
-        30% { transform: translateX(5%) scale(1.08, 0.64); }
-        65% { transform: translateX(-4%) scale(0.94, 1.06); }
-        85% { transform: translateX(-2%) scale(1, 0.8); }
+        0%, 100% { transform: translateY(var(--lift)) scaleY(0.36); }
+        32% { transform: translateX(calc(-1 * var(--drift))) scaleY(0.86); }
+        55% { transform: translateX(0) scaleY(1.06); }
+        76% { transform: translateX(var(--drift)) scaleY(0.72); }
       }
       @keyframes bootLight {
         from { stroke-dashoffset: 0; }
+        32%, 68% { stroke-width: 3.5; }
+        50% { stroke-width: 5.5; }
         to { stroke-dashoffset: -100; }
       }
       @media (prefers-reduced-motion: reduce) {
@@ -134,9 +151,13 @@
       <div class="boot" role="status">
         <p class="boot-mark"><b>$</b> LEAK</p>
         <svg class="boot-line" aria-hidden="true" viewBox="0 0 360 88">
-          <g>
-            <path id="boot-wave" pathLength="100" d="M-36 44 C36 44 46 36 76 36 S113 58 133 58 S162 17 185 17 S218 63 240 63 S275 39 298 39 S333 44 396 44"/>
-            <use href="#boot-wave"/>
+          <g class="boot-leak">
+            <path id="boot-leak" pathLength="100" d="M-24 44 C20 44 38 34 64 34 S94 63 119 63 S152 16 179 16 S219 62 246 62 S281 37 306 37 S348 44 384 44"/>
+            <use href="#boot-leak"/>
+          </g>
+          <g class="boot-muza">
+            <path id="boot-muza" pathLength="100" d="M384 44 C344 44 326 55 299 55 S267 21 239 21 S201 68 172 68 S138 28 111 28 S78 51 53 51 S16 44 -24 44"/>
+            <use href="#boot-muza"/>
           </g>
         </svg>
         <p class="boot-note">acordando o leak…</p>
