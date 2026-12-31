@@ -6,23 +6,10 @@ import {
   CMD_MUZA, cleanConversationId, cleanUrgentToken, getUrgentHourlyLimit, ipHashFrom,
   newUrgentToken, urgentMuzaPending,
 } from './urgent.js'
-import { greeting, callEvent, sampleRate, maxSeconds } from '../../shared/voice.js'
+import { inspectAudio } from './audio.js'
+import { greeting, callEvent } from '../../shared/voice.js'
 
-const maxBytes = 44 + 2 * sampleRate * maxSeconds
-
-// Only accept mono, uncompressed PCM. The number of samples bounds actual duration.
-export function readWav(audio) {
-  if (typeof audio !== 'string' || audio.length > 4 * Math.ceil(maxBytes / 3) ||
-      !/^[A-Za-z0-9+/]+={0,2}$/.test(audio)) return null
-  const b = Buffer.from(audio, 'base64')
-  if (b.length < 44 + sampleRate / 2 || b.length > maxBytes || b.length % 2 ||
-      b.toString('latin1', 0, 4) !== 'RIFF' || b.readUInt32LE(4) !== b.length - 8 ||
-      b.toString('latin1', 8, 16) !== 'WAVEfmt ' || b.readUInt32LE(16) !== 16 ||
-      b.readUInt16LE(20) !== 1 || b.readUInt16LE(22) !== 1 || b.readUInt32LE(24) !== sampleRate ||
-      b.readUInt32LE(28) !== sampleRate * 2 || b.readUInt16LE(32) !== 2 || b.readUInt16LE(34) !== 16 ||
-      b.toString('latin1', 36, 40) !== 'data' || b.readUInt32LE(40) !== b.length - 44) return null
-  return b
-}
+export { readWav, readAudio, inspectAudio, audioFormats } from './audio.js'
 
 function proof(key, conversation, token, lang, expires) {
   return createHmac('sha256', key).update(JSON.stringify(['voice-v1', conversation, token, lang, expires])).digest()
@@ -99,7 +86,9 @@ async function connect(sql, req, conversation, token, lang, context) {
 }
 
 export async function voiceRequest(req, res, body, lang, context, visitorLimit) {
-  const fail = status => json(res, status, { error: lang === 'en' ? 'Voice unavailable.' : 'Voz indisponível.' })
+  const fail = (status, code = 'voice') => json(res, status, {
+    error: lang === 'en' ? 'Voice unavailable.' : 'Voz indisponível.', code,
+  })
   const conversation = cleanConversationId(body.conversation_id)
   const token = cleanUrgentToken(body.urgent_token)
   const host = req.headers.host
@@ -118,17 +107,21 @@ export async function voiceRequest(req, res, body, lang, context, visitorLimit) 
       if (body.voice !== 'transcribe' || !token || !Number.isSafeInteger(expires) || expires <= Date.now() ||
           typeof signature !== 'string' || !/^[a-f0-9]{64}$/.test(signature) ||
           !timingSafeEqual(Buffer.from(signature, 'hex'), proof(key, conversation, token, lang, expires))) return fail(403)
-      audio = body.mime === 'audio/wav' && readWav(body.audio)
-      if (!audio) return fail(400)
+      // Accept the real containers browsers record (WebM/Opus, MP4/AAC, Ogg/Opus, WAV).
+      // The container is detected from the bytes; size and duration are bounded.
+      audio = inspectAudio(body.audio, body.duration, body.mime)
+      if (!audio.ok) {
+        return fail(audio.code === 'size' ? 413 : audio.code === 'duration' ? 422 : 400, audio.code)
+      }
     }
     await ensureSchema()
     const sql = db()
     const chat = await getChatState(sql, lang)
     if (!chat.enabled) return json(res, 423, { paused: true, error: chat.message, reason: chat.reason })
-    if (!await allow(sql, 'voice:' + body.voice + ':' + ipHashFrom(req), start ? 5 : 12)) return fail(429)
+    if (!await allow(sql, 'voice:' + body.voice + ':' + ipHashFrom(req), start ? 5 : 12)) return fail(429, 'limited')
     if (start) {
       const call = await connect(sql, req, conversation, token, lang, context)
-      if (!call) return fail(429)
+      if (!call) return fail(429, 'limited')
       const expires = Date.now() + 60 * 60 * 1000
       const session = key && call.token ? { expires, signature: proof(key, conversation, call.token, lang, expires).toString('hex') } : null
       return json(res, 200, { ...call, session })
@@ -138,21 +131,30 @@ export async function voiceRequest(req, res, body, lang, context, visitorLimit) 
     const [thread] = await sql`SELECT id, (SELECT count(*) FROM public.nb_visitor_hits
       WHERE ip_hash = ${ipHashFrom(req)} AND created_at > now() - interval '10 minutes') AS sent
       FROM public.nb_urgent_threads WHERE token = ${token} AND status = 'open'`
-    if (!thread) return fail(403)
-    if (Number(thread.sent) >= visitorLimit) return fail(429)
-    if (!await allow(sql, 'voice:thread:' + thread.id, 10)) return fail(429)
+    if (!thread) return fail(403, 'thread')
+    if (Number(thread.sent) >= visitorLimit) return fail(429, 'limited')
+    if (!await allow(sql, 'voice:thread:' + thread.id, 10)) return fail(429, 'limited')
     const form = new FormData()
     form.set('model', 'whisper-large-v3-turbo')
     form.set('language', lang)
     form.set('response_format', 'verbose_json')
-    form.set('file', new Blob([audio], { type: 'audio/wav' }), 'turn.wav')
+    // The audio lives only in this request. Nothing is saved after transcription.
+    form.set('file', new Blob([audio.buffer], { type: audio.mime }), `turn.${audio.ext}`)
     const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
       method: 'POST', headers: { authorization: 'Bearer ' + key }, body: form, signal: AbortSignal.timeout(11000),
     })
-    if (!response.ok) return fail(response.status === 429 ? 429 : 502)
+    if (!response.ok) {
+      if (response.status === 429) return fail(429, 'limited')
+      if ([400, 413, 422].includes(response.status)) return fail(422, 'rejected')
+      return fail(502, 'groq')
+    }
     const result = await response.json()
     const text = result.text?.trim()
-    if (!text || text.length > 800 || result.segments?.every(segment => segment.no_speech_prob > .7)) return fail(422)
+    const segments = Array.isArray(result.segments) ? result.segments : []
+    if (!text || text.length > 800 ||
+        (segments.length > 0 && segments.every(segment => Number(segment.no_speech_prob) > 0.7))) {
+      return fail(422, 'speech')
+    }
     return json(res, 200, { text })
   } catch {
     return fail(503)

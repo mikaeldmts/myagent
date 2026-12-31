@@ -6,3 +6,19 @@ export const greeting = {
 export const callEvent = { pt: 'Chamada de voz', en: 'Voice call' }
 export const sampleRate = 16000
 export const maxSeconds = 24
+// Real phone recordings are uploaded in the browser's native container.
+export const audioLimits = {
+  maxBytes: 2500000,
+  minSeconds: 0.25,
+  maxSeconds: maxSeconds + 2,
+}
+
+// Normalizes the MIME type of a MediaRecorder blob to the base type we upload.
+export function audioMime(type) {
+  const raw = String(type || '').toLowerCase()
+  if (/mp4|m4a|aac/.test(raw)) return 'audio/mp4'
+  if (/webm/.test(raw)) return 'audio/webm'
+  if (/ogg|opus/.test(raw)) return 'audio/ogg'
+  if (/wav|wave/.test(raw)) return 'audio/wav'
+  return ''
+}

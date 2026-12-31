@@ -1,7 +1,7 @@
 import { callApi } from './api.js'
-import { narrator, tones, encodeTurn, holdMusic, isMuzaMessage } from './call-audio.js'
+import { narrator, tones, holdMusic, isMuzaMessage } from './call-audio.js'
 import { microphone } from './call-mic.js'
-import { greeting, callEvent } from '../shared/voice.js'
+import { greeting, callEvent, audioMime } from '../shared/voice.js'
 import './voice-call.css'
 
 const copy = {
@@ -9,13 +9,19 @@ const copy = {
     call: 'Ligar para o Leak', privacy: 'Sua fala será transcrita pela Groq e enviada ao chat. O site não guarda o áudio.',
     ring: 'Chamando', connect: 'Conectando', welcome: 'Leak atendeu', calling: 'Chamando a Muza',
     waiting: 'Aguardando a Muza', mikael: 'Aguardando o Mikael', joined: 'Muza entrou na chamada',
-    listen: 'Ouvindo', talking: 'Falando', working: 'Processando', transcribe: 'Transcrevendo',
+    listen: 'Ouvindo', hearing: 'Captando sua voz', talking: 'Falando', working: 'Processando',
+    transcribe: 'Transcrevendo', sent: 'Enviado',
     mic: 'Silenciar microfone', unmute: 'Ativar microfone', muted: 'Microfone desligado',
     sound: 'Desligar som da chamada', audio: 'Ativar som da chamada', cc: 'Legendas', type: 'Digitar no chat',
     back: 'Voltar à voz', end: 'Encerrar chamada', ending: 'Encerrando', ended: 'Chamada encerrada',
     cut: 'Interromper', speak: 'Falar agora', retry: 'Tentar de novo', resume: 'Retomar chamada',
     hold: 'Já chamei a Muza. Como as chamadas são novidade, ela pode levar um pouco para atender.',
     denied: 'Microfone indisponível. Confira a permissão ou digite no chat.',
+    busyMic: 'Microfone ocupado por outro app. Feche o outro app e tente de novo, ou digite no chat.',
+    noDevice: 'Nenhum microfone encontrado. Conecte um microfone ou digite no chat.',
+    audioLost: 'Áudio interrompido. Toque em Tentar de novo ou digite no chat.',
+    noVoice: 'Não ouvi sua voz. Tente falar de novo ou digite no chat.',
+    quiet: 'Não estou ouvindo. Fale mais perto do microfone ou digite no chat.',
     failed: 'Não consegui transcrever. Tente falar de novo ou digite no chat.',
     offline: 'Chamada indisponível. Tente mais tarde ou continue por texto.',
     limited: 'Limite de falas atingido. Aguarde alguns minutos antes de tentar de novo.',
@@ -27,13 +33,19 @@ const copy = {
     call: 'Call Leak', privacy: 'Groq will transcribe your speech and send the text to chat. This site does not store audio.',
     ring: 'Ringing', connect: 'Connecting', welcome: 'Leak picked up', calling: 'Calling Muza',
     waiting: 'Waiting for Muza', mikael: 'Waiting for Mikael', joined: 'Muza joined the call',
-    listen: 'Listening', talking: 'Speaking', working: 'Processing', transcribe: 'Transcribing',
+    listen: 'Listening', hearing: 'Hearing you', talking: 'Speaking', working: 'Processing',
+    transcribe: 'Transcribing', sent: 'Sent',
     mic: 'Mute microphone', unmute: 'Enable microphone', muted: 'Microphone off',
     sound: 'Turn off call sound', audio: 'Enable call sound', cc: 'Captions', type: 'Type in chat',
     back: 'Return to voice', end: 'End call', ending: 'Ending call', ended: 'Call ended',
     cut: 'Interrupt', speak: 'Speak now', retry: 'Try again', resume: 'Resume call',
     hold: 'I’ve called Muza. Voice calls are new, so she may take a little longer to pick up.',
     denied: 'Microphone unavailable. Check permission or type in chat.',
+    busyMic: 'Microphone is in use by another app. Close it and try again, or type in chat.',
+    noDevice: 'No microphone found. Connect a microphone or type in chat.',
+    audioLost: 'Audio interrupted. Tap Try again or type in chat.',
+    noVoice: 'I didn’t hear your voice. Try speaking again or type in chat.',
+    quiet: 'I can’t hear you. Speak closer to the microphone or type in chat.',
     failed: 'Couldn’t transcribe. Try speaking again or type in chat.',
     offline: 'Call unavailable. Try later or continue by text.',
     limited: 'Voice limit reached. Wait a few minutes before trying again.',
@@ -75,6 +87,40 @@ export function callPanel(lang) {
   </div><div class="vc-ended" role="status"></div>`
 }
 
+function micErrorKind(err) {
+  const name = String(err?.name || '')
+  if (/NotReadable|TrackStart|Abort/i.test(name)) return 'busyMic'
+  if (/NotFound|DevicesNotFound/i.test(name)) return 'noDevice'
+  return 'denied'
+}
+
+function blobBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = String(reader.result || '')
+      const comma = result.indexOf(',')
+      resolve(comma >= 0 ? result.slice(comma + 1) : result)
+    }
+    reader.onerror = () => reject(Error('read'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+async function sniffMime(blob) {
+  const known = audioMime(blob.type)
+  if (known) return known
+  try {
+    const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer())
+    const text = String.fromCharCode(...head)
+    if (text.startsWith('RIFF') && text.slice(8, 12) === 'WAVE') return 'audio/wav'
+    if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return 'audio/webm'
+    if (text.startsWith('OggS')) return 'audio/ogg'
+    if (text.slice(4, 8) === 'ftyp') return 'audio/mp4'
+  } catch { /* fall through */ }
+  return ''
+}
+
 export function bindCall(page, { lang, state, send, sessionInfo, stage, restore }) {
   const ui = copy[lang]
   const panel = page.querySelector('.vc-panel')
@@ -106,10 +152,13 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     c.request?.abort()
     clearInterval(c.tick)
     clearTimeout(c.timer)
+    clearTimeout(c.sentTimer)
+    clearTimeout(c.reopenTimer)
     c.mic?.close()
     c.voice.destroy()
     c.tones.stop()
     panel.dataset.music = 'off'
+    panel.dataset.mic = 'off'
     document.removeEventListener('visibilitychange', visibility)
     window.removeEventListener('pagehide', hide)
     panel.hidden = true
@@ -141,6 +190,8 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     c.paused = true
     c.voice.stop()
     c.queue.length = 0
+    c.pendingTurn = null
+    c.pendingText = ''
     c.request?.abort()
     releaseMic(c)
     c.ctx?.suspend().catch(() => {})
@@ -148,10 +199,15 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
   }
 
   function releaseMic(c) {
-    c.micVersion++
-    c.mic?.close()
+    const mic = c.mic
     c.mic = null
+    c.micVersion++
+    clearTimeout(c.reopenTimer)
     c.pending = false
+    c.activity = ''
+    c.quiet = false
+    c.pendingTurn = null
+    mic?.close()
   }
 
   function micError(c, reason) {
@@ -161,63 +217,165 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     render(c)
   }
 
+  function micFail(c, kind) {
+    if (c !== call) return
+    if (kind === 'ended' || kind === 'context' || kind === 'recorder') {
+      // Route change, headphone unplug or iOS audio interruption: reopen the mic.
+      c.reopenCount = (c.reopenCount || 0) + 1
+      const canRetry = c.reopenCount <= 2 && c.mic && c.muted !== true && !c.paused && !c.text && Boolean(c.session)
+      releaseMic(c)
+      if (canRetry) {
+        c.error = ''
+        render(c)
+        c.reopenTimer = setTimeout(() => {
+          if (call === c && !c.paused && !c.text && !c.muted) {
+            c.ctx?.resume().catch(() => {})
+            openMic(c)
+          }
+        }, 300)
+        return
+      }
+      micError(c, 'audioLost')
+      return
+    }
+    micError(c, kind === 'empty' ? 'noVoice' : kind)
+  }
+
   async function openMic(c) {
     if (c.pending || c.mic || c !== call || c.paused || c.text || (c.ready && !c.session)) return
     const version = ++c.micVersion
     c.pending = true
     c.error = ''
+    c.quiet = false
+    c.activity = ''
     render(c)
     let stream
     try {
-      if (!c.ctx || !window.MediaRecorder || !navigator.mediaDevices?.getUserMedia || !window.OfflineAudioContext) throw Error()
-      stream = await navigator.mediaDevices.getUserMedia({ audio: {
-        echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1,
-      } })
+      if (!c.ctx || !window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) {
+        throw Object.assign(Error(), { name: 'NotSupportedError' })
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: {
+          echoCancellation: { ideal: true }, noiseSuppression: { ideal: true },
+          autoGainControl: { ideal: true }, channelCount: { ideal: 1 },
+        } })
+      } catch (err) {
+        if (err?.name === 'OverconstrainedError' || err?.name === 'TypeError') {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+        } else throw err
+      }
       if (call !== c || version !== c.micVersion) {
         stream.getTracks().forEach(t => t.stop())
         return
       }
       c.pending = false
+      c.lastMicAt = Date.now()
       c.mic = microphone(c.ctx, stream, {
-        onError: () => micError(c, 'denied'),
+        onError: kind => micFail(c, kind),
         onInterrupt: () => interrupt(c),
         onLevel: value => { if (call === c) stage.level(value) },
-        onTurn: blob => transcribe(c, blob),
+        onTurn: (blob, seconds) => receiveTurn(c, blob, seconds),
+        onState: value => {
+          if (call !== c) return
+          c.quiet = value === 'quiet'
+          if (value === 'hearing') c.reopenCount = 0
+          if (c.activity !== value) {
+            c.activity = value
+            render(c)
+          }
+        },
       })
       render(c)
-    } catch {
+    } catch (err) {
       stream?.getTracks().forEach(t => t.stop())
-      if (version === c.micVersion) micError(c, 'denied')
+      if (call === c && version === c.micVersion) {
+        c.pending = false
+        micError(c, micErrorKind(err))
+      }
     }
   }
 
-  async function transcribe(c, blob) {
-    if (c !== call || c.paused || !c.mic || c.request || state.chatBusy) return
-    const version = c.micVersion
+  function receiveTurn(c, blob, seconds) {
+    if (c !== call || c.paused || c.text) return
+    c.activity = ''
+    c.quiet = false
+    if (!blob || blob.size < 400 || !(seconds >= 0.2)) {
+      micError(c, 'noVoice')
+      return
+    }
+    c.reopenCount = 0
+    c.pendingTurn = { blob, seconds }
+    startTurn(c)
+  }
+
+  function startTurn(c) {
+    if (c !== call || c.request || state.chatBusy || !c.pendingTurn) return
+    if (c.paused || c.text) return
+    if (!c.session) { c.pendingTurn = null; return }
+    const turn = c.pendingTurn
+    c.pendingTurn = null
+    transcribe(c, turn.blob, turn.seconds)
+  }
+
+  async function deliver(c, text) {
+    if (c !== call || c.paused || c.text) return false
+    if (state.chatBusy) {
+      c.pendingText = text
+      render(c)
+      return false
+    }
+    const sent = await send(text, 'turn')
+    if (sent && c === call && !c.paused) {
+      c.sentUntil = Date.now() + 1200
+      clearTimeout(c.sentTimer)
+      c.sentTimer = setTimeout(() => { if (call === c) render(c) }, 1250)
+    }
+    return Boolean(sent)
+  }
+
+  async function transcribe(c, blob, seconds) {
+    if (c !== call || c.paused || c.request || state.chatBusy) return
     const request = new AbortController()
+    c.turnCancelled = false
     c.request = request
     c.speakNow = false
+    c.error = ''
+    c.activity = ''
     render(c)
-    const timeout = setTimeout(() => request.abort(), 17000)
+    const timeout = setTimeout(() => request.abort(), 20000)
     try {
-      const audio = await encodeTurn(c.ctx, blob)
+      const mime = await sniffMime(blob)
+      if (request.signal.aborted) throw Error()
+      const audio = await blobBase64(blob)
       if (request.signal.aborted) throw Error()
       const data = await callApi('/api/ai', '', {
         method: 'POST', signal: request.signal,
-        body: JSON.stringify({ visitor: true, voice: 'transcribe', lang, ...sessionInfo(), session: c.session, mime: 'audio/wav', audio }),
+        body: JSON.stringify({
+          visitor: true, voice: 'transcribe', lang, ...sessionInfo(), session: c.session,
+          mime, duration: Math.round(seconds * 100) / 100, audio,
+        }),
       })
       if (!data.text || request.signal.aborted) throw Error()
       clearTimeout(timeout)
-      if (c === call && !c.paused && c.mic) await send(data.text, 'turn')
+      if (c === call && !c.paused && !c.text) await deliver(c, data.text)
     } catch (err) {
-      if (c === call && !c.paused && c.mic && version === c.micVersion) {
-        if (err.status === 403) c.session = null
-        micError(c, !c.session ? 'noMic' : err.status === 429 ? 'limited' : 'failed')
+      const cancelled = request.signal.aborted && c.turnCancelled
+      if (!cancelled && c === call && !c.paused && !c.text) {
+        if (err?.status === 403) c.session = null
+        const code = err?.data?.code
+        const reason = err?.status === 403 && !c.session ? 'noMic'
+          : err?.status === 429 ? 'limited'
+            : err?.status === 403 ? 'noMic'
+              : ['speech', 'audio', 'rejected'].includes(code) ? 'noVoice' : 'failed'
+        micError(c, reason)
       }
     } finally {
       clearTimeout(timeout)
-      c.request = null
-      if (c === call) render(c)
+      if (c.request === request) c.request = null
+      if (c === call) {
+        render(c)
+        startTurn(c)
+      }
     }
   }
 
@@ -279,6 +437,12 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     }
     if (state.chatError && c.ready && state.chatError !== c.chatError) micError(c, 'offline')
     c.chatError = state.chatError
+    if (c.pendingText && !state.chatBusy && !c.request && !c.paused && !c.text) {
+      const text = c.pendingText
+      c.pendingText = ''
+      deliver(c, text)
+    }
+    if (c.pendingTurn && !state.chatBusy && !c.request) startTurn(c)
     if (c.closed && ((!c.speaker && !c.queue.length) || c.paused)) return finish()
     if (c.queue.length) drain(c)
     render(c)
@@ -289,6 +453,8 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     const active = state.urgentActive && state.urgentAgent === 'muza' ? 'muza' : 'leak'
     const waiting = state.urgentActive && (state.urgentMuzaPending || state.urgentNeedsMikael)
     const agent = c.ready ? c.speaker || active : 'leak'
+    const listening = Boolean(c.ready && c.mic && !c.paused && !c.text && !c.speaker && !c.request && !state.chatBusy)
+    const micMode = c.speaker && c.sound ? 'output' : listening ? 'input' : 'off'
     let phase = c.phase
     let motion = 'waiting'
     let option = ''
@@ -304,9 +470,14 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     } else if (state.chatBusy || c.request || state.urgentBusy) {
       phase = c.request && !state.chatBusy ? 'transcribe' : 'working'
       motion = 'thinking'
+    } else if (listening && c.activity === 'hearing') {
+      phase = 'hearing'
+      motion = 'idle'
+    } else if (c.sentUntil > Date.now()) {
+      phase = 'sent'
+      motion = 'idle'
     } else if (waiting && !c.speakNow) {
       phase = state.urgentNeedsMikael ? 'mikael' : 'waiting'
-      option = c.mic ? 'speak' : ''
     } else {
       phase = c.text ? 'text' : c.mic ? 'listen' : c.pending ? 'pending' : 'muted'
       motion = 'idle'
@@ -319,18 +490,21 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
       c.tones.play(music ? 'hold' : '')
     }
     panel.dataset.music = music ? 'on' : 'off'
+    panel.dataset.mic = c.mic ? micMode : 'off'
     if (!hold) c.holdSince = 0
     else if (!c.holdSince) c.holdSince = Date.now()
     const remind = phase === 'waiting' && (Date.now() - c.holdSince) % 45000 > 35000
     const message = (c.phase === 'ring' && 'privacy') || (!c.text && c.error) ||
+      (!c.text && !c.error && c.quiet && 'quiet') ||
       (c.sound && (c.blocked || c.voiceBlocked) && 'blocked') || (!c.ready && 'privacy') ||
       (remind && 'hold') || (c.joinedUntil > Date.now() && 'joined')
     const info = ui[message] || ''
     if (hint.textContent !== info) hint.textContent = info
     panel.dataset.agent = agent
     panel.dataset.phase = phase
+    panel.dataset.activity = c.activity || ''
     stage.update({ agent, motion, text: ui[phase] })
-    c.mic?.set(phase === 'listen' ? 'input' : phase === 'talking' && c.sound ? 'output' : 'off')
+    c.mic?.set(micMode)
     enable('mic', Boolean(c.mic || c.pending), c.mic || c.pending ? 'mic' : 'unmute')
     enable('sound', c.sound, c.sound ? 'sound' : 'audio')
     enable('cc', c.captions, 'cc')
@@ -417,13 +591,28 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
   function toggleMic(c) {
     if (c.mic || c.pending) {
       c.muted = true
-      c.request?.abort()
+      if (c.request) {
+        c.turnCancelled = true
+        c.request.abort()
+      }
       releaseMic(c)
     } else {
       c.muted = false
+      c.error = ''
       c.ctx?.resume().catch(() => {})
       openMic(c)
     }
+  }
+
+  function retry(c) {
+    c.error = ''
+    c.activity = ''
+    c.quiet = false
+    if (c.mic || c.pending) releaseMic(c)
+    c.muted = false
+    c.ctx?.resume().catch(() => {})
+    openMic(c)
+    render(c)
   }
 
   function click(event) {
@@ -439,7 +628,8 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
       c.ctx?.resume().catch(() => {})
       if (!c.muted && !c.text) openMic(c)
       drain(c)
-    } else if (option === 'retry' || key === 'mic') toggleMic(c)
+    } else if (option === 'retry') retry(c)
+    else if (key === 'mic') toggleMic(c)
     else if (key === 'cc') c.captions = !c.captions
     else if (key === 'sound') {
       c.sound = !c.sound
@@ -459,6 +649,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
       page.classList.toggle('vc-text', c.text)
       form.hidden = !c.text
       if (c.text) {
+        c.pendingTurn = null
         c.request?.abort()
         releaseMic(c)
         input.focus({ preventScroll: true })

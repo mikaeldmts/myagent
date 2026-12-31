@@ -1,5 +1,6 @@
 """Run against npm run preview. Chromium records a synthetic microphone through the
 real Web Audio and MediaRecorder stack. Only the remote API and OS voices are mocked.
+A second run simulates Safari's MP4 MediaRecorder container with a real fixture.
 """
 import base64
 import os
@@ -28,6 +29,7 @@ window.voices = []
 window.primeCalls = 0
 window.primeActivation = null
 window.failOnce = null
+window.micError = null
 const synth = new EventTarget()
 synth.paused = false
 synth.speaking = false
@@ -64,7 +66,8 @@ synth.resume = () => { synth.paused = false }
 Object.defineProperty(window, 'speechSynthesis', {value:synth})
 window.SpeechSynthesisUtterance = class { constructor(text) { this.text=text } }
 navigator.mediaDevices.getUserMedia = async () => {
-  if(window.denied) throw new DOMException('denied','NotAllowedError')
+  if (window.denied) throw new DOMException('denied','NotAllowedError')
+  if (window.micError) throw new DOMException('busy', window.micError)
   const ctx = window.testCtx ||= new AudioContext()
   const dest = ctx.createMediaStreamDestination()
   const track = dest.stream.getAudioTracks()[0]
@@ -81,13 +84,27 @@ navigator.mediaDevices.getUserMedia = async () => {
 """
 
 
+def observe_phases(page):
+    page.evaluate("""() => {
+        window.phases = []
+        const panel = document.querySelector('.vc-panel')
+        const note = () => {
+            const p = panel.dataset.phase
+            if (p && window.phases.at(-1) !== p) window.phases.push(p)
+        }
+        note()
+        new MutationObserver(note).observe(panel, {attributes: true, attributeFilter: ['data-phase']})
+    }""")
+
+
 def check(browser, mobile):
     lang = "pt" if mobile else "en"
     page = browser.new_page(viewport={"width": 390 if mobile else 1366, "height": 844 if mobile else 768},
                             has_touch=mobile, is_mobile=mobile, locale=lang, color_scheme="dark" if mobile else "light")
-    errors, audio, messages = [], [], []
+    errors, audio, meta, messages = [], [], [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
     urgent = {}
+    waiting_text = "Mensagem na espera" if mobile else "Message while waiting"
 
     def api(route):
         body = route.request.post_data_json if route.request.method == 'POST' else {}
@@ -98,9 +115,12 @@ def check(browser, mobile):
                                        "reply": GREETING[lang], "reply_message_id": 2, "agentRole": "leak"})
         if body.get('voice') == 'transcribe':
             assert body['urgent_token'] == 'ABCD-EFGH' and body['session']['signature'] == 'mock'
+            meta.append({"mime": body.get('mime'), "duration": body.get('duration')})
             audio.append(base64.b64decode(body['audio']))
             if len(audio) == 2:
-                return route.fulfill(status=422, json={"error": "retry"})
+                return route.fulfill(status=422, json={"error": "retry", "code": "speech"})
+            if len(audio) == 3:
+                return route.fulfill(json={"text": waiting_text})
             return route.fulfill(json={"text": "Olá, tudo bem?"})
         if body:
             messages.append(body['messages'][-1])
@@ -123,6 +143,7 @@ def check(browser, mobile):
     panel = page.locator('.vc-panel')
     stage = page.locator('#ot-agent')
     expect(btn('start')).to_be_visible()
+    observe_phases(page)
     assert page.evaluate('tracks.length') == 0
     shot('before')
     btn('start').click()
@@ -136,6 +157,8 @@ def check(browser, mobile):
     phase('welcome')
     expect(stage).to_have_attribute('data-agent','leak')
     phase('waiting')
+    # After Leak greets and before Muza answers, the mic must already be listening.
+    expect(panel).to_have_attribute('data-mic', 'input')
     expect(panel).to_have_attribute('data-music', 'on')
     assert page.evaluate('calls.every(c => c[1] === "Male Enhanced") && calls.length > 1')
     btn('sound').click()
@@ -151,6 +174,7 @@ def check(browser, mobile):
     phase('talking')
     expect(stage).to_have_attribute('data-agent','muza')
     expect(panel).to_have_attribute('data-music', 'off')
+    expect(panel).to_have_attribute('data-mic', 'output')
     expect(page.locator('.vc-copy')).to_contain_text(hello.split('!')[0])
     assert page.evaluate("attempts.some(a => a[2] === 'ok' && a[1] === 'Female Neural' && !a[0].includes('*'))")
     page.wait_for_function('''() => {
@@ -163,10 +187,17 @@ def check(browser, mobile):
     expect(page.locator('.vc-copy')).to_be_hidden()
     btn('cc').click()
     if mobile:
+        # The mobile mock has no echo cancellation, so nothing may be captured while Muza speaks.
+        page.evaluate("testTurn(.4)")
+        page.wait_for_timeout(800)
+        assert not audio
+        phase('talking')
+        expect(panel).to_have_attribute('data-mic', 'output')
         page.locator('.vc-action').click()
     else:
-        page.evaluate("testTurn(.42)")
+        page.evaluate("testTurn(.9)")
     phase('listen')
+    expect(panel).to_have_attribute('data-mic', 'input')
     assert page.evaluate("cancelled > 0")
     assert not audio
     btn('mic').click()
@@ -178,11 +209,14 @@ def check(browser, mobile):
     page.evaluate("testTurn()")
     expect(page.locator('#ot-history')).to_contain_text("Olá, tudo bem?", timeout=9000)
     assert messages == [{"role":"user","content":"Olá, tudo bem?"}]
-    assert len(audio) == 1 and audio[0][:4] == b'RIFF' and len(audio[0]) < 768045
+    assert len(audio) == 1 and audio[0][:4] == b'\x1aE\xdf\xa3' and len(audio[0]) < 2500000
+    assert meta[0]['mime'] == 'audio/webm' and meta[0]['duration'] >= 0.2
+    page.wait_for_function("phases.includes('hearing') && phases.includes('transcribe') && phases.includes('sent')")
     phase('listen')
     page.wait_for_timeout(600)
     page.evaluate("testTurn()")
     expect(page.locator('.vc-action')).to_have_attribute('data-option','retry',timeout=8000)
+    expect(page.locator('.vc-hint')).to_contain_text("Não ouvi" if mobile else "didn’t hear")
     assert len(audio) == 2 and len(messages) == 1
     page.locator('.vc-action').click()
     phase('listen')
@@ -207,6 +241,13 @@ def check(browser, mobile):
     urgent.update(active_agent='muza', muza_pending=True, needs_mikael=False)
     phase('waiting')
     expect(panel).to_have_attribute('data-music', 'off')
+    # The visitor can still speak while Muza is pending, and the turn enters the thread.
+    expect(panel).to_have_attribute('data-mic', 'input')
+    page.wait_for_timeout(550)
+    page.evaluate("testTurn(.5)")
+    expect(page.locator('#ot-history')).to_contain_text(waiting_text, timeout=9000)
+    phase('waiting')
+    expect(panel).to_have_attribute('data-mic', 'input')
     urgent.update(active_agent='leak', muza_pending=False, needs_mikael=False)
     phase('listen')
     page.evaluate('''() => {
@@ -246,7 +287,15 @@ def check(browser, mobile):
     expect(page.locator('#ot-input')).to_be_in_viewport(ratio=1)
     shot('denied')
     btn('end').click()
-    page.evaluate('window.denied=false; window.blocked=true')
+    # Microphone busy by another app must also explain and keep the call usable.
+    page.evaluate("window.denied=false; window.micError='NotReadableError'")
+    btn('start').click()
+    phase('waiting')
+    expect(page.locator('.vc-hint')).to_contain_text("ocupado" if mobile else "in use")
+    btn('type').click()
+    expect(page.locator('#ot-input')).to_be_in_viewport(ratio=1)
+    btn('end').click()
+    page.evaluate('window.micError=null; window.blocked=true')
     btn('start').click()
     phase('waiting')
     expect(panel).to_have_attribute('data-music', 'on')
@@ -263,9 +312,80 @@ def check(browser, mobile):
     print('OK', lang, flush=True)
 
 
+def check_safari_mp4(browser):
+    """Simulated iPhone Safari recorder: MediaRecorder emits a real MP4/AAC fixture.
+    Web Audio capture, voice detection and the upload path are real in Chromium."""
+    mp4 = base64.b64encode(Path('tests/fixtures/turn.mp4').read_bytes()).decode()
+    safari = """
+window.__safari = true
+const MP4 = '%s'
+class SafariRecorder {
+  static isTypeSupported(type) { return /mp4|m4a/.test(type) }
+  constructor(stream, opts) {
+    this.stream = stream
+    this.mimeType = (opts && opts.mimeType) || 'audio/mp4'
+    this.state = 'inactive'
+  }
+  start() { this.state = 'recording' }
+  stop() {
+    if (this.state !== 'recording') return
+    this.state = 'inactive'
+    const bin = atob(MP4)
+    const bytes = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+    setTimeout(() => {
+      this.ondataavailable?.({data: new Blob([bytes], {type: 'audio/mp4'})})
+      this.onstop?.()
+    }, 0)
+  }
+}
+Object.defineProperty(window, 'MediaRecorder', {value: SafariRecorder, configurable: true})
+""" % mp4
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True,
+                            locale="pt", color_scheme="dark")
+    errors, audio, meta, messages = [], [], [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    urgent = {}
+
+    def api(route):
+        body = route.request.post_data_json if route.request.method == 'POST' else {}
+        if body.get('voice') == 'start':
+            urgent.update(active=True, active_agent='muza', muza_pending=True)
+            return route.fulfill(json={**urgent, "urgent": True, "command": "@muza", "token": "ABCD-EFGH",
+                                       "session": {"signature": "mock"}, "command_message_id": 3,
+                                       "reply": GREETING['pt'], "reply_message_id": 2, "agentRole": "leak"})
+        if body.get('voice') == 'transcribe':
+            meta.append({"mime": body.get('mime'), "duration": body.get('duration')})
+            audio.append(base64.b64decode(body['audio']))
+            return route.fulfill(json={"text": "Teste Safari"})
+        if body:
+            messages.append(body['messages'][-1])
+            return route.fulfill(json={**urgent, "urgent": True, "reply": ""})
+        route.fulfill(json={"enabled": True, "adminExists": True, "urgent": urgent})
+
+    page.route("**/api/**", api)
+    page.add_init_script(MEDIA)
+    page.add_init_script(safari)
+    page.goto("http://localhost:4173")
+    panel = page.locator('.vc-panel')
+    page.locator('[data-call="start"]').click()
+    expect(panel).to_have_attribute("data-phase", "waiting", timeout=12000)
+    expect(panel).to_have_attribute("data-mic", "input")
+    page.wait_for_timeout(550)
+    page.evaluate("testTurn(.6)")
+    expect(page.locator('#ot-history')).to_contain_text("Teste Safari", timeout=10000)
+    assert messages == [{"role": "user", "content": "Teste Safari"}]
+    assert len(audio) == 1 and audio[0][4:8] == b'ftyp'
+    assert meta[0]['mime'] == 'audio/mp4' and meta[0]['duration'] >= 0.2
+    assert not errors, errors
+    page.close()
+    print('OK safari-mp4', flush=True)
+
+
 if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which('chromium'))
         check(browser, True)
         check(browser, False)
+        check_safari_mp4(browser)
         browser.close()

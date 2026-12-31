@@ -1,96 +1,324 @@
-import { maxSeconds } from '../shared/voice.js'
+import { maxSeconds, audioMime } from '../shared/voice.js'
 
-// Keep only this turn in memory. Never feed playback or a cancelled turn to Whisper.
-export function microphone(ctx, stream, { onTurn, onError, onLevel, onInterrupt }) {
+export const micDefaults = {
+  minFloor: 0.0065,
+  noiseRatio: 2,
+  maxThreshold: 0.06,
+  maxInitialNoise: 0.012,
+  speechFrames: 3,
+  silenceMs: 1500,
+  settleMs: 380,
+  maxMs: maxSeconds * 1000,
+  idleResetMs: 4000,
+  quietMs: 8000,
+  interval: 50,
+  bargeLevel: 0.2,
+  bargeFrames: 8,
+}
+
+// Pure voice gate: adaptive floor for phone microphones, short pauses do not
+// cut a sentence, and a long turn closes gracefully at maxMs.
+export function createGate(options = {}) {
+  const cfg = { ...micDefaults, ...options }
+  let noise = null
+  let threshold = Math.max(cfg.minFloor, cfg.maxInitialNoise * cfg.noiseRatio)
+  let turnThreshold = threshold
+  let above = 0
+  let hadSpeech = false
+  let firstSpeech = 0
+  let lastSpeech = 0
+
+  function updateThreshold() {
+    threshold = Math.min(cfg.maxThreshold, Math.max(cfg.minFloor, noise * cfg.noiseRatio))
+    turnThreshold = threshold
+  }
+
+  return {
+    get threshold() { return hadSpeech ? turnThreshold : threshold },
+    get noise() { return noise ?? 0 },
+    get hadSpeech() { return hadSpeech },
+    get lastSpeech() { return lastSpeech },
+    get firstSpeech() { return firstSpeech },
+    reset() {
+      noise = null
+      above = 0
+      hadSpeech = false
+      firstSpeech = lastSpeech = 0
+    },
+    restart() {
+      above = 0
+      hadSpeech = false
+      firstSpeech = lastSpeech = 0
+      if (noise !== null) updateThreshold()
+    },
+    push(rms, now, recordStart = now) {
+      const level = Math.min(1, Math.max(0, rms) * 12)
+      const out = { level, hearing: false, end: false, restart: false }
+      if (noise === null) {
+        noise = Math.min(cfg.maxInitialNoise, Math.max(0, rms))
+        updateThreshold()
+        return out
+      }
+      if (!hadSpeech) {
+        if (rms < threshold) {
+          noise = noise > rms ? noise * 0.85 + rms * 0.15 : noise * 0.985 + rms * 0.015
+          above = 0
+          updateThreshold()
+        } else if (++above >= cfg.speechFrames) {
+          hadSpeech = true
+          firstSpeech = now
+          lastSpeech = now
+          turnThreshold = threshold
+          out.hearing = true
+        }
+      } else if (rms >= turnThreshold) {
+        lastSpeech = now
+      }
+      if (hadSpeech) {
+        if (now - lastSpeech >= cfg.silenceMs || now - firstSpeech >= cfg.maxMs) out.end = true
+      } else if (now - recordStart >= cfg.idleResetMs) {
+        out.restart = true
+      }
+      return out
+    },
+  }
+}
+
+// Keeps only the current turn in memory. While the agent speaks the recorder is
+// off, so the agent's own voice is never uploaded as the visitor.
+export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, onInterrupt, onState = () => {} }, options = {}) {
+  const cfg = { ...micDefaults, ...options }
   const input = ctx.createMediaStreamSource(stream)
   const meter = ctx.createAnalyser()
   meter.fftSize = 1024
   input.connect(meter)
   const samples = new Float32Array(meter.fftSize)
   const track = stream.getAudioTracks()[0]
-  const echoCancelled = track.getSettings?.().echoCancellation === true
-  const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus']
-    .find(type => MediaRecorder.isTypeSupported?.(type))
+  let echoCancelled = false
+  try { echoCancelled = track.getSettings?.().echoCancellation === true } catch { echoCancelled = false }
+  const mimeType = pickMime()
   let mode = 'off'
-  let recorder
-  let since = 0
-  let lastSpeech = 0
-  let levels = 0
-  let startAfter = 0
-  let timer
+  let recorder = null
+  let chunks = []
+  let recordStart = 0
+  let listenStart = 0
+  let settleUntil = 0
+  let timer = null
+  let barge = 0
   let closed = false
+  let quietSent = false
+  let lastState = ''
+  let gate = createGate(cfg)
+
+  function pickMime() {
+    if (typeof window === 'undefined' || !window.MediaRecorder) return ''
+    const list = ['audio/webm;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus']
+    for (const type of list) {
+      try { if (window.MediaRecorder.isTypeSupported?.(type)) return type } catch { /* keep trying */ }
+    }
+    return ''
+  }
+
+  function emit(state) {
+    if (state === lastState) return
+    lastState = state
+    onState(state)
+  }
 
   function discard() {
-    if (!recorder) return
-    recorder.onstop = recorder.ondataavailable = recorder.onerror = null
-    if (recorder.state !== 'inactive') recorder.stop()
+    const rec = recorder
     recorder = null
+    chunks = []
+    if (!rec) return
+    rec.ondataavailable = rec.onstop = rec.onerror = null
+    try { if (rec.state !== 'inactive') rec.stop() } catch { /* already stopped */ }
   }
-  function set(next) {
-    if (closed || mode === next || (mode === 'finishing' && next === 'input')) return
-    discard()
+
+  function fail(kind) {
+    if (closed) return
+    const was = mode
     clearInterval(timer)
-    levels = 0
-    mode = next
+    timer = null
     onLevel(0)
-    startAfter = performance.now() + (mode === 'output' ? 400 : 270)
-    if (mode === 'input' || (mode === 'output' && echoCancelled)) timer = setInterval(sample, 50)
+    emit('')
+    if (was === 'finishing') return
+    discard()
+    mode = 'off'
+    onError?.(kind)
   }
-  function begin(now) {
-    const chunks = []
-    recorder = new MediaRecorder(stream, mimeType ? { mimeType } : {})
-    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data) }
-    recorder.onerror = onError
-    recorder.onstop = () => {
-      recorder = null
+
+  function startRecorder(now) {
+    chunks = []
+    recordStart = now
+    gate.restart()
+    let rec = null
+    const candidates = mimeType ? [{ mimeType }, {}] : [{}]
+    for (const opts of candidates) {
+      try {
+        rec = new window.MediaRecorder(stream, opts)
+        break
+      } catch { rec = null }
+    }
+    if (!rec) return false
+    recorder = rec
+    rec.ondataavailable = event => { if (event.data?.size) chunks.push(event.data) }
+    rec.onstop = () => {}
+    rec.onerror = () => fail('recorder')
+    try {
+      rec.start(250)
+    } catch {
+      try { rec.start() } catch {
+        recorder = null
+        chunks = []
+        return false
+      }
+    }
+    return true
+  }
+
+  function finishTurn(now) {
+    const rec = recorder
+    if (!rec) { fail('recorder'); return }
+    const duration = Math.max(0, (now - recordStart) / 1000)
+    const heard = gate.hadSpeech
+    clearInterval(timer)
+    timer = null
+    mode = 'finishing'
+    recorder = null
+    onLevel(0)
+    emit('')
+    const type = audioMime(rec.mimeType || mimeType || chunks[0]?.type || '')
+    rec.ondataavailable = event => { if (event.data?.size) chunks.push(event.data) }
+    rec.onerror = () => {
       if (closed) return
       mode = 'off'
-      if (!chunks.length) return onError()
-      onTurn(new Blob(chunks, { type: chunks[0].type }))
+      chunks = []
+      onError?.('recorder')
     }
-    recorder.start()
-    since = now
-    lastSpeech = levels = 0
-  }
-  function sample() {
-    const now = performance.now()
-    if (now < startAfter) return
-    try {
-      if (ctx.state !== 'running' || track.readyState === 'ended') return onError()
-      meter.getFloatTimeDomainData(samples)
-      let sum = 0
-      for (const v of samples) sum += v * v
-      const rms = Math.sqrt(sum / samples.length)
-      if (mode === 'output') {
-        // Only the level is sampled during playback. Barge-in needs sustained
-        // near-field speech and confirmed hardware/browser echo cancellation.
-        levels = rms > .09 ? levels + 1 : 0
-        if (levels >= 5) onInterrupt()
+    rec.onstop = () => {
+      if (closed) return
+      mode = 'off'
+      const parts = chunks
+      chunks = []
+      const blob = type ? new Blob(parts, { type }) : new Blob(parts)
+      if (!heard || blob.size < 400 || duration < 0.2) {
+        onError?.('empty')
         return
       }
-      if (!recorder) begin(now)
-      onLevel(Math.min(1, rms * 8))
-      if (rms > .018) {
-        if (++levels >= 3) lastSpeech = now
-      } else levels = 0
-      const age = now - since
-      if (!lastSpeech && age > 4500 && !levels) return discard()
-      if (lastSpeech && (now - lastSpeech > 950 || age > (maxSeconds - 1) * 1000)) {
-        clearInterval(timer)
-        mode = 'finishing'
-        onLevel(0)
-        recorder.stop()
-      }
-    } catch { onError() }
+      onTurn(blob, duration)
+    }
+    try { rec.stop() } catch {
+      mode = 'off'
+      chunks = []
+      onError?.('recorder')
+    }
   }
-  track.onended = onError
-  return { set, close() {
-    closed = true
+
+  function set(next) {
+    if (closed || mode === next) return
+    if (mode === 'finishing') return
     clearInterval(timer)
-    track.onended = null
+    timer = null
     discard()
-    input.disconnect()
-    stream.getTracks().forEach(t => t.stop())
     onLevel(0)
-  } }
+    emit('')
+    barge = 0
+    mode = next
+    if (next === 'input') {
+      listenStart = performance.now()
+      settleUntil = listenStart + cfg.settleMs
+      quietSent = false
+      gate = createGate(cfg)
+      if (!startRecorder(listenStart)) {
+        mode = 'off'
+        onError?.('recorder')
+        return
+      }
+      timer = setInterval(sample, cfg.interval)
+    } else if (next === 'output') {
+      // Never record while the agent speaks, so the agent's voice is never
+      // transcribed as the visitor. Barge-in only samples the level, and only
+      // when the device confirms hardware/browser echo cancellation.
+      if (echoCancelled) {
+        settleUntil = performance.now() + 400
+        timer = setInterval(sampleOutput, cfg.interval)
+      }
+    }
+  }
+
+  function readRms() {
+    meter.getFloatTimeDomainData(samples)
+    let sum = 0
+    for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i]
+    return Math.sqrt(sum / samples.length)
+  }
+
+  function sampleOutput() {
+    if (closed || mode !== 'output') return
+    const now = performance.now()
+    if (now < settleUntil) return
+    try {
+      if (ctx.state !== 'running') { fail('context'); return }
+      if (track.readyState === 'ended') { fail('ended'); return }
+      const rms = readRms()
+      barge = rms > cfg.bargeLevel ? barge + 1 : 0
+      if (barge >= cfg.bargeFrames) {
+        barge = 0
+        onInterrupt?.()
+      }
+    } catch {
+      fail('recorder')
+    }
+  }
+
+  function sample() {
+    if (closed || mode !== 'input') return
+    const now = performance.now()
+    if (now < settleUntil) return
+    try {
+      if (ctx.state !== 'running') { fail('context'); return }
+      if (track.readyState === 'ended') { fail('ended'); return }
+      const rms = readRms()
+      const result = gate.push(rms, now, recordStart)
+      onLevel(result.level)
+      if (result.hearing) {
+        quietSent = false
+        emit('hearing')
+      }
+      if (!gate.hadSpeech && !quietSent && now - listenStart >= cfg.quietMs) {
+        quietSent = true
+        emit('quiet')
+      }
+      if (!recorder) {
+        if (!startRecorder(now)) { fail('recorder'); return }
+        return
+      }
+      if (result.restart && !gate.hadSpeech) {
+        // Start a fresh container during a long silent wait so the next turn
+        // does not carry seconds of silence to Whisper.
+        discard()
+        if (!startRecorder(now)) { fail('recorder'); return }
+        return
+      }
+      if (result.end) finishTurn(now)
+    } catch {
+      fail('recorder')
+    }
+  }
+
+  track.onended = () => fail('ended')
+  return {
+    set,
+    close() {
+      closed = true
+      clearInterval(timer)
+      timer = null
+      track.onended = null
+      discard()
+      try { input.disconnect() } catch { /* already disconnected */ }
+      stream.getTracks().forEach(t => t.stop())
+      onLevel(0)
+      emit('')
+    },
+  }
 }
