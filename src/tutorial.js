@@ -1,4 +1,4 @@
-import { agentMascotSVG, LINE_VIEW, pulseLine } from './mascot.js'
+import { agentMascotSVG, bindWaves, pulseLine } from './mascot.js'
 import './tutorial.css'
 
 const storageKey = 'nb_ot_tutorial'
@@ -120,22 +120,6 @@ function wordsHTML(text, homeLink) {
   }).join(' ')
 }
 
-// Os fios e os pontos luminosos compartilham a curva viva do agente.
-function addTrails(line) {
-  const curve = line.querySelector('path')
-  const count = 24
-  const trails = Array.from({ length: count }, (_, i) => {
-    const t = (i + 1) / count
-    const scale = 1 - 1.55 * t
-    const dx = (line.dataset.agent === 'leak' ? -1 : 1) * 14 * t
-    return `<use href="#${curve.id}" transform="translate(${dx} ${LINE_VIEW.height / 2 * (1 - scale)}) scale(1 ${scale})" stroke-width=".85" opacity="${.42 - .32 * t}"/>`
-  })
-  line.querySelector('defs').insertAdjacentHTML('afterend', trails.join(''))
-  line.insertAdjacentHTML('beforeend', `
-    <use href="#${curve.id}" class="tutorial-sparks" stroke-width="3.5" stroke-dasharray=".1 193 .1 73 .1 137"/>
-    <use href="#${curve.id}" class="tutorial-glint" stroke-width="2" stroke-dasharray="34 480"/>`)
-}
-
 // A primeira leitura ocupa a página. A releitura mantém o chat montado por baixo.
 export function showTutorial(root, { firstVisit, lang, homeLink, homeLabel, onLanguage, onFinish }) {
   const page = document.createElement(firstVisit ? 'main' : 'dialog')
@@ -187,9 +171,8 @@ export function showTutorial(root, { firstVisit, lang, homeLink, homeLabel, onLa
   const markers = page.querySelectorAll('nav button')
   const languages = page.querySelectorAll('[data-lang]')
   const waves = page.querySelector('.tutorial-lines')
-  const lines = waves.querySelectorAll('.ot-line')
+  const lines = bindWaves(waves)
   const auras = waves.querySelectorAll('.tutorial-aura')
-  lines.forEach(addTrails)
   let index = 0
 
   function localize() {
@@ -274,15 +257,6 @@ export function showTutorial(root, { firstVisit, lang, homeLink, homeLabel, onLa
     }
   }
 
-  function excite(event) {
-    for (const line of lines) {
-      const { left, width } = line.getBoundingClientRect()
-      const x = (event.clientX - left) / width
-      if (x >= 0 && x <= 1) pulseLine(line, x)
-    }
-  }
-  waves.onpointerdown = excite
-  waves.onpointermove = excite
   const story = page.querySelector('.tutorial-story')
   let start
   story.onpointerover = event => {

@@ -164,7 +164,7 @@ dialog.tutorial:not([open]) { display: none; }
 }
 .tutorial-aura + .tutorial-aura { transform-origin: right; }
 .tutorial-aura[data-voice="done"] { opacity: .55; }
-.tutorial-lines:has(.ot-line[data-state="done"]) .tutorial-glint {
+.tutorial-lines:has(.ot-line[data-state="done"]) .wave-glint {
   stroke-dasharray: 5 509;
 }
 
@@ -183,10 +183,6 @@ dialog.tutorial:not([open]) { display: none; }
   left: auto;
   right: -6%;
   mask-image: linear-gradient(270deg, transparent, black 10%, black 74%, transparent);
-}
-
-.tutorial-sparks, .tutorial-glint {
-  stroke: color-mix(in srgb, var(--agent) 40%, var(--strong));
 }
 
 .tutorial-lines::before, .tutorial-lines::after {
@@ -324,9 +320,6 @@ dialog.tutorial:not([open]) { display: none; }
     animation: tutorialDust 12s ease-in-out infinite alternate;
   }
   .tutorial-lines::after { animation-delay: -6s; }
-  .tutorial-sparks { animation: tutorialStream 10s linear infinite; --distance: -403.3; }
-  .tutorial-glint { animation: tutorialStream 5s linear infinite; }
-  .ot-line-muza :is(.tutorial-sparks, .tutorial-glint) { animation-direction: reverse; }
   .tutorial h1 > span:not(.ot-sr) {
     animation: tutorialRise .54s cubic-bezier(.18,.8,.22,1) calc(var(--order) * .2s) backwards;
   }
@@ -359,10 +352,6 @@ dialog.tutorial:not([open]) { display: none; }
 @keyframes tutorialDust {
   from { transform: translate(-3%, 6%); opacity: .4; }
   to { transform: translate(5%, -5%); opacity: .85; }
-}
-
-@keyframes tutorialStream {
-  to { stroke-dashoffset: var(--distance, -514); }
 }
 
 @keyframes tutorialUnfold {

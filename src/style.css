@@ -1228,17 +1228,18 @@ select option {
 .ot-line-leak { --agent: var(--emerald); --agent-rgb: var(--emerald-rgb); }
 .ot-line-muza { --agent: var(--amber); --agent-rgb: var(--amber-rgb); }
 
-/* A linha em repouso se expande levemente ao receber atenção. */
-@media (prefers-reduced-motion: no-preference) {
-  #ot-agent .ot-line {
-    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-    transform-origin: center;
-  }
+.wave-sparks, .wave-glint {
+  stroke: color-mix(in srgb, var(--agent) 40%, var(--strong));
+}
 
-  #ot-agent:hover .ot-line[data-state="idle"],
-  .ot-body:has(#ot-input:focus) #ot-agent .ot-line[data-state="idle"] {
-    transform: scale(1.05, 1.22);
-  }
+@media (prefers-reduced-motion: no-preference) {
+  .wave-sparks { animation: waveStream 10s linear infinite; --distance: -403.3; }
+  .wave-glint { animation: waveStream 5s linear infinite; }
+  .ot-line-muza :is(.wave-sparks, .wave-glint) { animation-direction: reverse; }
+}
+
+@keyframes waveStream {
+  to { stroke-dashoffset: var(--distance, -514); }
 }
 
 [data-agent="leak"] {
@@ -1513,46 +1514,6 @@ select option {
   50% { text-shadow: 0 0 20px rgba(var(--agent-rgb), 0.95); }
 }
 
-/* Info bar that reinforces which agent is in front of the ticket. */
-.ot-agent-note {
-  --agent: var(--emerald);
-  --agent-rgb: var(--emerald-rgb);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 14px;
-  border-bottom: 1px solid rgba(var(--agent-rgb), 0.22);
-  background: linear-gradient(90deg, rgba(var(--agent-rgb), 0.1), rgba(var(--agent-rgb), 0.02) 70%);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  line-height: 1.5;
-  color: rgba(var(--agent-rgb), 0.95);
-  animation: otNoteIn 0.45s ease both;
-}
-
-.ot-agent-note[hidden] {
-  display: none;
-}
-
-.ot-agent-note[data-agent="muza"] {
-  --agent: var(--amber);
-  --agent-rgb: var(--amber-rgb);
-}
-
-.ot-agent-note-mascot {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 20px;
-}
-
-@keyframes otNoteIn {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: none; }
-}
-
 .ot-sys-note {
   align-self: stretch;
   display: flex;
@@ -1632,103 +1593,6 @@ select option {
   font-family: var(--font-mono);
   font-size: 0.6rem;
   color: var(--success-text);
-}
-
-/* Tela de boot (hero) ------------------------------------------- */
-
-.overthinker-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 14px;
-  margin: auto 0;
-  padding: 38px 8px 26px;
-}
-
-@keyframes otLedPulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(0.82); }
-}
-
-/* Processando --------------------------------------------------- */
-
-.overthinker-thinking {
-  --agent: var(--emerald);
-  --agent-rgb: var(--emerald-rgb);
-  align-self: stretch;
-  max-width: 100%;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(var(--agent-rgb), 0.22);
-  border-left: 2px solid var(--agent);
-  background: linear-gradient(90deg, rgba(var(--agent-rgb), 0.1), rgba(var(--agent-rgb), 0.03) 60%);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--success-text);
-  color: color-mix(in srgb, var(--agent) 60%, var(--strong));
-  box-shadow: 0 0 28px -18px rgba(var(--agent-rgb), 0.9);
-}
-
-.overthinker-thinking[data-agent="muza"] {
-  --agent: var(--amber);
-  --agent-rgb: var(--amber-rgb);
-}
-
-.overthinker-thinking-mascot {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 26px;
-}
-
-.overthinker-thinking-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.overthinker-thinking[data-agent="muza"] .ot-msg-prompt b {
-  color: var(--amber);
-}
-
-/* Muza answers more slowly: her processing dots breathe slower. */
-.overthinker-thinking[data-agent="muza"] .overthinker-thinking-dots span {
-  animation-duration: 1.6s;
-}
-
-.overthinker-thinking-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.overthinker-thinking-dots {
-  display: inline-flex;
-  gap: 3px;
-}
-
-.overthinker-thinking-dots span {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent-2);
-  animation: otDotBounce 1.1s ease-in-out infinite;
-}
-
-.overthinker-thinking-dots span:nth-child(2) { animation-delay: 0.16s; }
-.overthinker-thinking-dots span:nth-child(3) { animation-delay: 0.32s; }
-
-@keyframes otDotBounce {
-  0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
-  40% { transform: translateY(-3px); opacity: 1; }
 }
 
 .overthinker-error {
@@ -2060,22 +1924,15 @@ select option {
 
 @media (prefers-reduced-motion: reduce) {
 
-  .overthinker-thinking-dots span,
   .ot-type-caret,
   .ot-cmd,
   .ot-cmd-text,
-  .ot-cmd-caret,
-  .ot-agent-note {
+  .ot-cmd-caret {
     animation: none !important;
   }
 
 }
 
-
-@keyframes otCompanionScan {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(260%); }
-}
 
 /* Hidden status text for screen readers (chat announcements). */
 .ot-sr {
@@ -2139,11 +1996,6 @@ select option {
   to { transform: translateX(240%) skewX(-16deg); }
 }
 
-@keyframes mxShimmer {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(100%); }
-}
-
 @keyframes mxMarkerIn {
   from { transform: scaleY(0); opacity: 0; }
 }
@@ -2187,11 +2039,6 @@ select option {
 @keyframes mxUnreadPop {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.15); }
-}
-
-@keyframes mxPillPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--amber-rgb), 0); }
-  50% { box-shadow: 0 0 14px -2px rgba(var(--amber-rgb), 0.6); }
 }
 
 /* ---------- Buttons ---------- */
@@ -2374,10 +2221,6 @@ select option {
   transform: translateY(-1px);
 }
 
-.ot-urgent-pill:not([hidden]) {
-  animation: mxPillPulse 2.4s ease-in-out infinite;
-}
-
 /* Chat messages */
 
 .overthinker-msg.msg-enter {
@@ -2390,26 +2233,6 @@ select option {
 
 .ot-sys-dot {
   animation: mxDotBlink 1.8s ease-in-out infinite;
-}
-
-.overthinker-thinking {
-  position: relative;
-  overflow: hidden;
-  animation: mxFadeIn 0.3s ease backwards;
-}
-
-.overthinker-thinking::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(var(--agent-rgb), 0.06), transparent);
-  transform: translateX(-100%);
-  animation: mxShimmer 3.2s ease-in-out infinite;
-}
-
-.overthinker-error {
-  animation: mxShake 0.4s ease;
 }
 
 .overthinker-paused-icon {
@@ -2519,24 +2342,6 @@ select option {
   50% { opacity: 0.9; }
 }
 
-/* O brilho do cartão é fixo. Só a faixa se desloca, via transform. */
-
-.overthinker-thinking::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 42%;
-  height: 2px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--agent), transparent);
-  animation: otCompanionScan 2s linear infinite;
-}
-
-.overthinker-thinking[data-agent="muza"]::before {
-  animation-duration: 3.2s;
-}
-
 /* Groq corner button while it answers. */
 
 .mascot-btn.busy,
@@ -2556,12 +2361,6 @@ select option {
 
 @media (prefers-reduced-motion: reduce) {
 
-  .overthinker-thinking,
-  .overthinker-thinking::before,
-  .overthinker-thinking::after,
-  .overthinker-thinking-line,
-  .overthinker-title-wrap p.is-live,
-  .ot-live-dots i,
   .mascot-btn.busy,
   .mascot-wrap.open .mascot-btn.busy,
   .overthinker-send-btn:disabled .icon {
@@ -2571,56 +2370,24 @@ select option {
 }
 
 
-/* ============================================================
-   Visible activity inside the chat
-   ============================================================ */
-
-@keyframes mxLiveText {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.84; }
-}
-
-/* Header subtitle shows what the agent is doing right now. */
-
 .overthinker-title-wrap {
   min-width: 0;
   flex: 1;
 }
 
-.overthinker-title-wrap p.is-live {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--agent, var(--emerald));
-  font-weight: 600;
-  animation: mxLiveText 3.2s ease-in-out infinite;
-}
+/* Chat público: só o histórico rola. */
+html:has(.ot-page) { overflow: hidden; }
+body:has(.ot-page) { background: var(--bg-0); }
 
-.ot-live-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.ot-live-dots i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--agent, var(--emerald));
-  box-shadow: 0 0 6px var(--agent, var(--emerald));
-  animation: otDotBounce 1.1s ease-in-out infinite;
-}
-
-.ot-live-dots i:nth-child(2) { animation-delay: 0.16s; }
-.ot-live-dots i:nth-child(3) { animation-delay: 0.32s; }
-
-/* Public conversation. Header and composer stay in the document flow so the
-   space for multi-line input, live status and safe areas is always reserved. */
 .ot-page {
-  position: relative;
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100dvh;
+  overflow: clip;
+  container-type: size;
   --gutter: clamp(14px, 4vw, 28px);
-  --canvas: #0c0f10;
+  --canvas: var(--bg-0);
   --bubble: #16191b;
   --outgoing: #272c30;
   --input: #1b2022;
@@ -2630,8 +2397,6 @@ select option {
   --hairline: rgba(255, 255, 255, 0.09);
   --on-agent: #071c14;
   display: flex;
-  min-height: 100vh;
-  min-height: 100dvh;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   background: var(--canvas);
 }
@@ -2649,7 +2414,7 @@ select option {
 }
 
 .ot-page :is(.ot-panel, .ot-body) {
-  flex: 1 0 auto;
+  flex: 1 1 0;
   height: auto;
   min-height: 0;
   border: 0;
@@ -2660,11 +2425,11 @@ select option {
   animation: none;
 }
 
-.ot-rail { padding: 6px var(--gutter) 0; }
+.ot-rail { flex: none; padding: 6px var(--gutter) 0; }
 .ot-rail-right, .ot-rail-tools { width: 100%; }
 .ot-rail-tools { gap: 2px; }
 .ot-lang-switch { margin-right: auto; }
-.ot-lang-switch button { padding: 8px 11px; font-size: 0.7rem; color: var(--quiet); }
+.ot-lang-switch button { min-height: 36px; padding: 8px 11px; font-size: 0.7rem; color: var(--quiet); }
 
 .ot-rail-tools > :is(button, a),
 .ot-page .overthinker-icon-btn {
@@ -2678,110 +2443,150 @@ select option {
 
 .ot-rail-tools .icon, .ot-page .overthinker-icon-btn .icon { width: 20px; height: 20px; }
 
-.ot-page .overthinker-header {
-  position: sticky;
-  top: env(safe-area-inset-top, 0px);
-  z-index: 30;
-  padding: 12px var(--gutter);
-  gap: 6px;
-  border-bottom: 1px solid var(--hairline);
-  background: var(--canvas);
+.ot-page .ot-rail-tools > [hidden] { display: none; }
+.ot-page :is(button, summary, a, #ot-messages):focus-visible { outline: 2px solid var(--agent, var(--emerald)); outline-offset: -2px; }
+
+@container (max-width: 408px) {
+  .ot-rail { padding-inline: 6px; }
+  .ot-rail-tools { gap: 0; }
+  .ot-rail-tools > :is(button, a) { width: clamp(36px, 11.8cqw, 44px); }
+  .ot-lang-switch button { padding-inline: clamp(5px, 1.8cqw, 9px); }
 }
 
-.ot-page .overthinker-header::before {
-  content: '';
+.ot-stage {
+  flex: 0 1 clamp(170px, 36cqh, 340px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  touch-action: manipulation;
+}
+
+.ot-waves {
+  position: relative;
+  flex: 1;
+  overflow: clip;
+  mask-image: linear-gradient(transparent, black 12% 88%, transparent);
+}
+
+.ot-waves .ot-line {
   position: absolute;
-  inset: auto 0 100%;
-  height: env(safe-area-inset-top, 0px);
-  background: var(--canvas);
-}
-
-.ot-page .overthinker-brand { gap: 10px; }
-.ot-page .ot-agent-mark {
-  width: clamp(44px, 14vw, 76px);
-  height: 42px;
-  padding: 0;
-  --agent-rgb: inherit;
-  background: radial-gradient(ellipse, rgba(var(--agent-rgb), 0.1), transparent 70%);
-}
-
-.ot-page .overthinker-title-wrap h3 {
-  font: 600 1.1875rem/1.25 var(--font-display);
-  letter-spacing: -0.035em;
-  color: var(--strong);
-  text-transform: none;
-}
-
-.ot-page .overthinker-title-wrap h3::before { content: none; }
-
-.ot-page .overthinker-title-wrap p {
-  font: 400 0.8125rem/1.4 var(--font-body);
-  color: var(--quiet);
-  white-space: normal;
-  overflow: visible;
-  text-wrap: pretty;
-}
-
-.ot-page .overthinker-title-wrap p.is-live {
-  color: var(--agent);
-  animation: none;
-}
-
-.ot-page .overthinker-header-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  max-width: 92px;
-  gap: 4px;
-}
-
-.ot-page .overthinker-icon-btn {
-  border-color: var(--hairline);
-  background: rgba(var(--contrast-rgb), 0.035);
-  color: var(--copy);
-}
-
-.ot-page .ot-urgent-pill:not([hidden]) {
-  order: 1;
-  display: block;
-  margin: 0;
+  top: 50%;
   width: 100%;
-  padding: 2px 4px;
-  font: 500 0.75rem/1.4 var(--font-body);
-  text-align: center;
-  border-radius: 8px;
-  animation: none;
+  height: 385%;
+  transform: translateY(-50%);
+  mask-image: linear-gradient(90deg, transparent, black 18% 82%, transparent);
 }
 
-#ot-agent[data-agent="muza"] + .overthinker-header-actions .ot-urgent-pill {
-  background: var(--amber-soft);
-  color: var(--amber);
-  border-color: rgba(var(--amber-rgb), 0.28);
+.ot-page:has(+ dialog.tutorial[open]) .ot-line { display: none; transition: none; }
+.ot-waves .ot-line[data-state="speaking"] { height: 154%; }
+.ot-waves .ot-line[data-state="thinking"] { height: 236%; }
+.ot-waves .ot-line[data-state="waiting"],
+.ot-waves .ot-line[data-state="executing"] { height: 205%; }
+.ot-waves .ot-line[data-state="done"] { height: 260%; }
+.ot-stage[data-agent="leak"] .ot-line-muza,
+.ot-stage[data-agent="muza"] .ot-line-leak {
+  display: none;
+  opacity: 0;
+  transform: translateY(-50%) scale(.84, .32);
 }
 
-.ot-page .ot-agent-note {
-  margin: 12px var(--gutter) 0;
-  border: 1px solid rgba(var(--agent-rgb), 0.2);
-  border-radius: 14px;
-  color: var(--copy);
-  font: 400 0.875rem/1.55 var(--font-body);
+.ot-impulse {
+  position: absolute;
+  top: 50%;
+  left: 41%;
+  width: 18%;
+  height: 16%;
+  opacity: 0;
+  background: radial-gradient(ellipse, var(--agent), transparent 68%);
+  pointer-events: none;
 }
 
+.ot-presence {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 var(--gutter);
+  min-height: 44px;
+  font: 400 .875rem/1.3 var(--font-body);
+  color: var(--quiet);
+}
+
+.ot-presence strong {
+  font: 600 1.375rem/1.2 var(--font-display);
+  letter-spacing: -.045em;
+  color: var(--agent);
+}
+
+.ot-presence::before, .ot-presence::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--hairline));
+}
+.ot-presence::after { transform: rotate(180deg); }
+
+@keyframes waveImpulse {
+  from { transform: translateY(300%) scale(.25); opacity: 0; }
+  40% { opacity: 1; }
+  to { transform: translateY(-50%) scale(1.5); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ot-impulse.sending { animation: waveImpulse .72s ease-out; }
+  .ot-waves .ot-line {
+    transition: height .55s, top .68s, opacity .85s, transform .9s;
+  }
+  @supports (transition-behavior: allow-discrete) {
+    .ot-waves .ot-line { transition: height .55s, top .68s, opacity .85s, transform .9s, display .9s allow-discrete; }
+    @starting-style {
+      .ot-waves .ot-line { opacity: 0; transform: translateY(-50%) scale(.84, .32); }
+    }
+  }
+  .ot-body:has(#ot-input:is(:focus, :not(:placeholder-shown))) .ot-waves .ot-line[data-state="idle"] {
+    top: 56%;
+    height: 440%;
+  }
+  .ot-presence strong, .ot-composer-send { transition: color .65s, background-color .65s; }
+  .ot-waves .wave-glint { animation-duration: 8s; }
+  .ot-waves :is([data-state="waiting"], [data-state="done"]) :is(.wave-glint, .wave-sparks) {
+    animation-duration: 22s;
+  }
+}
+
+#ot-agent-note {
+  color: var(--quiet);
+  font-size: .875rem;
+  line-height: 1.55;
+}
+#ot-agent-note summary { color: var(--agent); cursor: pointer; padding-block: 11px; }
+.ot-token-wrap { flex: none; overflow: auto; max-height: 32cqh; }
 .ot-token-bar input, .ot-token-bar button { min-height: 44px; }
 .ot-token-bar input { font-size: 1rem; }
 .ot-token-bar input::placeholder { font-size: 0.8rem; letter-spacing: normal; }
 
-/* The sender and waveform share a baseline above the message. */
 .ot-page .overthinker-messages {
-  flex: 1 0 auto;
+  flex: 1 1 0;
+  min-height: min(80px, 18cqh);
   gap: 18px;
-  overflow: visible;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  mask-image: linear-gradient(transparent, black 12px);
   scrollbar-gutter: auto;
-  padding: 22px var(--gutter);
+  padding: 20px var(--gutter);
   background: transparent;
 }
 
-/* Reserve the extra height of the growing input (96px minus the 44px button). */
-.ot-page .overthinker-messages:not(:has(.ot-start)) { padding-bottom: 60px; }
+#ot-history { display: contents; }
+.ot-page .overthinker-messages > *, #ot-history > * { flex: none; }
+.ot-page .overthinker-error {
+  color: var(--copy);
+  background: var(--bubble);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  font: 400 .9rem/1.5 var(--font-body);
+  overflow-wrap: anywhere;
+}
 
 .ot-page .overthinker-msg {
   width: fit-content;
@@ -2791,7 +2596,7 @@ select option {
   padding: 15px 17px 17px;
   border: 1px solid var(--hairline);
   border-radius: 6px 20px 20px;
-  background: linear-gradient(125deg, rgba(var(--agent-rgb), 0.045), transparent 72%), var(--bubble);
+  background: var(--bubble);
   font: 400 1rem/1.55 var(--font-body);
   letter-spacing: -0.012em;
   color: var(--copy);
@@ -2859,25 +2664,9 @@ select option {
 }
 
 .ot-page .ot-cmd { align-self: center; border-radius: 12px; }
-.ot-page .overthinker-thinking {
-  align-self: flex-start;
-  padding: 10px 15px;
-  gap: 8px;
-  border: 1px solid var(--hairline);
-  border-radius: 6px 18px 18px;
-  background: var(--bubble);
-  box-shadow: none;
-  font: 600 0.875rem/1.5 var(--font-body);
-  color: var(--agent);
-}
-
-.ot-page .overthinker-thinking-dots span { background: currentColor; }
-
-/* Composer and activity status */
 .ot-dock {
-  position: sticky;
-  bottom: 0;
-  z-index: 60;
+  flex: none;
+  position: relative;
   padding: 10px var(--gutter) calc(12px + env(safe-area-inset-bottom, 0px));
   background: var(--canvas);
 }
@@ -2889,20 +2678,6 @@ select option {
   background: linear-gradient(transparent, var(--canvas));
   pointer-events: none;
 }
-
-.ot-companion:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 4px 9px;
-  color: var(--agent);
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  animation: mxFadeIn 220ms ease-out;
-}
-
-.ot-companion-avatar { display: flex; flex: 0 0 48px; height: 24px; }
-.ot-companion-label { color: var(--quiet); }
 
 .ot-composer-line {
   display: flex;
@@ -2963,32 +2738,11 @@ select option {
 .ot-composer-send:disabled { background: var(--outgoing); color: var(--quiet); cursor: not-allowed; }
 .ot-composer-hint, .ot-composer-key { display: none; }
 
-/* Linha em repouso */
-.ot-page .ot-start {
-  width: min(100%, 32rem);
-  margin: auto;
-  padding: 0;
-}
-
-#ot-hero-mascot, #ot-hero-mascot .ot-line {
-  display: block;
-  width: 100%;
-  background: radial-gradient(ellipse, rgba(var(--agent-rgb), 0.06), transparent 70%);
-}
-
-@media (max-height: 620px) {
-  .ot-page .overthinker-header { padding-block: 6px; }
-  .ot-page .ot-start { padding-block: 0; }
-  .ot-page .ot-composer-hint { display: none; }
-}
-
-@media (min-width: 640px) {
-  .ot-page .overthinker-messages { padding-block: 32px; gap: 22px; }
+@container (min-width: 640px) {
+  .ot-stage { flex-basis: clamp(180px, 41cqh, 520px); }
+  .ot-page .overthinker-messages { padding-block: 26px; gap: 22px; }
   .ot-page .overthinker-msg.assistant { padding: 18px 22px 20px; }
   .ot-rail { padding-top: 14px; }
-  .ot-page .overthinker-header { padding-block: 18px; }
-  .ot-page .overthinker-header-actions { max-width: none; flex-wrap: nowrap; gap: 10px; }
-  .ot-page .ot-urgent-pill:not([hidden]) { order: 0; width: auto; padding: 4px 10px; }
   .ot-composer-send { width: auto; padding: 0 16px 0 20px; }
   .ot-composer-key { display: block; }
   .ot-composer-hint {
@@ -2998,6 +2752,28 @@ select option {
     text-align: center;
     color: var(--quiet);
   }
+}
+
+.keyboard .ot-stage { flex-basis: min(23cqh, 132px); }
+.ot-page .overthinker-paused { min-height: 0; overflow: auto; justify-content: safe center; }
+@container (max-height: 620px) {
+  .ot-stage { flex-basis: 25cqh; }
+  .ot-rail { padding-top: 0; }
+  .ot-presence { min-height: 30px; font-size: .8125rem; }
+  .ot-presence strong { font-size: 1.125rem; }
+  .ot-composer-hint { display: none; }
+  .ot-composer textarea { max-height: 14cqh; }
+  .ot-dock { padding-block: 4px max(4px, env(safe-area-inset-bottom)); }
+  .ot-page .overthinker-messages { gap: 10px; padding-block: 8px; }
+}
+
+@container (max-height: 340px) {
+  .ot-stage, .keyboard .ot-stage { flex-basis: 18cqh; flex-direction: row; }
+  .ot-presence { gap: 6px; margin-inline: 8px; }
+  .ot-presence::before, .ot-presence::after { display: none; }
+  .ot-composer-line { padding-block: 2px; }
+  .ot-dock { padding-block: 2px; }
+  .ot-page .overthinker-messages { min-height: 0; padding-block: 0; }
 }
 
 @media (hover: hover) {
@@ -3011,10 +2787,6 @@ select option {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ot-page .ot-start.is-enter > span {
-    animation: mxMsgIn 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  }
-
   .ot-composer-send .icon { transition: transform 180ms ease; }
   .ot-composer-send:hover:not(:disabled) .icon { transform: translateY(-2px); }
   .ot-composer-send:active:not(:disabled), .ot-page .overthinker-icon-btn:active { transform: scale(0.95); }
@@ -3054,14 +2826,8 @@ select option {
   opacity: 0.75;
 }
 
-:root[data-theme="light"] .ot-cmd-text,
-:root[data-theme="light"] .overthinker-thinking-line {
+:root[data-theme="light"] .ot-cmd-text {
   text-shadow: none !important;
-}
-
-:root[data-theme="light"] .overthinker-brand .overthinker-title-wrap p.is-live {
-  color: var(--agent);
-  animation: none;
 }
 
 :root[data-theme="light"] .ot-token-bar input,

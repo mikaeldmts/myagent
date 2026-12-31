@@ -10,7 +10,8 @@ import './style.css'
 import { showTutorial, tutorialPending } from './tutorial.js'
 import { authClient, authConfigured } from './auth.js'
 import { health, callApi } from './api.js'
-import { AGENTS, mascotSVG, agentMascotSVG } from './mascot.js'
+import { AGENTS, mascotSVG } from './mascot.js'
+import { mountChat, stageHTML, stagePresence } from './chat-stage.js'
 
 const ADMIN_EMAIL = 'mikaelmatos.adm@gmail.com'
 
@@ -73,9 +74,10 @@ const I18N = {
     ogDescription:
       'Fique à vontade para falar com o meu agente: deixe um recado, peça um agendamento ou proponha uma entrevista.',
     locale: 'pt_BR',
-    chatAria: 'Chat com o Leak',
-    panelSub: 'agente pessoal e social do Mikael',
-    muzaSub: 'segundo Mikael · ecossistema automatizado',
+    chatAria: 'Conversa',
+    muzaInputAria: 'Mensagem para a Muza',
+    listening: 'Ouvindo',
+    closed: 'Conversa encerrada',
     reset: 'Reiniciar conversa',
     inputPlaceholder: 'Escreva sua mensagem',
     inputAria: 'Mensagem para o Leak',
@@ -87,26 +89,14 @@ const I18N = {
     tutorial: 'O que é este site?',
     badgeScheduled: 'Meu agente anotou o seu horário na agenda; eu respondo para confirmar',
     badgeRegistered: 'Meu agente registrou a sua mensagem; eu respondo pelo contato informado',
-    thinking: 'processando sua mensagem',
-    muzaThinking: 'analisando o assunto complexo',
-    taskLeak: 'executando sua tarefa',
-    taskMuza: 'analisando o assunto complexo',
-    taskDone: 'tarefa concluída',
-    heroStatusIdle: 'disponível',
-    companionAria: 'Agente em atividade',
+    thinking: 'Pensando',
     fallbackReply: 'Sem resposta agora. Tente de novo.',
     errorDefault: 'Não consegui falar com o Leak agora. Tente de novo.',
     urgentPill: 'ticket urgente',
-    urgentWaiting: 'Muza acionada · aguardando resposta',
     replying: 'Respondendo',
-    awaiting: 'Aguardando resposta',
-    callingMuza: 'Chamando a Muza',
-    callingLeak: 'Chamando o Leak',
     urgentClosed: 'A conversa urgente foi encerrada automaticamente pelo Leak. Pode continuar falando com o Leak.',
-    leakEvaluating: 'lendo o contexto e avaliando a complexidade',
-    muzaAnalyzing: 'Muza está à frente · aguardando a resposta dela',
-    waitMuza: 'Muza à frente · aguardando a resposta dela',
-    waitingMikael: 'Muza chamou o Mikael · aguardando resposta',
+    waitMuza: 'Aguardando a Muza',
+    waitingMikael: 'Aguardando o Mikael',
     noteLeak:
       'Ticket aberto. Leak, o agente deste site, está à frente da conversa. A Muza só assume se o Leak acionar @muza, em assuntos específicos e complexos que exigem raciocínio mais alto — por isso ela responde mais devagar. A Muza controla todo o ecossistema automatizado do Mikael.',
     noteMuza:
@@ -131,9 +121,10 @@ const I18N = {
     ogDescription:
       'Feel free to talk to my agent: leave a message, ask for a meeting or propose an interview.',
     locale: 'en_US',
-    chatAria: 'Chat with Leak',
-    panelSub: "Mikael's personal and social agent",
-    muzaSub: "second Mikael · automated ecosystem",
+    chatAria: 'Conversation',
+    muzaInputAria: 'Message to Muza',
+    listening: 'Listening',
+    closed: 'Conversation closed',
     reset: 'Restart conversation',
     inputPlaceholder: 'Type your message',
     inputAria: 'Message to Leak',
@@ -145,26 +136,14 @@ const I18N = {
     tutorial: 'What is this site?',
     badgeScheduled: 'My agent noted your time in the schedule; I will reply to confirm',
     badgeRegistered: 'My agent saved your message; I will reply through the contact you gave',
-    thinking: 'processing your message',
-    muzaThinking: 'reviewing the complex matter',
-    taskLeak: 'running your task',
-    taskMuza: 'reviewing the complex matter',
-    taskDone: 'task done',
-    heroStatusIdle: 'available',
-    companionAria: 'Agent at work',
+    thinking: 'Thinking',
     fallbackReply: 'No reply right now. Try again.',
     errorDefault: 'I could not talk to Leak now. Try again.',
     urgentPill: 'urgent ticket',
-    urgentWaiting: 'Muza called · waiting for reply',
     replying: 'Replying',
-    awaiting: 'Waiting for a reply',
-    callingMuza: 'Calling Muza',
-    callingLeak: 'Calling Leak',
     urgentClosed: 'The urgent chat was closed automatically by Leak. You can keep talking to Leak.',
-    leakEvaluating: 'reading the context and assessing complexity',
-    muzaAnalyzing: 'Muza is in front · waiting for her reply',
-    waitMuza: 'Muza in front · waiting for her reply',
-    waitingMikael: 'Muza called Mikael · waiting for reply',
+    waitMuza: 'Waiting for Muza',
+    waitingMikael: 'Waiting for Mikael',
     noteLeak:
       'Ticket open. Leak, the agent of this site, stays in front of the conversation. Muza only takes over if Leak calls @muza, for specific and complex matters that need higher reasoning — that is why she answers more slowly. Muza controls Mikael\'s whole automated ecosystem.',
     noteMuza:
@@ -330,7 +309,6 @@ function urgentTokenStoreKey() {
 }
 
 let chatTimer = null
-let paintedChatTotal = 0
 let paintedUrgTotal = 0
 let urgentTimer = null
 let urgListTimer = null
@@ -339,22 +317,7 @@ let fallbackConvoId = ''
 let urgentResuming = false
 const fallbackUrgentTokens = {}
 
-/* Os mascotes (desenho e SVG inline) vivem em ./mascot.js. */
-
-let heroMountedKey = ''
-let heroMountedState = ''
-/* The start screen entrance plays once per visit, not on every repaint. */
-let startIntroPlayed = false
-
-function stopHeroMascot() {
-  heroMountedKey = ''
-  heroMountedState = ''
-}
-
-/* Leak is always the agent of this site. Muza only takes over when Leak calls @muza. */
-function activeAgentKey() {
-  return state.urgentActive && state.urgentAgent === 'muza' ? 'muza' : 'leak'
-}
+let chatStage = null
 
 /* Line key of a chat message: Leak (emerald) or Muza (amber). */
 function agentKeyOfMessage(message) {
@@ -402,219 +365,9 @@ function agentIsSpeaking(key) {
   return typingAgent() === key || speakingKey === key
 }
 
-/* A busy agent first looks like it is thinking (searching for the answer).
-   A long wait, or Muza busy with a long task in the urgent chat, turns it
-   into executing (tools, searches and longer actions). */
-const LONG_BUSY_MS = 6500
-let busySince = 0
-let busyPhaseTimer = null
-
-function busyPhase() {
-  if (state.urgentBusy) return 'executing'
-  if (!state.chatBusy) {
-    busySince = 0
-    return ''
-  }
-  if (!busySince) busySince = Date.now()
-  return Date.now() - busySince >= LONG_BUSY_MS ? 'executing' : 'thinking'
-}
-
-function stopBusyPhaseTimer() {
-  if (busyPhaseTimer) {
-    clearTimeout(busyPhaseTimer)
-    busyPhaseTimer = null
-  }
-}
-
-/* Switches the busy lines' state in place when thinking turns into executing,
-   so the line changes behavior without a re-render. */
-function markBusyExecuting() {
-  busyPhaseTimer = null
-  if (!state.chatBusy || busyPhase() !== 'executing') return
-  const key = activeAgentKey()
-  document.querySelectorAll('.ot-line[data-state="thinking"]').forEach((el) => {
-    if (el.getAttribute('data-agent') === key) el.setAttribute('data-state', 'executing')
-  })
-  const header = document.querySelector('#ot-agent')
-  if (header && header.dataset.state === 'thinking') header.dataset.state = 'executing'
-}
-
-function startBusyPhaseTimer() {
-  stopBusyPhaseTimer()
-  busySince = Date.now()
-  busyPhaseTimer = setTimeout(markBusyExecuting, LONG_BUSY_MS)
-}
-
-/* Live hero mascot. The normal chat and ticket show the active agent of the conversation. */
-function mountHeroMascot() {
-  const host = document.querySelector('#ot-hero-mascot')
-  if (!host) {
-    stopHeroMascot()
-    return
-  }
-  const key = activeAgentKey()
-  const avatarState = state.chatBusy || state.urgentBusy ? busyPhase() : 'idle'
-  if (heroMountedKey === key && heroMountedState === avatarState && host.firstChild) return
-  heroMountedKey = key
-  heroMountedState = avatarState
-  host.innerHTML = agentMascotSVG(key, avatarState, 108)
-}
-
-/* Panel header of the public chat: Leak in the normal chat, Muza in the second chat. */
-function agentHeaderHTML(agentKey, agentState = 'idle') {
-  const key = AGENTS[agentKey] ? agentKey : 'leak'
-  const agent = AGENTS[key]
-  const live = {
-    thinking: t('thinking'),
-    working: t('thinking'),
-    executing: t(key === 'muza' ? 'taskMuza' : 'taskLeak'),
-    speaking: t('replying'),
-    waiting: t('awaiting'),
-  }[agentState]
-  const sub = live || (key === 'muza' ? t('muzaSub') : t('panelSub'))
-  const dots = live ? '<span class="ot-live-dots" aria-hidden="true"><i></i><i></i><i></i></span>' : ''
-  return `<span class="ot-agent-mark" data-agent="${key}">${mascotSVG(24, key, agentState)}</span>
-    <div class="overthinker-title-wrap">
-      <h3>${agent.name}</h3>
-      <p${live ? ' class="is-live"' : ''}>${dots}${esc(sub)}</p>
-    </div>`
-}
-
-function paintAgentHeader() {
-  const wrap = document.querySelector('#ot-agent')
-  if (!wrap) return
-  const key = activeAgentKey()
-  const busy = state.chatBusy || state.urgentBusy
-  const speaking = agentIsSpeaking(key)
-  const agentState = busy ? busyPhase() : speaking ? 'speaking' : state.urgentActive && (state.urgentNeedsMikael || state.urgentMuzaPending) ? 'waiting' : 'idle'
-  wrap.dataset.agent = key
-  wrap.dataset.state = agentState
-  wrap.innerHTML = agentHeaderHTML(key, agentState)
-  const composer = document.querySelector('#ot-form')
-  if (composer) composer.dataset.agent = key
-}
-
 /* Only an agent command can animate a handoff. Visitor text never triggers it. */
 function isAgentCall(message) {
   return message?.command && (message.content === '@muza' || message.content === '@leak')
-}
-
-/* What the active agent is doing now: working, waiting for Mikael, or idle. */
-function agentPresenceInfo() {
-  const key = activeAgentKey()
-  const phase = busyPhase()
-  if (phase) {
-    return {
-      key,
-      state: phase,
-      label: t(key === 'muza' ? 'muzaAnalyzing' : 'leakEvaluating'),
-      visible: true,
-    }
-  }
-  const talker = typingAgent() || speakingKey
-  if (talker) {
-    return {
-      key: talker,
-      state: isAgentCall(state.chatMessages.at(-1)) ? 'calling' : 'speaking',
-      label: t(talker === 'muza' ? 'muzaAnalyzing' : 'leakEvaluating'),
-      visible: true,
-    }
-  }
-  if (state.urgentActive && state.urgentNeedsMikael) {
-    return { key: 'muza', state: 'waiting', label: t('waitingMikael'), visible: true }
-  }
-  if (state.urgentActive && state.urgentMuzaPending) {
-    return { key: 'muza', state: 'waiting', label: t('waitMuza'), visible: true }
-  }
-  return { key, state: 'idle', label: t('heroStatusIdle'), visible: false }
-}
-
-/* Floating companion card: stays on screen while an agent works, then celebrates. */
-let companionKey = ''
-let companionState = ''
-let agentDoneKey = ''
-let agentDoneTimer = null
-
-function markAgentDone(key) {
-  agentDoneKey = key
-  if (agentDoneTimer) clearTimeout(agentDoneTimer)
-  agentDoneTimer = setTimeout(() => {
-    agentDoneKey = ''
-    agentDoneTimer = null
-    syncAgentPresence()
-  }, 2400)
-}
-
-function showCompanion(info) {
-  const root = document.querySelector('#ot-companion')
-  if (!root) return
-  const mode =
-    info.state === 'done' ? 'done' : info.state === 'thinking' || info.state === 'executing' ? 'working' : info.state
-  root.hidden = false
-  root.dataset.agent = info.key
-  root.dataset.mode = mode
-  const nameNode = root.querySelector('#ot-companion-name')
-  const labelNode = root.querySelector('#ot-companion-state')
-  if (nameNode) nameNode.textContent = AGENTS[info.key].name
-  if (labelNode) {
-    const labels = {
-      speaking: t('replying'),
-      calling: t(info.key === 'leak' ? 'callingMuza' : 'callingLeak'),
-    }
-    labelNode.textContent = labels[info.state] || info.label
-  }
-  const host = root.querySelector('#ot-companion-avatar')
-  if (!host) return
-  if (companionKey === info.key && companionState === info.state && host.firstChild) return
-  companionKey = info.key
-  companionState = info.state
-  host.innerHTML = mascotSVG(58, info.key, info.state)
-}
-
-function hideCompanion() {
-  const root = document.querySelector('#ot-companion')
-  if (root) {
-    root.hidden = true
-    delete root.dataset.mode
-  }
-  companionKey = ''
-  companionState = ''
-}
-
-function stopCompanion() {
-  if (agentDoneTimer) {
-    clearTimeout(agentDoneTimer)
-    agentDoneTimer = null
-  }
-  agentDoneKey = ''
-  hideCompanion()
-}
-
-function syncAgentPresence() {
-  const info = agentPresenceInfo()
-  const tile = document.querySelector('.overthinker-hero-mascot')
-  if (tile) {
-    tile.dataset.agent = info.key
-    tile.classList.toggle('is-busy', state.chatBusy || state.urgentBusy)
-    tile.classList.toggle('is-waiting', info.state === 'waiting')
-    const status = tile.querySelector('#ot-hero-status-text')
-    if (status) status.textContent = info.label
-  }
-  if (info.visible) {
-    if (agentDoneTimer) {
-      clearTimeout(agentDoneTimer)
-      agentDoneTimer = null
-    }
-    agentDoneKey = ''
-    showCompanion(info)
-    return
-  }
-  if (agentDoneKey === info.key) {
-    showCompanion({ ...info, state: 'done', label: t('taskDone') })
-    return
-  }
-  const root = document.querySelector('#ot-companion')
-  if (companionKey || (root && !root.hidden)) hideCompanion()
 }
 
 function loadChatMessages() {
@@ -908,10 +661,9 @@ function render() {
   stopTyping()
   stopUrgentPolling()
   stopUrgentAdminPolling()
-  stopHeroMascot()
-  stopCompanion()
+  chatStage?.destroy()
+  chatStage = null
   stopAgentSpeaking()
-  paintedChatTotal = 0
   paintedUrgTotal = 0
   if (!state.ready) {
     if (!document.querySelector('.boot')) app.insertAdjacentHTML('beforebegin', BOOT_HTML)
@@ -3218,6 +2970,8 @@ function langSwitchHTML() {
             </div>
             <button type="button" class="ot-theme-toggle" id="ot-help" aria-haspopup="dialog" title="${esc(t('tutorial'))}" aria-label="${esc(t('tutorial'))}">${icon('help')}</button>
             <button type="button" class="ot-theme-toggle" id="ot-theme-toggle"></button>
+            <button type="button" class="overthinker-icon-btn" id="ot-token-btn" title="${esc(t('tokenButton'))}" aria-label="${esc(t('tokenButton'))}">${icon('key')}</button>
+            <button type="button" class="overthinker-icon-btn" id="ot-reset" title="${esc(t('reset'))}" aria-label="${esc(t('reset'))}" hidden>${icon('refresh')}</button>
             ${audioToggleHTML()}
             ${homeLinkHTML()}
           </div>`
@@ -3281,14 +3035,6 @@ function setLang(next) {
   }
 }
 
-function chatHeroHTML() {
-  const key = activeAgentKey()
-  return `
-  <div class="overthinker-hero ot-start${startIntroPlayed ? '' : ' is-enter'}" data-agent="${key}">
-    <span id="ot-hero-mascot"></span>
-  </div>`
-}
-
 function chatMsgHTML(message, index, isNew = false) {
   const mascotKey = agentKeyOfMessage(message)
   const isLatest = index === state.chatMessages.length - 1
@@ -3336,94 +3082,48 @@ function chatMsgHTML(message, index, isNew = false) {
   </div>`
 }
 
-function chatHistoryHTML() {
-  const hasUser = state.chatMessages.some((item) => item.role === 'user')
-  if (!hasUser) return chatHeroHTML()
-  const busyAgent = activeAgentKey()
-  const busy = state.chatBusy || state.urgentBusy
-  const busyState = busy ? busyPhase() : 'idle'
-  const waitingMuza = state.urgentActive && !busy && (state.urgentNeedsMikael || state.urgentMuzaPending)
-  const activity = busy ? busyAgent : waitingMuza ? 'muza' : ''
-  return [
-    ...state.chatMessages.map((message, index) => chatMsgHTML(message, index, index >= paintedChatTotal)),
-    activity
-      ? `<div class="overthinker-thinking" data-agent="${activity}">
-          <span class="overthinker-thinking-mascot" data-line-slot="activity">${mascotSVG(26, activity, busy ? busyState : 'waiting')}</span>
-          <span>${AGENTS[activity].name}</span>
-          <span class="overthinker-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-        </div>`
-      : '',
-    state.chatError ? `<div class="overthinker-error" role="alert">${esc(state.chatError)}</div>` : '',
-  ].join('')
-}
-
 function announce(text) {
   const node = document.querySelector('#ot-status')
   if (node) node.textContent = String(text || '').slice(0, 600)
 }
 
-function paintAgentNote() {
+function paintChat(follow = false) {
+  const presence = stagePresence(state, typingAgent() || speakingKey)
+  chatStage?.update(presence)
+  const list = document.querySelector('#ot-messages')
+  if (!list) return
+  const hasUser = state.chatMessages.some(item => item.role === 'user')
+  document.querySelector('#ot-reset').hidden = !hasUser
   const note = document.querySelector('#ot-agent-note')
-  if (!note) return
-  if (!state.urgentActive) {
-    note.hidden = true
-    note.innerHTML = ''
-    return
+  note.hidden = !state.urgentActive
+  if (state.urgentActive && note.dataset.agent !== presence.agent) {
+    note.dataset.agent = presence.agent
+    note.querySelector('summary').textContent = t('urgentPill')
+    note.querySelector('p').textContent = t(presence.agent === 'muza' ? 'noteMuza' : 'noteLeak')
   }
-  const agent = activeAgentKey()
-  const busy = state.chatBusy || state.urgentBusy
-  const speaking = !busy && agentIsSpeaking(agent)
-  const stateName = busy ? busyPhase() : speaking ? 'speaking' : agent === 'muza' && (state.urgentNeedsMikael || state.urgentMuzaPending) ? 'waiting' : 'idle'
-  note.hidden = false
-  note.dataset.agent = agent
-  note.innerHTML = `<span class="ot-agent-note-mascot">${mascotSVG(22, agent, stateName)}</span><span>${esc(agent === 'muza' ? t('noteMuza') : t('noteLeak'))}</span>`
-}
 
-function paintChat() {
-  const list = document.querySelector('#ot-messages')
-  if (!list) return
-  list.innerHTML = chatHistoryHTML()
-  paintedChatTotal = state.chatMessages.length
-  const hasUser = state.chatMessages.some((item) => item.role === 'user')
-  if (!hasUser && list.closest('.ot-page')) startIntroPlayed = true
-  const reset = document.querySelector('#ot-reset')
-  if (reset) reset.hidden = !hasUser
-  const pill = document.querySelector('#ot-urgent-pill')
-  if (pill) pill.hidden = !state.urgentActive
-  paintAgentHeader()
-  paintAgentNote()
-  mountHeroMascot()
-  syncAgentPresence()
-  if (!hasUser) {
-    list.scrollTop = 0
-    if (list.closest('.ot-page')) window.scrollTo(0, 0)
-    return
+  // Preserva seleção e posição de leitura. Só a fala em curso e as novas
+  // mensagens precisam de HTML novo. Retomar por código troca todo o histórico.
+  const history = document.querySelector('#ot-history')
+  const messages = hasUser ? state.chatMessages : []
+  const count = history.childElementCount
+  const live = [state.chatTyping?.index, speakingKey ? messages.length - 1 : -1]
+  const refresh = new Set(live)
+  for (const row of history.querySelectorAll('[data-live]')) refresh.add(Number(row.dataset.live))
+  for (const index of refresh) {
+    if (index >= 0 && index < count) history.children[index].outerHTML = chatMsgHTML(messages[index], index)
   }
-  scrollChatToEnd()
-  // Scroll again after the layout settles, so the latest activity stays in view.
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(() => {
-      if (list.isConnected) scrollChatToEnd()
-    })
+  if (messages.length > count) {
+    const added = messages.slice(count).map((message, i) => chatMsgHTML(message, count + i, true))
+    history.insertAdjacentHTML('beforeend', added.join(''))
   }
-}
-
-/* The public chat scrolls with the page; the admin ticket scrolls in its own box. */
-function scrollChatToEnd() {
-  const list = document.querySelector('#ot-messages')
-  if (!list) return
-  if (list.closest('.ot-page')) {
-    window.scrollTo(0, document.documentElement.scrollHeight)
-    return
+  for (const index of live) {
+    if (history.children[index]) history.children[index].dataset.live = index
   }
-  list.scrollTop = list.scrollHeight
-}
-
-function chatNearEnd(list) {
-  if (list.closest('.ot-page')) {
-    return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 180
-  }
-  return list.scrollHeight - list.scrollTop - list.clientHeight < 120
+  const error = list.querySelector('.overthinker-error')
+  error.hidden = !state.chatError
+  if (error.textContent !== state.chatError) error.textContent = state.chatError
+  chatStage.follow(follow)
 }
 
 function startTyping(index) {
@@ -3445,7 +3145,6 @@ function startTyping(index) {
   chatTimer = setInterval(() => {
     pos = Math.min(full.length, pos + 4)
     const node = document.querySelector('#ot-messages [data-type]')
-    const list = document.querySelector('#ot-messages')
     if (!state.chatTyping || !node) {
       stopTyping()
       paintChat()
@@ -3453,12 +3152,9 @@ function startTyping(index) {
     }
     state.chatTyping.shown = full.slice(0, pos)
     node.textContent = state.chatTyping.shown
-    if (list && chatNearEnd(list)) {
-      scrollChatToEnd()
-    }
+    chatStage?.follow()
     if (pos >= full.length) {
       stopTyping()
-      markAgentDone(activeAgentKey())
       paintChat()
       playSound('done')
     }
@@ -3469,8 +3165,8 @@ async function sendVisitor(question) {
   const text = String(question || '').trim()
   if (!text || state.chatBusy) return
 
+  stopAgentSpeaking()
   state.chatBusy = true
-  startBusyPhaseTimer()
   state.chatError = ''
   state.chatMessages.push({ role: 'user', content: text.slice(0, 800) })
   saveChatMessages()
@@ -3484,7 +3180,7 @@ async function sendVisitor(question) {
     input.disabled = true
   }
   if (button) button.disabled = true
-  paintChat()
+  paintChat(true)
 
   try {
     const history = state.chatMessages
@@ -3561,7 +3257,7 @@ async function sendVisitor(question) {
       pulseAgentSpeaking(agentKeyOfMessage({ agentRole }), data.command)
     }
     if (data.closed) {
-      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true })
+      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true, closed: true })
       state.urgentActive = false
       state.urgentAgent = 'leak'
       state.urgentBusy = false
@@ -3569,9 +3265,7 @@ async function sendVisitor(question) {
       state.urgentMuzaPending = false
     }
     saveChatMessages()
-    stopBusyPhaseTimer()
     state.chatBusy = false
-    markAgentDone(activeAgentKey())
     if (data.command) playSound('command')
     else if (data.closed) playSound('notice')
     else if (data.urgent && data.activated) playSound('ticket')
@@ -3583,12 +3277,10 @@ async function sendVisitor(question) {
       if (String(reply).length > 1600) pulseAgentSpeaking(agentKeyOfMessage({ agentRole }), reply)
       startTyping(replyIndex)
     } else {
-      if (!reply && !data.command && !data.closed) pulseAgentSpeaking('leak', t('fallbackReply'))
       paintChat()
     }
     if (data.urgent && !data.closed) pollUrgentOnce()
   } catch (err) {
-    stopBusyPhaseTimer()
     state.chatBusy = false
     if (err && err.status === 423 && err.data && err.data.paused) {
       // The chat is locked (by the admin or by the security system): show the warning.
@@ -3602,9 +3294,8 @@ async function sendVisitor(question) {
     state.chatError = err && err.message ? err.message : t('errorDefault')
     playSound('error')
     paintChat()
-    announce(state.chatError)
+    chatStage?.disturb()
   } finally {
-    stopBusyPhaseTimer()
     const liveInput = document.querySelector('#ot-input')
     if (liveInput) {
       liveInput.disabled = false
@@ -3629,15 +3320,7 @@ function chatPageHTML() {
       ${state.notice ? `<p class="form-success ot-notice">${esc(state.notice)}</p>` : ''}
       <section class="ot-panel" id="ot-panel" aria-label="${esc(t('chatAria'))}">
         <div class="ot-body">
-          <header class="overthinker-header">
-            <div class="overthinker-brand" id="ot-agent" data-agent="${activeAgentKey()}">${agentHeaderHTML(activeAgentKey())}</div>
-            <div class="overthinker-header-actions">
-              <span class="overthinker-tool-badge ot-urgent-pill" id="ot-urgent-pill"${state.urgentActive ? '' : ' hidden'}>${esc(t('urgentPill'))}</span>
-              <button type="button" class="overthinker-icon-btn" id="ot-token-btn" title="${esc(t('tokenButton'))}" aria-label="${esc(t('tokenButton'))}">${icon('key')}</button>
-              <button type="button" class="overthinker-icon-btn" id="ot-reset" title="${esc(t('reset'))}" aria-label="${esc(t('reset'))}" hidden>${icon('refresh')}</button>
-            </div>
-          </header>
-          <div class="ot-agent-note" id="ot-agent-note" hidden></div>
+          ${stageHTML()}
           <div class="ot-token-wrap" id="ot-token-wrap" hidden>
             <form class="ot-token-bar" id="ot-token-form">
               <input id="ot-token-input" type="text" maxlength="12" placeholder="${esc(t('tokenPlaceholder'))}" aria-label="${esc(t('tokenPlaceholder'))}" autocomplete="off" spellcheck="false" />
@@ -3646,15 +3329,17 @@ function chatPageHTML() {
             <p class="form-error ot-token-error" id="ot-token-error" role="alert" hidden></p>
           </div>
           ${state.chatEnabled
-            ? `<div class="overthinker-messages" id="ot-messages"></div>
-          <p class="ot-sr" id="ot-status" role="status" aria-live="polite"></p>
+            ? `<div class="overthinker-messages" id="ot-messages" tabindex="0" role="region" aria-label="${esc(t('chatAria'))}">
+            <details id="ot-agent-note" hidden>
+              <summary></summary>
+              <p></p>
+            </details>
+            <div id="ot-history"></div>
+            <div class="overthinker-error" role="alert" hidden></div>
+          </div>
+          <p class="ot-sr" id="ot-status" role="status"></p>
           <div class="ot-dock">
-            <div class="ot-companion" id="ot-companion" hidden role="status" aria-live="polite" aria-label="${esc(t('companionAria'))}">
-              <span class="ot-companion-avatar" id="ot-companion-avatar"></span>
-              <strong id="ot-companion-name"></strong>
-              <span class="ot-companion-label" id="ot-companion-state"></span>
-            </div>
-            <form class="ot-composer" id="ot-form" data-agent="${activeAgentKey()}">
+            <form class="ot-composer" id="ot-form" data-agent="leak">
               <div class="ot-composer-line">
                 <textarea id="ot-input" rows="1" maxlength="800" placeholder="${esc(t('inputPlaceholder'))}" aria-label="${esc(t('inputAria'))}"></textarea>
                 <button type="submit" class="ot-composer-send" id="ot-send" aria-label="${esc(t('sendAria'))}"><span class="ot-composer-key">${esc(t('sendLabel'))}</span>${icon('up')}</button>
@@ -3674,7 +3359,8 @@ function chatPageHTML() {
 }
 
 function bindChatPage() {
-  paintChat()
+  chatStage = mountChat(document.querySelector('.ot-page'), t)
+  paintChat(true)
 
   const form = document.querySelector('#ot-form')
   const input = document.querySelector('#ot-input')
@@ -3707,7 +3393,6 @@ function bindChatPage() {
       playSound('reset')
       state.chatMessages = []
       state.chatError = ''
-      stopBusyPhaseTimer()
       state.chatBusy = false
       state.urgentActive = false
       state.urgentSeen = 0
@@ -3719,7 +3404,6 @@ function bindChatPage() {
       clearUrgentToken()
       newConversationId()
       saveChatMessages()
-      startIntroPlayed = false
       render()
     })
   }
@@ -3853,7 +3537,7 @@ async function pollUrgentOnce() {
       state.urgentNeedsMikael = false
       state.urgentMuzaReplied = false
       state.urgentMuzaPending = false
-      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true })
+      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true, closed: true })
       added = true
       lastKind = 'notice'
     }
@@ -3867,16 +3551,12 @@ async function pollUrgentOnce() {
       saveChatMessages()
       playSound(lastKind)
       if (lastText) {
-        if (lastAgent) {
-          markAgentDone(lastAgent === 'mikael' || lastAgent === 'muza' ? 'muza' : 'leak')
-          if (lastKind === 'reply' || lastKind === 'command') {
-            pulseAgentSpeaking(agentKeyOfMessage({ agentRole: lastAgent }), lastText)
-          }
+        if (lastAgent && (lastKind === 'reply' || lastKind === 'command')) {
+          pulseAgentSpeaking(agentKeyOfMessage({ agentRole: lastAgent }), lastText)
         }
         announce(lastText)
       }
       paintChat()
-      scrollChatToEnd()
     } else if (snapshot() !== before) {
       paintChat()
     }
@@ -3929,6 +3609,7 @@ async function resumeUrgent(value) {
       }
     })
     state.chatMessages = mapped
+    document.querySelector('#ot-history')?.replaceChildren()
     state.urgentSeen = seen
     state.urgentActive = data.active === true || data.status === 'open'
     state.urgentMuzaReplied = Boolean(data.muza_replied)
@@ -3940,16 +3621,14 @@ async function resumeUrgent(value) {
     state.chatBusy = false
     if (!state.urgentActive) {
       state.urgentAgent = 'leak'
-      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true })
+      state.chatMessages.push({ role: 'assistant', content: t('urgentClosed'), systemNotice: true, closed: true })
     }
     saveChatMessages()
     const wrap = document.querySelector('#ot-token-wrap')
     if (wrap) wrap.hidden = true
     const input = document.querySelector('#ot-token-input')
     if (input) input.value = ''
-    paintChat()
-    const box = document.querySelector('#ot-messages')
-    if (box) box.scrollTop = box.scrollHeight
+    paintChat(true)
     announce(t('urgentResumed'))
     if (state.urgentActive) pollUrgentOnce()
   } catch (err) {
@@ -4346,9 +4025,8 @@ function blockZoom() {
     'touchend',
     (event) => {
       const now = Date.now()
-      // Os controles do tutorial já usam touch-action: manipulation.
-      // Um toque logo após deslizar ainda deve acionar o botão ou o portfólio.
-      if (event.target.closest('.tutorial button, .tutorial a')) return
+      // Um toque logo após deslizar ou interagir com a onda deve continuar funcionando.
+      if (event.target.closest('.tutorial button, .tutorial a, .ot-page')) return
       if (now - lastTap < 320) stop(event)
       lastTap = now
     },

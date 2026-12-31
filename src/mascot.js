@@ -137,6 +137,37 @@ export function mascotSVG(size = 24, agentKey = 'leak', state = 'idle') {
   return `<span class="ot-mascot ot-mascot-${key}" data-agent="${key}" data-state="${current}" aria-hidden="true">${agentMascotSVG(key, state, size)}</span>`
 }
 
+// Os fios e os pontos luminosos compartilham a curva viva do agente.
+function addTrails(line) {
+  const curve = line.querySelector('path')
+  const count = 24
+  const trails = Array.from({ length: count }, (_, i) => {
+    const t = (i + 1) / count
+    const scale = 1 - 1.55 * t
+    const dx = (line.dataset.agent === 'leak' ? -1 : 1) * 14 * t
+    return `<use href="#${curve.id}" transform="translate(${dx} ${MID_Y * (1 - scale)}) scale(1 ${scale})" stroke-width=".85" opacity="${.42 - .32 * t}"/>`
+  })
+  line.querySelector('defs').insertAdjacentHTML('afterend', trails.join(''))
+  line.insertAdjacentHTML('beforeend', `
+    <use href="#${curve.id}" class="wave-sparks" stroke-width="3.5" stroke-dasharray=".1 193 .1 73 .1 137"/>
+    <use href="#${curve.id}" class="wave-glint" stroke-width="2" stroke-dasharray="34 480"/>`)
+}
+
+export function bindWaves(waves) {
+  const lines = waves.querySelectorAll('.ot-line')
+  lines.forEach(addTrails)
+  function excite(event) {
+    for (const line of lines) {
+      const { left, width } = line.getBoundingClientRect()
+      const x = (event.clientX - left) / width
+      if (x >= 0 && x <= 1) pulseLine(line, x)
+    }
+  }
+  waves.onpointerdown = excite
+  waves.onpointermove = excite
+  return lines
+}
+
 /* ---------- Motor de movimento orgânico ---------- */
 
 const canMove =
@@ -308,7 +339,7 @@ export function pulseLine(el, position) {
   inst.pulse.until = clock + .12
 }
 
-function frame(motion, P, t, pulse) {
+function frame(motion, P, t, pulse, stage = false) {
   const { w, energy, callTime, doneTime } = motion
   const { seed, phase } = P
   const sp = t * P.tempo
@@ -364,6 +395,7 @@ function frame(motion, P, t, pulse) {
     }
     if (w.calling) y += w.calling * 11 * callStrength * packet(x, callX, 18)
     if (w.done) y += 9 * settle * packet(x, 60, 24)
+    if (stage) y *= 1 + .32 * w.waiting - .72 * w.done
     if (pulse) y += 2.6 * pulse.strength * packet(x, pulse.x, 14)
     ys.push(MID_Y + y)
   }
@@ -426,7 +458,11 @@ function tick(now) {
       pulse.strength += (Number(active) - pulse.strength) * (1 - Math.exp(-dt / (active ? .06 : .22)))
       if (!active && pulse.strength < .005) inst.pulse = null
     }
-    if (!pulse && motion.w.idle === 1) {
+    // No palco, o ritmo de espera e de encerramento muda sem saltos de fase.
+    if (inst.stage) {
+      const speed = 1 - .58 * motion.w.waiting - .88 * motion.w.done
+      inst.time += dt * speed
+    } else if (!pulse && motion.w.idle === 1) {
       idle[key] ??= frame(motion, TUNING[key], clock)
       paint(inst, idle[key])
       continue
@@ -445,7 +481,7 @@ function tick(now) {
       motion.charEnergy = 0
       motion.pauseUntil = 0
     }
-    paint(inst, frame(motion, P, clock, pulse))
+    paint(inst, frame(motion, P, inst.time ?? clock, pulse, inst.stage))
   }
   rafId = requestAnimationFrame(tick)
 }
@@ -455,11 +491,12 @@ function tick(now) {
 function addLine(el, removed) {
   if (!el.isConnected || lines.has(el)) return
   const key = el.dataset.agent
-  const host = el.closest('[data-line-slot], #ot-agent, #ot-agent-note, #ot-companion-avatar')
+  const stage = el.parentElement.classList.contains('ot-waves')
+  const host = el.closest('[data-line-slot]')
   const slot = host && key + ':' + (host.dataset.lineSlot || host.id)
   const previous = removed?.get(slot)
   const inst = {
-    key, slot,
+    key, slot, stage, time: stage ? clock : null,
     target: lineState(el.dataset.state),
     motion: previous?.motion || newMotion(),
     curve: el.querySelector('path'),
