@@ -936,7 +936,7 @@ function render() {
     }
     setPublicMeta()
     if (tutorialPending()) {
-      showTutorial(app, render)
+      showTutorial(app, homeLinkHTML(), render)
       dismissBoot(boot)
       return
     }
@@ -3201,6 +3201,10 @@ function paintThemeToggle() {
 
 document.addEventListener('leak-theme-change', paintThemeToggle)
 
+function homeLinkHTML() {
+  return `<a class="ot-home-link" href="https://datazeromi.vercel.app" title="${esc(t('home'))}" aria-label="${esc(t('home'))}">${icon('home')}</a>`
+}
+
 function langSwitchHTML() {
   return `<div class="ot-rail-tools">
             <div class="ot-lang-switch" role="group" aria-label="${esc(t('langAria'))}">
@@ -3212,7 +3216,7 @@ function langSwitchHTML() {
             <button type="button" class="ot-theme-toggle" id="ot-help" aria-haspopup="dialog" title="${esc(t('tutorial'))}" aria-label="${esc(t('tutorial'))}">${icon('help')}</button>
             <button type="button" class="ot-theme-toggle" id="ot-theme-toggle"></button>
             ${audioToggleHTML()}
-            <a class="ot-home-link" href="https://datazeromi.vercel.app" title="${esc(t('home'))}" aria-label="${esc(t('home'))}">${icon('home')}</a>
+            ${homeLinkHTML()}
           </div>`
 }
 
@@ -3687,7 +3691,7 @@ function bindChatPage() {
     })
   }
 
-  document.querySelector('#ot-help').addEventListener('click', () => showTutorial(app))
+  document.querySelector('#ot-help').addEventListener('click', () => showTutorial(app, homeLinkHTML()))
 
   document.querySelectorAll('.ot-lang-switch [data-lang]').forEach((button) => {
     button.addEventListener('click', () => setLang(button.dataset.lang))

@@ -10,10 +10,12 @@ test('home link sits next to the audio toggle and points to datazeromi', () => {
   assert.ok(toolsMatch, 'rail tools block must exist')
   const block = toolsMatch[0]
   const toggleAt = block.indexOf('audioToggleHTML()')
-  const homeAt = block.indexOf('class="ot-home-link"')
+  const homeAt = block.indexOf('homeLinkHTML()')
   assert.ok(toggleAt >= 0, 'audio toggle must be in the block')
   assert.ok(homeAt > toggleAt, 'home link must come right after the audio toggle')
-  assert.match(block, /href="https:\/\/datazeromi\.vercel\.app"/)
+  const home = main.match(/function homeLinkHTML\(\)[\s\S]*?\n\}/)[0]
+  assert.match(home, /class="ot-home-link"/)
+  assert.match(home, /href="https:\/\/datazeromi\.vercel\.app"/)
 })
 
 test('home link has localized accessible labels', () => {
