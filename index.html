@@ -58,6 +58,7 @@
       .boot.is-leaving { opacity: 0; pointer-events: none; }
       .boot-mark {
         margin: 0;
+        text-align: center;
         color: var(--text);
         font-size: clamp(1.375rem, 4vw, 1.625rem);
         font-weight: 600;
@@ -68,6 +69,14 @@
         color: var(--emerald);
         font: 500 0.85em "JetBrains Mono", ui-monospace, monospace;
         letter-spacing: 0;
+      }
+      .boot-mark small {
+        display: block;
+        margin-top: 0.45rem;
+        color: var(--faint);
+        font-size: 0.75rem;
+        font-weight: 400;
+        letter-spacing: 0.045em;
       }
       .boot-line {
         width: min(88vw, 28rem);
@@ -112,11 +121,16 @@
         line-height: 1.5;
       }
       @media (prefers-reduced-motion: no-preference) {
+        .boot-note { animation: bootWake 900ms ease-in-out 800ms backwards; }
         /* A Muza responde depois do Leak. As luzes se encontram no cruzamento das curvas. */
         .boot-line g { animation: bootWave 3.6s ease-in-out -1.5s infinite; }
         .boot-line .boot-muza { animation-delay: -1.1s; }
         .boot-line use { animation: bootLight 3.6s linear -1.55s infinite; }
         .boot-muza use { animation-delay: -0.9s; }
+      }
+      @keyframes bootWake {
+        from { opacity: 0; }
+        55%, 100% { opacity: 1; }
       }
       @keyframes bootWave {
         0%, 100% { transform: translateY(var(--lift)) scaleY(0.36); }
@@ -147,22 +161,23 @@
     </script>
   </head>
   <body>
-    <div id="app">
-      <div class="boot" role="status">
-        <p class="boot-mark"><b>$</b> LEAK</p>
-        <svg class="boot-line" aria-hidden="true" viewBox="0 0 360 88">
-          <g class="boot-leak">
-            <path id="boot-leak" pathLength="100" d="M-24 44 C20 44 38 34 64 34 S94 63 119 63 S152 16 179 16 S219 62 246 62 S281 37 306 37 S348 44 384 44"/>
-            <use href="#boot-leak"/>
-          </g>
-          <g class="boot-muza">
-            <path id="boot-muza" pathLength="100" d="M384 44 C344 44 326 55 299 55 S267 21 239 21 S201 68 172 68 S138 28 111 28 S78 51 53 51 S16 44 -24 44"/>
-            <use href="#boot-muza"/>
-          </g>
-        </svg>
-        <p class="boot-note">acordando o leak…</p>
-      </div>
+    <div class="boot" role="status">
+      <p class="boot-mark"><b>$</b> LEAK E MUZA
+        <small lang="en">a development by Mikael Ferreira</small>
+      </p>
+      <svg class="boot-line" aria-hidden="true" viewBox="0 0 360 88">
+        <g class="boot-leak">
+          <path id="boot-leak" pathLength="100" d="M-24 44 C20 44 38 34 64 34 S94 63 119 63 S152 16 179 16 S219 62 246 62 S281 37 306 37 S348 44 384 44"/>
+          <use href="#boot-leak"/>
+        </g>
+        <g class="boot-muza">
+          <path id="boot-muza" pathLength="100" d="M384 44 C344 44 326 55 299 55 S267 21 239 21 S201 68 172 68 S138 28 111 28 S78 51 53 51 S16 44 -24 44"/>
+          <use href="#boot-muza"/>
+        </g>
+      </svg>
+      <p class="boot-note">acordando o leak…</p>
     </div>
+    <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -868,7 +868,9 @@ function onUrgentRoute() {
 const app = document.querySelector('#app')
 
 const BOOT_HTML = `<div class="boot" role="status">
-  <p class="boot-mark"><b>$</b> LEAK</p>
+  <p class="boot-mark"><b>$</b> LEAK E MUZA
+    <small lang="en">a development by Mikael Ferreira</small>
+  </p>
   <svg class="boot-line" aria-hidden="true" viewBox="0 0 360 88">
     <g class="boot-leak">
       <path id="boot-leak" pathLength="100" d="M-24 44 C20 44 38 34 64 34 S94 63 119 63 S152 16 179 16 S219 62 246 62 S281 37 306 37 S348 44 384 44"/>
@@ -884,7 +886,6 @@ const BOOT_HTML = `<div class="boot" role="status">
 
 function dismissBoot(boot) {
   if (!boot) return
-  app.appendChild(boot)
   const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (reduce) {
     boot.remove()
@@ -935,10 +936,10 @@ function render() {
   paintedChatTotal = 0
   paintedUrgTotal = 0
   if (!state.ready) {
-    if (!app.querySelector('.boot')) app.innerHTML = BOOT_HTML
+    if (!document.querySelector('.boot')) app.insertAdjacentHTML('beforebegin', BOOT_HTML)
     return
   }
-  const boot = app.querySelector('.boot')
+  const boot = document.querySelector('.boot')
   if (!state.user) {
     state.onLogin = onLoginRoute()
     if (state.health && state.health.adminExists === false) {
@@ -1034,6 +1035,11 @@ async function init() {
   }
 
   if (!state.user) await loadChatStatus()
+
+  // Aguarda só o tempo restante da mensagem, se ainda estiver animando.
+  const wake = document.querySelector('.boot-note')?.getAnimations?.()
+    .find(animation => animation.animationName === 'bootWake')
+  if (wake) await wake.finished.catch(() => {}) // Pode ser cancelada ao ativar movimento reduzido.
 
   if (state.user) state.view = viewFromHash()
   state.ready = true
