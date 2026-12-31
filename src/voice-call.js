@@ -1,5 +1,5 @@
 import { callApi } from './api.js'
-import { narrator, tones, encodeTurn } from './call-audio.js'
+import { narrator, tones, encodeTurn, holdMusic, isMuzaMessage } from './call-audio.js'
 import { microphone } from './call-mic.js'
 import { greeting, callEvent } from '../shared/voice.js'
 import './voice-call.css'
@@ -109,6 +109,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     c.mic?.close()
     c.voice.destroy()
     c.tones.stop()
+    panel.dataset.music = 'off'
     document.removeEventListener('visibilitychange', visibility)
     window.removeEventListener('pagehide', hide)
     panel.hidden = true
@@ -241,9 +242,12 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
       c.last = msg
       c.speaker = msg.agentRole === 'muza' ? 'muza' : 'leak'
       c.speakNow = false
-      if (c.speaker === 'muza' && !c.joined) {
-        c.joined = true
-        c.joinedUntil = Date.now() + 3200
+      if (c.speaker === 'muza') {
+        c.muzaEntered = true
+        if (!c.joined) {
+          c.joined = true
+          c.joinedUntil = Date.now() + 3200
+        }
       }
       render(c)
       if (c.sound && !c.voiceBlocked) await c.voice.say(msg.content, c.speaker)
@@ -260,8 +264,19 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     for (const msg of state.chatMessages.slice(c.cursor)) {
       if (msg.closed && c.ready) c.closed = true
       if (msg.role === 'assistant' && !msg.command && !msg.systemNotice && msg.content !== greeting[lang]) c.queue.push(msg)
+      if (isMuzaMessage(msg)) {
+        c.muzaEntered = true
+        if (!c.joined) {
+          c.joined = true
+          c.joinedUntil = Date.now() + 3200
+        }
+      }
     }
     c.cursor = state.chatMessages.length
+    if (c.muzaEntered && c.music) {
+      c.music = false
+      c.tones.stop()
+    }
     if (state.chatError && c.ready && state.chatError !== c.chatError) micError(c, 'offline')
     c.chatError = state.chatError
     if (c.closed && ((!c.speaker && !c.queue.length) || c.paused)) return finish()
@@ -298,11 +313,12 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     }
     if (c.error && c.session && !c.paused && !c.speaker && !c.text) option = 'retry'
     const hold = phase === 'waiting' || phase === 'mikael'
-    const music = hold && c.sound && !c.paused
+    const music = holdMusic({ muzaEntered: c.muzaEntered, paused: c.paused, sound: c.sound, waiting: hold })
     if (music !== c.music) {
       c.music = music
       c.tones.play(music ? 'hold' : '')
     }
+    panel.dataset.music = music ? 'on' : 'off'
     if (!hold) c.holdSince = 0
     else if (!c.holdSince) c.holdSince = Date.now()
     const remind = phase === 'waiting' && (Date.now() - c.holdSince) % 45000 > 35000
@@ -349,6 +365,8 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
       c.captions = true
       render(c)
     })
+    // Unlock speech synthesis inside the visitor's click, before any await.
+    c.voice.prime()
     ctx?.resume().catch(() => { c.blocked = true })
     panel.hidden = false
     form.hidden = true

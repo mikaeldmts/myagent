@@ -27,80 +27,245 @@ export function phrases(text, lang) {
   })
 }
 
-export function chooseVoice(voices, lang, agent) {
-  const female = /\b(female|feminina|luciana|francisca|maria|vitoria|fernanda|joana|camila|samantha|aria|jenny|zoe|zira|kate|helena|thalita)\b/i
-  const male = /\b(male|masculina|daniel|antonio|antônio|felipe|fabio|ricardo|paulo|lucas|david|alex|guy|mark|aaron)\b/i
-  function score(v) {
-    const name = v.name.normalize('NFD').replace(/\p{Mark}/gu, '')
-    const match = (agent === 'muza' ? female : male).test(name)
-    const opposite = (agent === 'muza' ? male : female).test(name)
-    return (match ? 10 : opposite ? -8 : 0) + (/natural|neural|enhanced|premium|aprimorada/i.test(name) ? 5 : 0)
-      + (/^pt[-_]BR/i.test(v.lang) ? 4 : 0) + (v.localService ? 1 : 0)
-  }
-  return voices.filter(v => v.lang.toLowerCase().split(/[-_]/)[0] === lang).sort((a, b) => score(b) - score(a))[0]
+// Só a primeira mensagem da Muza na chamada encerra a espera musical.
+export function isMuzaMessage(message) {
+  return Boolean(message) && message.role === 'assistant' && !message.command && !message.systemNotice &&
+    (message.agentRole === 'muza' || message.agentRole === 'mikael' || message.fromMikael === true)
 }
 
-// One utterance at a time. Browser cancellation does not always fire onend.
-export function narrator(lang, caption, unavailable) {
-  const synth = window.speechSynthesis
-  let voices = []
-  const refresh = () => { voices = synth?.getVoices() || [] }
-  refresh()
-  synth?.addEventListener?.('voiceschanged', refresh)
-  let cancel
-  function stop() {
-    if (!cancel) return
-    cancel(false)
-    synth?.cancel()
+// Depois da primeira mensagem da Muza, a espera é silenciosa pelo resto da chamada.
+export function holdMusic({ muzaEntered, paused, sound, waiting }) {
+  return Boolean(waiting && sound && !paused && !muzaEntered)
+}
+
+export function chooseVoice(voices, lang, agent) {
+  const female = /\b(female|feminina|feminino|luciana|francisca|maria|vitoria|fernanda|joana|camila|samantha|aria|jenny|zoe|zira|kate|helena|thalita|karen|moira|tessa|victoria|allison|susan|ava|emma|olivia|sonia|libby|natasha|catarina|ines|heloisa|raquel)\b/i
+  const male = /\b(male|masculino|masculina|daniel|antonio|felipe|fabio|ricardo|paulo|lucas|david|alex|guy|mark|aaron|fred|tom|george|james|ryan|brian|christopher|eric|roger|steffan|oliver|thomas|jorge|duarte|dinis|rodrigo|bruno|thiago)\b/i
+  function score(v) {
+    const name = String(v.name || '').normalize('NFD').replace(/\p{Mark}/gu, '')
+    const match = (agent === 'muza' ? female : male).test(name)
+    const opposite = (agent === 'muza' ? male : female).test(name)
+    return (match ? 10 : opposite ? -8 : 0) + (/natural|neural|enhanced|premium|aprimorada|wavenet/i.test(name) ? 5 : 0)
+      + (/^pt[-_]BR/i.test(v.lang) ? 4 : 0) + (v.localService ? 1 : 0)
   }
+  const same = voices.filter(v => String(v.lang || '').toLowerCase().split(/[-_]/)[0] === lang)
+  return same.sort((a, b) => score(b) - score(a))[0]
+}
+
+const defaultTiming = {
+  voicesTimeout: 900,
+  voicesLangTimeout: 160,
+  startTimeout: 6000,
+  retryTimeout: 4000,
+  cancelGap: 90,
+  phraseGap: 140,
+  pollInterval: 220,
+}
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+// One utterance at a time. The queue must survive a late voice list, a missing
+// preferred voice, a lost event and a browser that drops speak right after cancel.
+export function narrator(lang, caption, unavailable = () => {}, options = {}) {
+  const synth = options.synth ?? globalThis.window?.speechSynthesis
+  const Utterance = options.Utterance ?? globalThis.window?.SpeechSynthesisUtterance
+  const timing = { ...defaultTiming, ...(options.timing || {}) }
+  const langTag = lang === 'pt' ? 'pt-BR' : 'en-US'
+  let voices = []
+  let run = 0
+  let active = null
+  let waitAbort = null
+  let lastCancelAt = 0
+  let langWaited = false
+
+  const refresh = () => {
+    try { voices = synth?.getVoices?.() || [] } catch { voices = [] }
+  }
+  const onVoices = () => { refresh(); langWaited = false }
+  refresh()
+  synth?.addEventListener?.('voiceschanged', onVoices)
+
+  function cancelSpeech() {
+    lastCancelAt = Date.now()
+    try { synth?.cancel?.() } catch { /* synthesis may be unavailable */ }
+  }
+
+  function stop() {
+    run++
+    waitAbort?.()
+    const current = active
+    active = null
+    if (current) current.cancel()
+    else cancelSpeech()
+  }
+
+  // Must run synchronously inside the click gesture. iOS/WebKit unlocks speech
+  // only for an utterance started by the visitor, and mobile browsers may load
+  // the voice list only after the first speak.
+  function prime() {
+    if (!synth || !Utterance) return
+    refresh()
+    try { if (synth.paused) synth.resume?.() } catch { /* resume is optional */ }
+    try {
+      const line = new Utterance(' ')
+      line.lang = langTag
+      line.volume = 0
+      line.rate = 2
+      synth.speak(line)
+    } catch { /* synthesis may be unavailable */ }
+  }
+
+  function waitVoices(myRun, agent) {
+    refresh()
+    if (!synth || typeof synth.getVoices !== 'function') return Promise.resolve()
+    const hasLanguage = voices.some(v => String(v.lang || '').toLowerCase().split(/[-_]/)[0] === lang)
+    if (voices.length && (hasLanguage || langWaited)) return Promise.resolve()
+    const timeout = voices.length ? timing.voicesLangTimeout : timing.voicesTimeout
+    return new Promise(resolve => {
+      let done = false
+      let timer
+      let poll
+      const finish = () => {
+        if (done) return
+        done = true
+        clearTimeout(timer)
+        clearInterval(poll)
+        synth.removeEventListener?.('voiceschanged', changed)
+        if (waitAbort === finish) waitAbort = null
+        resolve()
+      }
+      const changed = () => {
+        refresh()
+        if (voices.length) finish()
+      }
+      waitAbort = finish
+      timer = setTimeout(() => {
+        refresh()
+        if (!hasLanguage) langWaited = true
+        finish()
+      }, timeout)
+      poll = setInterval(() => {
+        refresh()
+        if (voices.length) finish()
+      }, Math.max(30, Math.min(120, timeout / 3)))
+      synth.addEventListener?.('voiceschanged', changed)
+    })
+  }
+
+  function speakOnce(text, agent, fallback, myRun) {
+    return new Promise(resolve => {
+      if (run !== myRun) return resolve('stopped')
+      if (!synth || !Utterance) { unavailable(); return resolve('unavailable') }
+      try { if (synth.paused) synth.resume?.() } catch { /* resume is optional */ }
+      const voice = fallback ? null : chooseVoice(voices, lang, agent)
+      let line
+      try {
+        line = new Utterance(text)
+        line.lang = voice?.lang || langTag
+        if (voice) line.voice = voice
+        line.volume = 1
+        line.rate = agent === 'muza' ? 1 : .94
+        line.pitch = agent === 'muza' ? 1.08 : .87
+      } catch { return resolve('failed') }
+
+      let settled = false
+      let startedAt = 0
+      let sawSpeaking = false
+      let startTimer, endTimer, pollTimer
+      const cleanup = () => {
+        clearTimeout(startTimer)
+        clearTimeout(endTimer)
+        clearInterval(pollTimer)
+      }
+      const finish = result => {
+        if (settled) return
+        settled = true
+        cleanup()
+        if (active === control) active = null
+        resolve(result)
+      }
+      const control = {
+        cancel() { cancelSpeech(); finish('stopped') },
+      }
+      active = control
+      const abort = result => {
+        if (settled) return
+        finish(result)
+        cancelSpeech()
+      }
+
+      startTimer = setTimeout(() => abort('failed'), fallback ? timing.retryTimeout : timing.startTimeout)
+      line.onstart = () => {
+        if (settled || run !== myRun) return
+        startedAt = Date.now()
+        clearTimeout(startTimer)
+        endTimer = setTimeout(() => abort('stalled'), Math.max(4000, 2500 + text.length * 190))
+        if (typeof synth.speaking === 'boolean') {
+          pollTimer = setInterval(() => {
+            if (settled) return
+            if (synth.speaking || synth.pending) { sawSpeaking = true; return }
+            if (sawSpeaking && Date.now() - startedAt > timing.pollInterval) finish('done')
+          }, timing.pollInterval)
+        }
+      }
+      line.onend = () => { if (!settled) finish('done') }
+      line.onerror = event => {
+        if (settled) return
+        if (run !== myRun) { finish('stopped'); return }
+        finish(event?.error === 'not-allowed' ? 'not-allowed' : 'failed')
+      }
+      try { synth.speak(line) } catch { abort('failed') }
+    })
+  }
+
   async function say(text, agent) {
+    if (!synth || !Utterance) { unavailable(); return }
+    const myRun = ++run
+    if (active) {
+      const previous = active
+      active = null
+      previous.cancel()
+    }
     const parts = phrases(text, lang)
     for (const [index, part] of parts.entries()) {
+      if (run !== myRun) return
       caption(part)
       const clean = spoken(part)
       if (!clean) continue
-      if (!synth || !window.SpeechSynthesisUtterance) { unavailable(); return }
+      await waitVoices(myRun, agent)
+      if (run !== myRun) return
+      await wait(Math.max(0, timing.cancelGap - (Date.now() - lastCancelAt)))
+      if (run !== myRun) return
       refresh()
-      const ok = await new Promise(resolve => {
-        let timer
-        const finish = value => {
-          if (cancel !== finish) return
-          clearTimeout(timer)
-          cancel = null
-          resolve(value)
-        }
-        cancel = finish
-        function failed() {
-          if (cancel !== finish) return
-          unavailable()
-          stop()
-        }
-        try {
-          const line = new SpeechSynthesisUtterance(clean)
-          const voice = chooseVoice(voices, lang, agent)
-          line.lang = voice?.lang || (lang === 'pt' ? 'pt-BR' : 'en-US')
-          if (voice) line.voice = voice
-          line.rate = agent === 'muza' ? 1 : .94
-          line.pitch = agent === 'muza' ? 1.08 : .87
-          timer = setTimeout(failed, 4500)
-          line.onstart = () => {
-            if (cancel !== finish) return
-            clearTimeout(timer)
-            timer = setTimeout(failed, 6000 + clean.length * 145)
-          }
-          line.onend = () => {
-            if (cancel !== finish) return
-            clearTimeout(timer)
-            timer = setTimeout(() => finish(true), index === parts.length - 1 ? 0 : 185)
-          }
-          line.onerror = failed
-          synth.speak(line)
-        } catch { failed() }
-      })
-      if (!ok) return
+      let result = await speakOnce(clean, agent, false, myRun)
+      if (run !== myRun) return
+      if (result === 'failed') {
+        // The preferred voice may be missing or invalid on this device. Retry
+        // with the browser default voice for the language before moving on.
+        await wait(Math.max(0, timing.cancelGap - (Date.now() - lastCancelAt)))
+        if (run !== myRun) return
+        refresh()
+        result = await speakOnce(clean, agent, true, myRun)
+        if (run !== myRun) return
+      }
+      if (result === 'not-allowed' || result === 'unavailable') {
+        unavailable()
+        return
+      }
+      if (result === 'done' && index < parts.length - 1) {
+        await wait(timing.phraseGap)
+        if (run !== myRun) return
+      }
     }
   }
-  return { say, stop, destroy() { stop(); synth?.removeEventListener?.('voiceschanged', refresh) } }
+
+  return {
+    say, stop, prime,
+    destroy() {
+      stop()
+      synth?.removeEventListener?.('voiceschanged', onVoices)
+    },
+  }
 }
 
 // Original, quiet electric-piano loop. Schedule on the audio clock, never on the UI thread.
@@ -109,12 +274,16 @@ export function tones(ctx) {
   let loop
   function stop() {
     clearInterval(loop)
+    loop = 0
     if (!bus) return
     const output = bus
     bus = null
     const now = ctx.currentTime
     output.gain.cancelScheduledValues(now)
     output.gain.setTargetAtTime(0, now, .036)
+    setTimeout(() => {
+      try { output.disconnect() } catch { /* the call may have closed the context */ }
+    }, 360)
   }
   function play(mode) {
     stop()

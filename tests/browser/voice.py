@@ -21,18 +21,46 @@ const lang = navigator.language.startsWith('pt') ? 'pt' : 'en'
 sessionStorage.setItem(lang==='pt'?'nb_ot_chat':'nb_ot_chat_en', JSON.stringify(
     Array.from({length: 26}, (_,i) => ({role:i%2?'assistant':'user', content:'Histórico ' + (i+1)}))))
 window.calls = []
+window.attempts = []
 window.cancelled = 0
 window.tracks = []
 window.voices = []
+window.primeCalls = 0
+window.primeActivation = null
+window.failOnce = null
 const synth = new EventTarget()
+synth.paused = false
+synth.speaking = false
+synth.pending = false
 synth.getVoices = () => voices
 synth.speak = line => {
-  if (window.blocked) return line.onerror()
-  calls.push([line.text,line.voice?.name])
+  if (!line.text?.trim()) {
+    primeCalls++
+    primeActivation = navigator.userActivation ? navigator.userActivation.isActive : null
+    line.onstart?.()
+    line.onend?.()
+    return
+  }
+  if (window.blocked) {
+    attempts.push([line.text, line.voice?.name, 'blocked'])
+    return line.onerror?.({error:'not-allowed'})
+  }
+  if (window.failOnce && line.text === window.failOnce) {
+    window.failOnce = null
+    attempts.push([line.text, line.voice?.name, 'failed'])
+    return line.onerror?.({error:'voice-unavailable'})
+  }
+  attempts.push([line.text, line.voice?.name, 'ok'])
+  calls.push([line.text, line.voice?.name, line.lang])
+  synth.speaking = true
   line.onstart()
-  window.utteranceTimer = setTimeout(line.onend, line.voice?.name.includes('Female') && !window.quickReply ? 5000 : 180)
+  window.utteranceTimer = setTimeout(() => {
+    synth.speaking = false
+    line.onend()
+  }, line.voice?.name.includes('Female') && !window.quickReply ? 5000 : 180)
 }
-synth.cancel = () => { clearTimeout(utteranceTimer); cancelled++ }
+synth.cancel = () => { clearTimeout(utteranceTimer); synth.speaking = false; cancelled++ }
+synth.resume = () => { synth.paused = false }
 Object.defineProperty(window, 'speechSynthesis', {value:synth})
 window.SpeechSynthesisUtterance = class { constructor(text) { this.text=text } }
 navigator.mediaDevices.getUserMedia = async () => {
@@ -98,6 +126,7 @@ def check(browser, mobile):
     assert page.evaluate('tracks.length') == 0
     shot('before')
     btn('start').click()
+    assert page.evaluate('primeCalls === 1 && primeActivation === true')
     phase('ring')
     page.evaluate("""() => {
         window.voices = ['Female Neural','Male Enhanced'].map(name => ({name,lang:navigator.language}))
@@ -107,10 +136,13 @@ def check(browser, mobile):
     phase('welcome')
     expect(stage).to_have_attribute('data-agent','leak')
     phase('waiting')
+    expect(panel).to_have_attribute('data-music', 'on')
     assert page.evaluate('calls.every(c => c[1] === "Male Enhanced") && calls.length > 1')
     btn('sound').click()
     expect(btn('sound')).to_have_attribute('aria-pressed','false')
+    expect(panel).to_have_attribute('data-music', 'off')
     btn('sound').click()
+    expect(panel).to_have_attribute('data-music', 'on')
     expect(page.locator('#ot-history')).to_contain_text(GREETING[lang])
     assert page.evaluate("calls.length") == 4
     shot('wait')
@@ -118,8 +150,9 @@ def check(browser, mobile):
     urgent.update(muza_pending=False, messages=[{"id": 4, "role": "mikael", "content": hello}])
     phase('talking')
     expect(stage).to_have_attribute('data-agent','muza')
+    expect(panel).to_have_attribute('data-music', 'off')
     expect(page.locator('.vc-copy')).to_contain_text(hello.split('!')[0])
-    assert page.evaluate("calls.at(-1)[1] === 'Female Neural' && !calls.at(-1)[0].includes('*')")
+    assert page.evaluate("attempts.some(a => a[2] === 'ok' && a[1] === 'Female Neural' && !a[0].includes('*'))")
     page.wait_for_function('''() => {
         const list = document.querySelector('#ot-messages')
         return list.scrollHeight - list.clientHeight - list.scrollTop < 2
@@ -154,15 +187,28 @@ def check(browser, mobile):
     page.locator('.vc-action').click()
     phase('listen')
     # A second response arrives together with @leak and Leak's reply.
-    page.evaluate("window.quickReply=true")
+    # One utterance fails with a voice error; the fallback must keep the queue alive.
+    page.evaluate("window.quickReply=true; window.failOnce='Estou de volta.'")
     urgent.update(active_agent='leak', messages=[
         {"id": 7, "role":"mikael","content":"OK!"},
         {"id": 8, "role":"mikael","content":"@leak","kind":"comando"},
         {"id": 9, "role":"leak","content":"Estou de volta."}])
     expect(stage).to_have_attribute('data-agent','leak',timeout=8000)
-    page.wait_for_function("calls.some(c=>c[0]==='Estou de volta.' && c[1]==='Male Enhanced')")
-    assert page.evaluate("calls.at(-2)[0]==='OK!' && calls.at(-2)[1]==='Female Neural'")
+    page.wait_for_function("attempts.some(a=>a[0]==='Estou de volta.' && a[2]==='ok')")
+    assert page.evaluate("attempts.some(a=>a[0]==='Estou de volta.' && a[1]==='Male Enhanced' && a[2]==='failed')")
+    assert page.evaluate("attempts.some(a=>a[0]==='Estou de volta.' && !a[1] && a[2]==='ok')")
+    assert page.evaluate("calls.some(c=>c[0]==='OK!' && c[1]==='Female Neural')")
     assert page.evaluate("calls.every(c=>!c[0].includes('@'))")
+    phase('listen')
+    # After Muza has spoken once, later waits (Muza or Mikael) stay silent.
+    urgent.update(active_agent='muza', muza_pending=True, needs_mikael=True, messages=[])
+    phase('mikael')
+    expect(panel).to_have_attribute('data-music', 'off')
+    urgent.update(active_agent='muza', muza_pending=True, needs_mikael=False)
+    phase('waiting')
+    expect(panel).to_have_attribute('data-music', 'off')
+    urgent.update(active_agent='leak', muza_pending=False, needs_mikael=False)
+    phase('listen')
     page.evaluate('''() => {
         Object.defineProperty(document, 'hidden', {value:true, configurable:true})
         document.dispatchEvent(new Event('visibilitychange'))
@@ -172,6 +218,7 @@ def check(browser, mobile):
     page.evaluate("delete document.hidden")
     page.locator('.vc-action').click()
     phase('listen')
+    expect(panel).to_have_attribute('data-music', 'off')
     btn('type').click()
     if mobile:
         page.set_viewport_size({"width": 320, "height": 380})
@@ -188,9 +235,12 @@ def check(browser, mobile):
     expect(page.locator('#ot-history')).to_contain_text("Estou de volta.")
     assert page.evaluate("tracks.every(t=>t.readyState==='ended')")
     urgent.clear()
-    page.evaluate('window.denied=true')
+    page.evaluate("window.denied=true; window.voices=[]; window.calls=[]; window.attempts=[]")
     btn('start').click()
     phase('waiting')
+    expect(panel).to_have_attribute('data-music', 'on')
+    page.wait_for_function("calls.length > 1")
+    assert page.evaluate("calls.every(c => !c[1] && c[2].toLowerCase().startsWith('%s'))" % lang)
     expect(page.locator('.vc-hint')).to_contain_text("Microfone" if mobile else "Microphone")
     btn('type').click()
     expect(page.locator('#ot-input')).to_be_in_viewport(ratio=1)
@@ -199,6 +249,7 @@ def check(browser, mobile):
     page.evaluate('window.denied=false; window.blocked=true')
     btn('start').click()
     phase('waiting')
+    expect(panel).to_have_attribute('data-music', 'on')
     expect(page.locator('.vc-hint')).to_contain_text('Som' if mobile else 'Audio')
     expect(page.locator('.vc-copy')).to_have_text(GREETING[lang])
     page.evaluate('window.blocked=false')
