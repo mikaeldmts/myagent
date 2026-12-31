@@ -15,7 +15,10 @@ dialog.tutorial:not([open]) { display: none; }
   padding: 0;
   border: 0;
   color: var(--text);
-  background: var(--bg-0);
+  background:
+    radial-gradient(ellipse 55% 47% at 12% 48%, rgba(var(--emerald-rgb), .10), transparent),
+    radial-gradient(ellipse 55% 47% at 88% 48%, rgba(var(--amber-rgb), .085), transparent),
+    var(--bg-0);
 }
 
 .tutorial:has(.ot-line-muza:is([data-state="calling"], [data-state="speaking"])) {
@@ -34,6 +37,7 @@ dialog.tutorial:not([open]) { display: none; }
 
 .tutorial header {
   justify-content: space-between;
+  gap: clamp(6px, 2vw, 28px);
   padding: max(2.6svh, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-right)) 0 max(4vw, env(safe-area-inset-left));
 }
 
@@ -52,6 +56,34 @@ dialog.tutorial:not([open]) { display: none; }
   min-height: 44px;
 }
 
+.tutorial-language {
+  margin-left: auto;
+  display: flex;
+  border-radius: 99px;
+  padding: 3px;
+  background: rgba(var(--contrast-rgb), .04);
+  border: 1px solid var(--line);
+}
+
+.tutorial-language button {
+  min-height: 34px;
+  width: 46px;
+  color: var(--muted);
+  font: 500 .8rem var(--font-mono);
+  letter-spacing: .05em;
+}
+
+.tutorial-language button:hover { color: var(--strong); }
+.tutorial-language [aria-pressed="true"] {
+  background: var(--strong);
+  color: var(--bg-0);
+}
+
+.tutorial button:focus-visible {
+  outline: 2px solid rgb(var(--tone));
+  outline-offset: 2px;
+}
+
 .tutorial .tutorial-skip {
   gap: 8px;
   font-size: .92rem;
@@ -66,7 +98,7 @@ dialog.tutorial:not([open]) { display: none; }
 
 .tutorial-stage {
   margin: auto 0;
-  padding: 1rem 0 max(6vh, env(safe-area-inset-bottom));
+  padding: .5rem 0 max(5svh, env(safe-area-inset-bottom));
   text-align: center;
 }
 
@@ -74,7 +106,7 @@ dialog.tutorial:not([open]) { display: none; }
   color: var(--muted);
   font: 500 .8rem var(--font-mono);
   letter-spacing: .06em;
-  margin-bottom: clamp(12px, 2.5vh, 36px);
+  margin-bottom: clamp(10px, 2svh, 32px);
 }
 
 .tutorial nav span { margin-inline: 10px; }
@@ -82,8 +114,8 @@ dialog.tutorial:not([open]) { display: none; }
 .tutorial nav button { width: clamp(27px, 3vw, 44px); }
 .tutorial nav button::before {
   content: '';
-  width: calc(100% - 6px);
-  height: 3px;
+  width: calc(100% - 7px);
+  height: 4px;
   border-radius: inherit;
   background: var(--line-hover);
 }
@@ -95,7 +127,7 @@ dialog.tutorial:not([open]) { display: none; }
 .tutorial nav button[aria-current="false"]:hover::before { background: var(--strong); }
 
 .tutorial h1 {
-  font-size: clamp(2rem, 6vw, 5.8rem);
+  font-size: clamp(2rem, min(6.2vw, 11svh), 6rem);
   line-height: 1.1;
   letter-spacing: -.065em;
   font-weight: 600;
@@ -104,31 +136,78 @@ dialog.tutorial:not([open]) { display: none; }
   padding-inline: .4em;
 }
 
+.tutorial h1 > span:not(.ot-sr) { display: inline-block; }
 .tutorial-story { touch-action: pan-y; }
+.tutorial[data-direction="back"] { --direction: -1; }
 
 .tutorial-lines {
   position: relative;
-  height: clamp(136px, 27vh, 320px);
+  height: clamp(120px, 29svh, 340px);
   overflow: clip;
-  background:
-    radial-gradient(ellipse 42% 48% at 32% 50%, rgba(var(--emerald-rgb), .14), transparent),
-    radial-gradient(ellipse 42% 48% at 68% 50%, rgba(var(--amber-rgb), .12), transparent);
+  isolation: isolate;
+}
+
+.tutorial-aura {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse 55% 48% at 28% 50%, rgba(var(--emerald-rgb), .18), transparent);
+}
+.tutorial-aura + .tutorial-aura {
+  background: radial-gradient(ellipse 55% 48% at 72% 50%, rgba(var(--amber-rgb), .16), transparent);
+}
+
+.tutorial-aura[data-voice="waiting"] { opacity: .25; }
+.tutorial-aura[data-voice="calling"], .tutorial-aura[data-voice="speaking"] {
+  transform: scaleX(1.45);
+  transform-origin: left;
+}
+.tutorial-aura + .tutorial-aura { transform-origin: right; }
+.tutorial-aura[data-voice="done"] { opacity: .55; }
+.tutorial-lines:has(.ot-line[data-state="done"]) .tutorial-glint {
+  stroke-dasharray: 5 509;
 }
 
 .tutorial-lines .ot-line {
   position: absolute;
-  width: 75%;
-  height: 355%;
+  width: 78%;
+  height: 380%;
   top: 50%;
   left: -6%;
   transform: translateY(-50%);
-  filter: drop-shadow(0 0 5px rgba(var(--agent-rgb), .6));
+  mask-image: linear-gradient(90deg, transparent, black 10%, black 74%, transparent);
+  filter: drop-shadow(0 0 6px rgba(var(--agent-rgb), .55));
 }
 
-.tutorial-lines .ot-line-muza { left: auto; right: -6%; }
-.tutorial-lines .ot-line[data-state="waiting"] { height: 200%; opacity: .45; }
+.tutorial-lines .ot-line-muza {
+  left: auto;
+  right: -6%;
+  mask-image: linear-gradient(270deg, transparent, black 10%, black 74%, transparent);
+}
+
+.tutorial-sparks, .tutorial-glint {
+  stroke: color-mix(in srgb, var(--agent) 40%, var(--strong));
+}
+
+.tutorial-lines::before, .tutorial-lines::after {
+  content: '';
+  position: absolute;
+  inset: 0 50% 0 0;
+  color: var(--emerald);
+  opacity: .65;
+  mask-image: radial-gradient(ellipse, black, transparent 72%);
+  background:
+    radial-gradient(circle, currentColor 1px, transparent 1.5px) 12px 4px / 127px 83px,
+    radial-gradient(circle, currentColor .7px, transparent 1.2px) 46px 7px / 71px 61px,
+    radial-gradient(circle, currentColor .5px, transparent 1px) 0 0 / 53px 47px;
+  rotate: 12deg;
+}
+
+.tutorial-lines::after { inset: 0 0 0 50%; color: var(--amber); rotate: -16deg; }
+
+.tutorial-lines .ot-line[data-state="waiting"] { height: 215%; opacity: .36; }
 .tutorial-lines .ot-line[data-state="calling"],
-.tutorial-lines .ot-line[data-state="speaking"] { height: 125%; width: 89%; }
+.tutorial-lines .ot-line[data-state="speaking"] { height: 145%; width: 95%; }
 .tutorial-lines .ot-line[data-state="executing"] { height: 180%; }
 .tutorial-lines .ot-line[data-state="done"] { height: 240%; }
 
@@ -139,7 +218,7 @@ dialog.tutorial:not([open]) { display: none; }
   margin: 0 auto;
   width: min(88%, 34em);
   color: var(--body-copy);
-  font-size: clamp(1.08rem, 1.6vw, 1.45rem);
+  font-size: clamp(1.08rem, min(1.6vw, 2.8svh), 1.45rem);
   letter-spacing: -.022em;
   line-height: 1.55;
   text-wrap: balance;
@@ -156,13 +235,15 @@ dialog.tutorial:not([open]) { display: none; }
   vertical-align: middle;
   width: 44px;
   height: 44px;
+  color: var(--emerald);
+  border-color: currentColor;
 }
 
 .tutorial .icon { width: 20px; height: 20px; }
 
 .tutorial-actions {
   gap: 12px;
-  margin-top: clamp(28px, 6vh, 72px);
+  margin-top: clamp(24px, 5svh, 66px);
 }
 
 .tutorial .tutorial-back {
@@ -182,21 +263,36 @@ dialog.tutorial:not([open]) { display: none; }
   font-weight: 600;
 }
 .tutorial .tutorial-next:hover { background: rgb(var(--tone)); }
+.tutorial .tutorial-next:active { scale: .97; }
+.tutorial .ot-home-link:hover { background: var(--emerald-soft); }
 
 @media (max-width: 700px) {
-  .tutorial-author { font-size: .7rem; gap: 8px; }
+  .tutorial-author { font-size: .68rem; gap: 6px; }
+  .tutorial-author svg { width: 32px; }
+  .tutorial-language button { width: 40px; }
+  .tutorial .tutorial-skip { font-size: .85rem; gap: 3px; padding: 0 2px; }
   .tutorial h1 { font-size: clamp(2rem, 10vw, 3.4rem); }
   .tutorial-lines { height: clamp(104px, 21svh, 180px); }
   .tutorial-copy { font-size: clamp(1rem, 4.45vw, 1.25rem); }
   .tutorial-actions { margin-top: 4svh; }
 }
 
-@media (max-height: 680px) {
+@media (max-width: 370px) {
+  .tutorial-author span { width: 8ch; }
+}
+
+@media (max-height: 740px) and (min-width: 701px) {
+  .tutorial-lines { height: 24svh; }
+  .tutorial-actions { margin-top: 3svh; }
+  .tutorial-stage { padding-block: 0 max(2svh, env(safe-area-inset-bottom)); }
+}
+
+@media (max-height: 740px) and (max-width: 700px), (max-height: 540px) {
   .tutorial-stage { padding-block: 0 max(1rem, env(safe-area-inset-bottom)); }
   .tutorial-lines { height: 16svh; }
   .tutorial h1 { font-size: 2rem; }
   .tutorial nav { margin-bottom: 6px; }
-  .tutorial-copy { font-size: 1rem; }
+  .tutorial-copy { font-size: 1rem; line-height: 1.45; }
 }
 
 @media (max-height: 480px) and (orientation: landscape) {
@@ -206,23 +302,75 @@ dialog.tutorial:not([open]) { display: none; }
   .tutorial-lines { height: 14svh; }
 }
 
+@media (max-height: 380px) and (orientation: landscape) {
+  .tutorial-stage { padding-bottom: env(safe-area-inset-bottom); }
+  .tutorial nav { position: absolute; top: 0; left: 50%; transform: translateX(-50%); }
+  .tutorial-author span, .tutorial nav span { display: none; }
+  .tutorial-copy { width: 94%; line-height: 1.32; }
+  .tutorial-actions { margin-top: 6px; }
+  .tutorial .tutorial-next, .tutorial .tutorial-back { height: 44px; }
+  .tutorial .tutorial-back { width: 44px; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .tutorial-aura { transition: transform .85s, opacity .65s; }
   .tutorial-lines .ot-line {
+    animation: tutorialUnfold 1s cubic-bezier(.16,.78,.24,1) backwards;
+    transform-origin: left center;
     transition: height .45s ease, opacity .5s, width .6s ease;
   }
-  .tutorial h1 span:last-child { display: inline-block; animation: tutorialRise .4s ease backwards; }
-  .tutorial-copy p:not([inert]) > * {
-    animation: tutorialReveal .34s ease calc(var(--order, .6) * .3s) backwards;
+  .tutorial-lines .ot-line-muza { transform-origin: right center; }
+  .tutorial-lines::before, .tutorial-lines::after {
+    animation: tutorialDust 12s ease-in-out infinite alternate;
   }
-  .tutorial button, .tutorial nav button::before { transition: background .2s, opacity .2s; }
+  .tutorial-lines::after { animation-delay: -6s; }
+  .tutorial-sparks { animation: tutorialStream 10s linear infinite; --distance: -403.3; }
+  .tutorial-glint { animation: tutorialStream 5s linear infinite; }
+  .ot-line-muza :is(.tutorial-sparks, .tutorial-glint) { animation-direction: reverse; }
+  .tutorial h1 > span:not(.ot-sr) {
+    animation: tutorialRise .54s cubic-bezier(.18,.8,.22,1) calc(var(--order) * .2s) backwards;
+  }
+  .tutorial-copy p:not([inert]) > * {
+    animation: tutorialReveal .44s ease-out calc(var(--order, .6) * .55s) backwards;
+  }
+  .tutorial-copy p:not([inert]) .ot-home-link {
+    animation: tutorialHome .7s ease-out .25s backwards;
+  }
+  .tutorial button, .tutorial nav button::before { transition: background .2s, opacity .2s, scale .2s; }
+  .tutorial nav [aria-current="step"]::before { animation: tutorialProgress .45s ease-out; }
   .tutorial-next svg { transition: transform .2s; }
   .tutorial-next:hover svg { transform: translateX(4px); }
 }
 
 @keyframes tutorialRise {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: perspective(8em) translateY(.45em) rotateX(-55deg); filter: blur(6px); }
 }
 
 @keyframes tutorialReveal {
-  from { opacity: 0; transform: translateY(.45em); }
+  from { opacity: 0; transform: translate(calc(var(--direction, 1) * .65em), .55em); }
+  45% { color: rgb(var(--tone)); }
+  75% { transform: translateY(-.06em); }
+}
+
+@keyframes tutorialProgress {
+  from { scale: .12 1; }
+}
+
+@keyframes tutorialDust {
+  from { transform: translate(-3%, 6%); opacity: .4; }
+  to { transform: translate(5%, -5%); opacity: .85; }
+}
+
+@keyframes tutorialStream {
+  to { stroke-dashoffset: var(--distance, -514); }
+}
+
+@keyframes tutorialUnfold {
+  from { opacity: 0; transform: translateY(-50%) scale(.4, .08); }
+}
+
+@keyframes tutorialHome {
+  from { opacity: 0; scale: .55; }
+  65% { scale: 1.08; box-shadow: 0 0 0 0 var(--emerald-soft); }
+  to { box-shadow: 0 0 0 14px transparent; }
 }
