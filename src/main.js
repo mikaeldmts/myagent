@@ -7,6 +7,7 @@ import '@fontsource/jetbrains-mono/latin-500.css'
 import '@fontsource/jetbrains-mono/latin-600.css'
 import '@fontsource/jetbrains-mono/latin-700.css'
 import './style.css'
+import { showTutorial, tutorialPending } from './tutorial.js'
 import { authClient, authConfigured } from './auth.js'
 import { health, callApi } from './api.js'
 import { AGENTS, mascotSVG, agentMascotSVG } from './mascot.js'
@@ -22,6 +23,7 @@ const VIEWS = {
 }
 
 const ICONS = {
+  help: '<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.7 2.7 0 1 1 4.2 2.25C12.5 12 12 12.3 12 13.6M12 17h.01"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
   moon: '<path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>',
   painel: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
@@ -82,18 +84,7 @@ const I18N = {
     composerHint: 'Enter envia · Shift+Enter quebra linha',
     pausedTitle: 'Chat pausado',
     pausedDefault: 'O chat com o Leak está pausado no momento. Volte mais tarde.',
-    greeting:
-      'Oi! Eu sou o Leak, o agente deste site. Fique à vontade para deixar um recado, pedir um agendamento ou propor uma entrevista. Para casos urgentes, digite /carcosa para abrir um ticket: eu continuo à frente da conversa e só chamo a Muza com o comando @muza quando o assunto é específico e complexo. A Muza só é requisitada em assuntos complexos, que exigem raciocínio mais alto, e por isso responde mais devagar: ela controla todo o ecossistema automatizado do Mikael — trabalho, estudos, saúde, finanças, robôs físicos e virtuais — e é um segundo Mikael. Visitantes não podem digitar comandos além de /carcosa.',
-    heroSub:
-      'Oi! Sou o Leak, o agente deste site. Deixe um recado, peça um agendamento ou proponha uma entrevista — eu respondo por aqui.',
-    startHint: 'Escolha uma opção ou escreva sua mensagem abaixo',
-    startUrgent: 'Caso urgente? Digite /carcosa para abrir um ticket.',
-    startersAria: 'Opções para começar',
-    starters: [
-      { label: 'Deixar um recado', text: 'Quero deixar um recado.' },
-      { label: 'Pedir um agendamento', text: 'Quero pedir um agendamento.' },
-      { label: 'Propor uma entrevista', text: 'Quero propor uma entrevista.' },
-    ],
+    tutorial: 'O que é este site?',
     badgeScheduled: 'Meu agente anotou o seu horário na agenda; eu respondo para confirmar',
     badgeRegistered: 'Meu agente registrou a sua mensagem; eu respondo pelo contato informado',
     thinking: 'processando sua mensagem',
@@ -151,18 +142,7 @@ const I18N = {
     composerHint: 'Enter sends · Shift+Enter adds a line',
     pausedTitle: 'Chat paused',
     pausedDefault: 'The chat with Leak is paused right now. Come back later.',
-    greeting:
-      "Hi! I am Leak, the agent of this site. Feel free to leave a message, ask for a meeting or propose an interview. For urgent cases, type /carcosa to open a ticket: I stay in front of the conversation and only call Muza with the @muza command when the matter is specific and complex. Muza is only called for complex matters that need higher reasoning, so she answers more slowly: she controls Mikael's whole automated ecosystem — work, studies, health, finances, physical and virtual robots — and she is a second Mikael. Visitors cannot type commands other than /carcosa.",
-    heroSub:
-      'Hi! I am Leak, the agent of this site. Leave a message, ask for a meeting or propose an interview — I answer right here.',
-    startHint: 'Pick an option or type your message below',
-    startUrgent: 'Urgent case? Type /carcosa to open a ticket.',
-    startersAria: 'Options to start',
-    starters: [
-      { label: 'Leave a message', text: 'I want to leave a message.' },
-      { label: 'Ask for a meeting', text: 'I want to ask for a meeting.' },
-      { label: 'Propose an interview', text: 'I want to propose an interview.' },
-    ],
+    tutorial: 'What is this site?',
     badgeScheduled: 'My agent noted your time in the schedule; I will reply to confirm',
     badgeRegistered: 'My agent saved your message; I will reply through the contact you gave',
     thinking: 'processing your message',
@@ -345,10 +325,6 @@ function convoStoreKey() {
 
 function urgentTokenStoreKey() {
   return lang === 'en' ? 'nb_ot_utoken_en' : 'nb_ot_utoken'
-}
-
-function initialMessage() {
-  return { role: 'assistant', greeting: true, content: t('greeting') }
 }
 
 let chatTimer = null
@@ -642,11 +618,11 @@ function syncAgentPresence() {
 function loadChatMessages() {
   try {
     const raw = JSON.parse(sessionStorage.getItem(chatStoreKey()) || '[]')
-    if (!Array.isArray(raw)) return [initialMessage()]
-    const list = raw.filter((item) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
-    return list.length ? list.slice(-30) : [initialMessage()]
+    if (!Array.isArray(raw)) return []
+    const list = raw.filter((item) => item && !item.greeting && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
+    return list.slice(-30)
   } catch {
-    return [initialMessage()]
+    return []
   }
 }
 
@@ -959,6 +935,11 @@ function render() {
       return
     }
     setPublicMeta()
+    if (tutorialPending()) {
+      showTutorial(app, render)
+      dismissBoot(boot)
+      return
+    }
     app.innerHTML = chatPageHTML()
     bindChatPage()
     dismissBoot(boot)
@@ -3228,6 +3209,7 @@ function langSwitchHTML() {
                   `<button type="button" data-lang="${code}" class="${lang === code ? 'active' : ''}" aria-pressed="${lang === code}">${code.toUpperCase()}</button>`,
               ).join('')}
             </div>
+            <button type="button" class="ot-theme-toggle" id="ot-help" aria-haspopup="dialog" title="${esc(t('tutorial'))}" aria-label="${esc(t('tutorial'))}">${icon('help')}</button>
             <button type="button" class="ot-theme-toggle" id="ot-theme-toggle"></button>
             ${audioToggleHTML()}
             <a class="ot-home-link" href="https://datazeromi.vercel.app" title="${esc(t('home'))}" aria-label="${esc(t('home'))}">${icon('home')}</a>
@@ -3264,41 +3246,10 @@ function setLang(next) {
 
 function chatHeroHTML() {
   const key = activeAgentKey()
-  const starters = t('starters')
-  const starterIcons = ['chat', 'calendar', 'interview']
-  const starterButtons = Array.isArray(starters) && starters.length
-    ? `<div class="ot-starters" role="group" aria-label="${esc(t('startersAria'))}">
-        ${starters
-          .map(
-            (item, index) =>
-              `<button type="button" class="ot-starter" data-starter="${index}">${icon(starterIcons[index])}<span class="ot-starter-label">${esc(item.label)}</span><span class="ot-starter-arrow" aria-hidden="true"></span></button>`,
-          )
-          .join('')}
-      </div>
-      <p class="ot-start-hint">${esc(t('startHint'))}</p>`
-    : ''
-  const heroSub = String(t('heroSub') || '')
-  const heroCut = heroSub.indexOf('. ')
-  const heroLead = heroCut < 0 ? heroSub : heroSub.slice(0, heroCut + 1)
-  const heroRest = heroCut < 0 ? '' : heroSub.slice(heroCut + 2)
   return `
   <div class="overthinker-hero ot-start${startIntroPlayed ? '' : ' is-enter'}" data-agent="${key}">
-    <p class="ot-start-status"><i class="ot-start-status-dot" aria-hidden="true"></i><span>${esc(t('heroStatusIdle'))}</span><span id="ot-hero-mascot" aria-hidden="true"></span></p>
-    <p class="overthinker-hero-sub"><span class="ot-start-lead">${esc(heroLead)}</span>${heroRest ? `<span class="ot-start-rest">${esc(heroRest)}</span>` : ''}</p>
-    ${starterButtons}
-    <p class="ot-start-urgent">${esc(t('startUrgent')).replace('/carcosa', '<code>/carcosa</code>')}</p>
+    <span id="ot-hero-mascot"></span>
   </div>`
-}
-
-/* Group the welcome text for reading without changing the stored message. */
-function greetingHTML(content) {
-  const sentences = esc(content).match(/[^.]+[.]*/g) || []
-  const paragraphs = [sentences.slice(0, 2).join(''), ...sentences.slice(2)]
-  return paragraphs
-    .map(text => `<p>${text.trim()}</p>`)
-    .join('')
-    .replace(/\/carcosa/g, '<code>/carcosa</code>')
-    .replace(/@muza/g, '<code data-agent="muza">@muza</code>')
 }
 
 function chatMsgHTML(message, index, isNew = false) {
@@ -3328,7 +3279,7 @@ function chatMsgHTML(message, index, isNew = false) {
   if (isBot && typing) {
     body = `<p class="ot-type-line"><span data-type="1">${esc(state.chatTyping.shown)}</span><span class="ot-type-caret" aria-hidden="true"></span></p>`
   } else if (isBot) {
-    body = message.greeting ? greetingHTML(message.content) : mdHTML(message.content)
+    body = mdHTML(message.content)
   } else {
     body = `<p class="ot-type-line">${esc(message.content).replace(/\n/g, '<br>')}</p>`
   }
@@ -3500,7 +3451,6 @@ async function sendVisitor(question) {
 
   try {
     const history = state.chatMessages
-      .filter((item) => !item.greeting)
       .slice(-14)
       .map((item) => ({ role: item.role, content: item.content }))
     const data = await callApi('/api/ai', '', {
@@ -3718,7 +3668,7 @@ function bindChatPage() {
       stopTyping()
       stopAgentSpeaking()
       playSound('reset')
-      state.chatMessages = [initialMessage()]
+      state.chatMessages = []
       state.chatError = ''
       stopBusyPhaseTimer()
       state.chatBusy = false
@@ -3737,16 +3687,7 @@ function bindChatPage() {
     })
   }
 
-  const start = document.querySelector('.ot-start')
-  if (start) {
-    start.addEventListener('click', (event) => {
-      const button = event.target && event.target.closest ? event.target.closest('[data-starter]') : null
-      if (!button || !start.contains(button)) return
-      const starters = t('starters')
-      const item = Array.isArray(starters) ? starters[Number(button.dataset.starter)] : null
-      if (item && item.text) sendVisitor(item.text)
-    })
-  }
+  document.querySelector('#ot-help').addEventListener('click', () => showTutorial(app))
 
   document.querySelectorAll('.ot-lang-switch [data-lang]').forEach((button) => {
     button.addEventListener('click', () => setLang(button.dataset.lang))
@@ -3950,7 +3891,7 @@ async function resumeUrgent(value) {
         urgentId: id || undefined,
       }
     })
-    state.chatMessages = mapped.length ? mapped : [initialMessage()]
+    state.chatMessages = mapped
     state.urgentSeen = seen
     state.urgentActive = data.active === true || data.status === 'open'
     state.urgentMuzaReplied = Boolean(data.muza_replied)

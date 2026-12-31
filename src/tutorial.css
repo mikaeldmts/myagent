@@ -1,0 +1,148 @@
+html:has(dialog.tutorial[open]) { overflow: hidden; }
+
+.tutorial {
+  width: 100%;
+  min-height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse 44% 50% at 8% 42%, rgba(var(--emerald-rgb), .12), transparent),
+    radial-gradient(ellipse 36% 40% at 38% 68%, rgba(var(--amber-rgb), .08), transparent),
+    var(--bg-0);
+  background-attachment: fixed;
+}
+
+dialog.tutorial { height: 100dvh; overscroll-behavior: contain; }
+.tutorial-layout {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 4fr 5fr;
+  gap: 8vw;
+  max-width: 78rem;
+  min-height: 100dvh;
+  margin: auto;
+  padding: 0 5vw;
+}
+
+.tutorial header {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: grid;
+  align-content: center;
+  min-height: 100svh;
+}
+
+.tutorial-author {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--body-copy);
+  font: 500 .8rem var(--font-mono);
+  letter-spacing: .06em;
+}
+
+.tutorial-author::before {
+  content: '';
+  width: 30px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--emerald), var(--amber));
+}
+
+.tutorial h1 {
+  margin: 24px 0 0;
+  font-size: clamp(3.4rem, 6vw, 5.4rem);
+  font-weight: 600;
+  letter-spacing: -.065em;
+  line-height: 1.02;
+  text-wrap: balance;
+  outline: none;
+}
+
+.tutorial-lines {
+  position: relative;
+  height: clamp(100px, 18vh, 185px);
+  margin: 24px -12% 0;
+}
+
+.tutorial-lines .ot-line {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 8px rgba(var(--agent-rgb), .42));
+}
+
+.tutorial-lines .ot-line-muza { top: 9%; }
+.tutorial-copy {
+  padding: max(64px, 8vh) 0;
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+  line-height: 1.68;
+  color: var(--body-copy);
+  text-wrap: pretty;
+}
+
+.tutorial-copy p { margin: 0 0 1.2em; }
+.tutorial-copy p:first-child {
+  color: var(--strong);
+  font-size: 1.22em;
+  line-height: 1.5;
+  letter-spacing: -.025em;
+}
+
+.tutorial strong { font-weight: 600; color: var(--emerald); }
+.tutorial strong[data-agent="muza"] { color: var(--amber); }
+.tutorial-next, .tutorial-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 99px;
+  background: var(--strong);
+  color: var(--bg-0);
+}
+
+.tutorial-next {
+  padding: 13px 26px;
+  gap: 42px;
+  font-weight: 600;
+}
+
+.tutorial-next:hover { background: var(--emerald); }
+.tutorial-close {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: 16px;
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+  background: var(--bg-0);
+  color: var(--text);
+  border: 1px solid var(--line-hover);
+}
+
+@media (max-width: 860px) {
+  .tutorial-layout {
+    display: block;
+    max-width: 40rem;
+    padding: 0 6vw;
+  }
+  .tutorial header {
+    position: static;
+    min-height: auto;
+    padding-top: max(68px, 9svh);
+  }
+  .tutorial h1 { font-size: clamp(2.7rem, 10vw, 4rem); margin-top: 14px; }
+  .tutorial-lines { margin: 6px -5vw 10px; height: 100px; }
+  .tutorial-copy { padding: 0 0 max(40px, env(safe-area-inset-bottom)); }
+  .tutorial-next { width: 100%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tutorial header, .tutorial-copy { animation: mxMsgIn .55s ease backwards; }
+  .tutorial-copy { animation-delay: .14s; }
+  .tutorial-next { transition: background .2s; }
+}
