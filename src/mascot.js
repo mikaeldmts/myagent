@@ -298,7 +298,17 @@ function packet(x, center, width) {
   return Math.exp(-dx * dx) * Math.sin(dx * 3)
 }
 
-function frame(motion, P, t) {
+// Impulso local do ponteiro/toque. Usa o mesmo relógio da fala e da respiração.
+export function pulseLine(el, position) {
+  const inst = lines.get(el)
+  if (!inst || reduceQuery?.matches) return
+  const target = position * VIEW_W
+  inst.pulse ??= { x: target, strength: 0 }
+  inst.pulse.target = target
+  inst.pulse.until = clock + .12
+}
+
+function frame(motion, P, t, pulse) {
   const { w, energy, callTime, doneTime } = motion
   const { seed, phase } = P
   const sp = t * P.tempo
@@ -354,6 +364,7 @@ function frame(motion, P, t) {
     }
     if (w.calling) y += w.calling * 11 * callStrength * packet(x, callX, 18)
     if (w.done) y += 9 * settle * packet(x, 60, 24)
+    if (pulse) y += 2.6 * pulse.strength * packet(x, pulse.x, 14)
     ys.push(MID_Y + y)
   }
 
@@ -361,14 +372,15 @@ function frame(motion, P, t) {
   const runLight = w.executing * runFade * 0.68
   const typeLight = w.typing * (0.18 + 0.4 * energy + 0.2 * tap)
   const callLight = w.calling * callStrength
-  const light = scanLight + runLight + typeLight + callLight
+  const pulseLight = pulse?.strength || 0
+  const light = scanLight + runLight + typeLight + callLight + pulseLight
   const glow = 0.105 + 0.025 * breath + 0.07 * w.waiting * inhale +
     0.12 * w.speaking * energy + 0.07 * light + 0.14 * settle
   return {
     d: buildPath(ys),
     glow: glow.toFixed(3),
-    light: light.toFixed(3),
-    x: light ? (thinkX * scanLight + runX * runLight + typeX * typeLight + callX * callLight) / light : 0,
+    light: Math.min(1, light).toFixed(3),
+    x: light ? (thinkX * scanLight + runX * runLight + typeX * typeLight + callX * callLight + (pulse?.x || 0) * pulseLight) / light : 0,
   }
 }
 
@@ -382,6 +394,7 @@ function paint(inst, next) {
 }
 
 function freeze(inst) {
+  inst.pulse = null
   inst.motion = newMotion(inst.target)
   paint(inst, { d: stillPath(inst.key, inst.target), glow: '0.12', light: '0.000' })
 }
@@ -406,7 +419,14 @@ function tick(now) {
   for (const inst of visible) {
     const { key, motion, target } = inst
     advance(motion, target, dt)
-    if (motion.w.idle === 1) {
+    const pulse = inst.pulse
+    if (pulse) {
+      const active = clock < pulse.until
+      pulse.x += (pulse.target - pulse.x) * (1 - Math.exp(-dt / .07))
+      pulse.strength += (Number(active) - pulse.strength) * (1 - Math.exp(-dt / (active ? .06 : .22)))
+      if (!active && pulse.strength < .005) inst.pulse = null
+    }
+    if (!pulse && motion.w.idle === 1) {
       idle[key] ??= frame(motion, TUNING[key], clock)
       paint(inst, idle[key])
       continue
@@ -425,7 +445,7 @@ function tick(now) {
       motion.charEnergy = 0
       motion.pauseUntil = 0
     }
-    paint(inst, frame(motion, P, clock))
+    paint(inst, frame(motion, P, clock, pulse))
   }
   rafId = requestAnimationFrame(tick)
 }

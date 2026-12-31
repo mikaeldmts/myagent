@@ -196,9 +196,11 @@ function loadLang() {
 }
 
 let lang = loadLang()
+// O idioma do chat não pode mudar durante o envio de uma mensagem.
+let preferredLang = lang
 
-function t(key) {
-  const dict = I18N[lang] || I18N.pt
+function t(key, code = lang) {
+  const dict = I18N[code] || I18N.pt
   return dict[key] ?? I18N.pt[key] ?? ''
 }
 
@@ -936,7 +938,7 @@ function render() {
     }
     setPublicMeta()
     if (tutorialPending()) {
-      showTutorial(app, homeLinkHTML(), render)
+      openTutorial(true)
       dismissBoot(boot)
       return
     }
@@ -1044,17 +1046,18 @@ async function loadChatStatus() {
 }
 
 /* Title, description and html lang follow the language of the public page. */
-function setPublicMeta() {
-  document.documentElement.lang = lang === 'en' ? 'en' : 'pt-BR'
-  document.title = t('title')
+function setPublicMeta(code = lang) {
+  const translate = key => t(key, code)
+  document.documentElement.lang = code === 'en' ? 'en' : 'pt-BR'
+  document.title = translate('title')
   const meta = (selector, value) => {
     const node = document.querySelector(selector)
     if (node) node.setAttribute('content', value)
   }
-  meta('meta[name="description"]', t('description'))
-  meta('meta[property="og:locale"]', (I18N[lang] || I18N.pt).locale)
-  meta('meta[property="og:title"]', t('title'))
-  meta('meta[property="og:description"]', t('ogDescription'))
+  meta('meta[name="description"]', translate('description'))
+  meta('meta[property="og:locale"]', (I18N[code] || I18N.pt).locale)
+  meta('meta[property="og:title"]', translate('title'))
+  meta('meta[property="og:description"]', translate('ogDescription'))
 }
 
 /* ---------- Setup (one-time admin) ---------- */
@@ -3220,17 +3223,47 @@ function langSwitchHTML() {
           </div>`
 }
 
+function rememberLang(next) {
+  preferredLang = next
+  try {
+    localStorage.setItem(LANG_STORE, next)
+  } catch {
+    // Storage can be blocked; the switch still works for this page view.
+  }
+}
+
+// A releitura mantém a conversa no idioma original até o diálogo fechar.
+function openTutorial(firstVisit) {
+  showTutorial(app, {
+    firstVisit, lang: preferredLang, homeLink: homeLinkHTML(),
+    homeLabel: code => t('home', code),
+    onLanguage(code) {
+      rememberLang(code)
+      if (firstVisit) setPublicMeta(code)
+    },
+    onFinish(code) {
+      if (code === lang) {
+        if (firstVisit) render()
+        return
+      }
+      const draft = document.querySelector('#ot-input')?.value
+      setLang(code)
+      const input = document.querySelector('#ot-input')
+      if (draft && input) {
+        input.value = draft
+        input.dispatchEvent(new Event('input'))
+      }
+    },
+  })
+}
+
 /* Switch between Portuguese and English on the public page. */
 function setLang(next) {
   if (!LANGS.includes(next) || next === lang || state.chatBusy) return
   stopTyping()
   stopAgentSpeaking()
   lang = next
-  try {
-    localStorage.setItem(LANG_STORE, next)
-  } catch {
-    // Storage can be blocked; the switch still works for this page view.
-  }
+  rememberLang(next)
   state.chatMessages = loadChatMessages()
   state.chatError = ''
   state.urgentActive = false
@@ -3691,7 +3724,7 @@ function bindChatPage() {
     })
   }
 
-  document.querySelector('#ot-help').addEventListener('click', () => showTutorial(app, homeLinkHTML()))
+  document.querySelector('#ot-help').addEventListener('click', () => openTutorial(false))
 
   document.querySelectorAll('.ot-lang-switch [data-lang]').forEach((button) => {
     button.addEventListener('click', () => setLang(button.dataset.lang))
@@ -4313,6 +4346,9 @@ function blockZoom() {
     'touchend',
     (event) => {
       const now = Date.now()
+      // Os controles do tutorial já usam touch-action: manipulation.
+      // Um toque logo após deslizar ainda deve acionar o botão ou o portfólio.
+      if (event.target.closest('.tutorial button, .tutorial a')) return
       if (now - lastTap < 320) stop(event)
       lastTap = now
     },
