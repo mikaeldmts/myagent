@@ -1,10 +1,9 @@
 :root {
-  /* Critical splash colors (--bg-0, --text, --emerald, --faint) live in index.html. */
+  /* Critical splash colors (--bg-0, --text, --emerald, --amber-rgb, --faint) live in index.html. */
   color-scheme: dark;
   --contrast-rgb: 255, 255, 255;
   --ambient-rgb: var(--contrast-rgb);
   --accent-rgb: 240, 240, 240;
-  --amber-rgb: 251, 191, 36;
   --legacy-rgb: 125, 211, 252;
   --danger-rgb: 239, 68, 68;
   --dock-rgb: 3, 3, 3;
@@ -94,7 +93,6 @@
   --contrast-rgb: 19, 36, 30;
   --ambient-rgb: 98, 155, 127;
   --accent-rgb: 26, 53, 44;
-  --amber-rgb: 137, 73, 0;
   --legacy-rgb: 17, 89, 123;
   --danger-rgb: 166, 37, 47;
   --dock-rgb: 248, 246, 239;

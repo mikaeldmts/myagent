@@ -870,9 +870,13 @@ const app = document.querySelector('#app')
 const BOOT_HTML = `<div class="boot" role="status">
   <p class="boot-mark"><b>$</b> LEAK</p>
   <svg class="boot-line" aria-hidden="true" viewBox="0 0 360 88">
-    <g>
-      <path id="boot-wave" pathLength="100" d="M-36 44 C36 44 46 36 76 36 S113 58 133 58 S162 17 185 17 S218 63 240 63 S275 39 298 39 S333 44 396 44"/>
-      <use href="#boot-wave"/>
+    <g class="boot-leak">
+      <path id="boot-leak" pathLength="100" d="M-24 44 C20 44 38 34 64 34 S94 63 119 63 S152 16 179 16 S219 62 246 62 S281 37 306 37 S348 44 384 44"/>
+      <use href="#boot-leak"/>
+    </g>
+    <g class="boot-muza">
+      <path id="boot-muza" pathLength="100" d="M384 44 C344 44 326 55 299 55 S267 21 239 21 S201 68 172 68 S138 28 111 28 S78 51 53 51 S16 44 -24 44"/>
+      <use href="#boot-muza"/>
     </g>
   </svg>
   <p class="boot-note">acordando o leak…</p>
