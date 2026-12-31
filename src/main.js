@@ -867,7 +867,16 @@ function onUrgentRoute() {
 
 const app = document.querySelector('#app')
 
-const BOOT_HTML = `<div class="boot" role="status"><p class="boot-mark"><b>$</b> LEAK</p><div class="boot-line" aria-hidden="true"><svg viewBox="0 0 160 28" preserveAspectRatio="none"><path d="M-80 14 Q-70 2 -60 14 Q-50 26 -40 14 Q-30 2 -20 14 Q-10 26 0 14 Q10 2 20 14 Q30 26 40 14 Q50 2 60 14 Q70 26 80 14 Q90 2 100 14 Q110 26 120 14 Q130 2 140 14 Q150 26 160 14 Q170 2 180 14 Q190 26 200 14 Q210 2 220 14 Q230 26 240 14"/></svg></div><p class="boot-note">acordando o leak…</p></div>`
+const BOOT_HTML = `<div class="boot" role="status">
+  <p class="boot-mark"><b>$</b> LEAK</p>
+  <svg class="boot-line" aria-hidden="true" viewBox="0 0 360 88">
+    <g>
+      <path id="boot-wave" pathLength="100" d="M-36 44 C36 44 46 36 76 36 S113 58 133 58 S162 17 185 17 S218 63 240 63 S275 39 298 39 S333 44 396 44"/>
+      <use href="#boot-wave"/>
+    </g>
+  </svg>
+  <p class="boot-note">acordando o leak…</p>
+</div>`
 
 function dismissBoot(boot) {
   if (!boot) return

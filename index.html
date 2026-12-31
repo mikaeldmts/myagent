@@ -43,63 +43,78 @@
       .boot {
         position: fixed;
         inset: 0;
-        z-index: 40;
+        z-index: 70; /* Acima do campo de mensagem durante a saída. */
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
+        gap: clamp(8px, 1.8vh, 18px);
         background: var(--bg-0);
+        font-family: "Inter", system-ui, sans-serif;
         transition: opacity 180ms ease;
       }
       .boot.is-leaving { opacity: 0; pointer-events: none; }
       .boot-mark {
         margin: 0;
-        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 0.92rem;
-        font-weight: 600;
-        letter-spacing: 0.22em;
         color: var(--text);
+        font-size: clamp(1.375rem, 4vw, 1.625rem);
+        font-weight: 600;
+        line-height: 1.25;
+        letter-spacing: 0.16em;
       }
-      .boot-mark b { color: var(--emerald); font-weight: 600; }
-      .boot-line {
-        width: 160px;
-        height: 28px;
-        margin-top: 10px;
-        overflow: hidden;
-        -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-        mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-      }
-      .boot-line svg {
-        display: block;
-        width: 100%;
-        height: 100%;
-        overflow: visible;
+      .boot-mark b {
         color: var(--emerald);
+        font: 500 0.85em "JetBrains Mono", ui-monospace, monospace;
+        letter-spacing: 0;
+      }
+      .boot-line {
+        width: min(88vw, 28rem);
+        height: auto;
+        color: var(--emerald);
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 28% 72%, transparent);
+        mask-image: linear-gradient(90deg, transparent, #000 28% 72%, transparent);
+      }
+      .boot-line g {
+        transform-origin: center;
         filter: drop-shadow(0 0 5px rgba(var(--emerald-rgb), var(--boot-glow)));
       }
       .boot-line path {
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 2;
-        stroke-linecap: round;
-        stroke-linejoin: round;
+        stroke-width: 1.65;
         vector-effect: non-scaling-stroke;
-        animation: bootRun 3.2s linear infinite;
+      }
+      .boot-line use {
+        stroke: color-mix(in srgb, var(--emerald) 24%, var(--text));
+        stroke-width: 4;
+        /* Um único ponto de luz percorre os 100 passos da própria curva. */
+        stroke-dasharray: 0 100;
+        stroke-dashoffset: -48;
+        filter: drop-shadow(0 0 4px var(--emerald));
       }
       .boot-note {
-        margin: 10px 0 0;
-        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 0.62rem;
-        letter-spacing: 0.06em;
+        margin: 0;
         color: var(--faint);
+        color: color-mix(in srgb, var(--text) 68%, var(--bg-0));
+        font-size: 0.875rem;
+        line-height: 1.5;
       }
-      @keyframes bootRun {
-        from { transform: translateX(0); }
-        to { transform: translateX(-40px); }
+      @media (prefers-reduced-motion: no-preference) {
+        .boot-line g { animation: bootWave 5.6s ease-in-out infinite; }
+        .boot-line use { animation: bootLight 3.8s linear -1.25s infinite; }
+      }
+      @keyframes bootWave {
+        30% { transform: translateX(5%) scale(1.08, 0.64); }
+        65% { transform: translateX(-4%) scale(0.94, 1.06); }
+        85% { transform: translateX(-2%) scale(1, 0.8); }
+      }
+      @keyframes bootLight {
+        from { stroke-dashoffset: 0; }
+        to { stroke-dashoffset: -100; }
       }
       @media (prefers-reduced-motion: reduce) {
         .boot { transition: none; }
-        .boot-line path { animation: none; transform: translateX(-20px); }
       }
     </style>
     <script>
@@ -115,7 +130,18 @@
     </script>
   </head>
   <body>
-    <div id="app"><div class="boot" role="status"><p class="boot-mark"><b>$</b> LEAK</p><div class="boot-line" aria-hidden="true"><svg viewBox="0 0 160 28" preserveAspectRatio="none"><path d="M-80 14 Q-70 2 -60 14 Q-50 26 -40 14 Q-30 2 -20 14 Q-10 26 0 14 Q10 2 20 14 Q30 26 40 14 Q50 2 60 14 Q70 26 80 14 Q90 2 100 14 Q110 26 120 14 Q130 2 140 14 Q150 26 160 14 Q170 2 180 14 Q190 26 200 14 Q210 2 220 14 Q230 26 240 14"/></svg></div><p class="boot-note">acordando o leak…</p></div></div>
+    <div id="app">
+      <div class="boot" role="status">
+        <p class="boot-mark"><b>$</b> LEAK</p>
+        <svg class="boot-line" aria-hidden="true" viewBox="0 0 360 88">
+          <g>
+            <path id="boot-wave" pathLength="100" d="M-36 44 C36 44 46 36 76 36 S113 58 133 58 S162 17 185 17 S218 63 240 63 S275 39 298 39 S333 44 396 44"/>
+            <use href="#boot-wave"/>
+          </g>
+        </svg>
+        <p class="boot-note">acordando o leak…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
