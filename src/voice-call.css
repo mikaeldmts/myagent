@@ -1,0 +1,117 @@
+.ot-page [data-call] {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  color: var(--copy);
+  background: var(--bubble);
+  cursor: pointer;
+  transition: color .2s, background-color .2s;
+  touch-action: manipulation;
+}
+
+.ot-page [data-call] svg { width: 21px; height: 21px; }
+.ot-page [data-call="start"] {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--agent);
+  background: rgba(var(--agent-rgb), .09);
+  border-color: transparent;
+}
+.ot-page [data-call]:disabled { opacity: .48; cursor: default; }
+.ot-page [data-call][aria-pressed="true"] {
+  border-color: rgba(var(--agent-rgb), .32);
+  color: var(--agent);
+  background: rgba(var(--agent-rgb), .08);
+}
+.ot-page [data-call="end"] {
+  width: 58px;
+  border-radius: 32px;
+  background: #c83e4b;
+  color: white;
+}
+[data-call="end"] svg { transform: rotate(135deg); }
+.vc-slash { display: none; }
+:is([data-call="mic"],[data-call="sound"])[aria-pressed="false"] .vc-slash { display: block; }
+@media (hover:hover) {
+  .ot-page [data-call]:enabled:hover { border-color: currentColor; }
+  .vc-action:hover { text-decoration: underline; }
+}
+.in-call .ot-rail-tools > :not(.ot-theme-toggle), .in-call #ot-help,
+.in-call #ot-token-wrap, .in-call [data-call="start"], .in-call .ot-composer-hint { display: none; }
+.in-call .ot-rail-tools { justify-content: flex-end; }
+.in-call .ot-rail { position: absolute; top: 0; right: var(--gutter); z-index: 2; }
+.in-call .ot-shell { position: relative; }
+.in-call .ot-stage { padding-top: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .in-call .ot-waves .ot-line[data-state="idle"] {
+    scale: 1 calc(1 + var(--mic-level, 0) * .52);
+    transform-origin: center;
+    transition: scale .14s, height .55s, top .68s, opacity .85s, transform .9s, display .85s allow-discrete;
+  }
+}
+.vc-panel, .vc-ended {
+  text-align: center;
+  text-wrap: pretty;
+  margin: auto;
+  max-width: 38rem;
+  color: var(--quiet);
+}
+.vc-ended:not(:empty) { padding: 4px 0 10px; font-size: .85rem; }
+.vc-copy, .vc-hint { overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.vc-copy:not(:empty) {
+  color: var(--copy);
+  font-size: clamp(1rem, 2.2cqh, 1.22rem);
+  line-height: 1.4;
+  letter-spacing: -.02em;
+  max-height: min(4.2em, 12cqh);
+  margin-bottom: 8px;
+}
+.vc-hint:not(:empty) { font-size: .82rem; line-height: 1.45; max-height: 8cqh; margin-bottom: 8px; }
+.vc-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.8vw, 16px);
+  margin: 12px auto 2px;
+}
+.vc-tools time { font: 500 .83rem var(--font-mono); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.vc-action {
+  min-height: 44px;
+  padding: 0 14px;
+  color: var(--agent);
+  font-size: .9rem;
+  font-weight: 500;
+  border-radius: 24px;
+  background: rgba(var(--agent-rgb), .07);
+  border: 1px solid rgba(var(--agent-rgb), .14);
+  cursor: pointer;
+}
+.vc-text .vc-tools { margin-block: 4px 10px; }
+@container (max-width: 365px) {
+  .vc-tools { gap: 2px; }
+  .vc-tools time { margin-right: 0; font-size: .74rem; }
+  .ot-page .vc-tools button { width: 44px; height: 44px; }
+  .ot-page .ot-composer-line { gap: 4px; padding-left: 12px; }
+  .ot-page #ot-input::placeholder { font-size: .875rem; }
+}
+@container (max-height: 540px) {
+  .in-call .ot-stage { padding-top: 0; flex-basis: 21cqh; }
+  .vc-tools { margin-block: 3px; }
+  .vc-hint:not(:empty), .vc-copy:not(:empty) { margin-bottom: 3px; max-height: 9cqh; }
+  .vc-copy:not(:empty) { font-size: .94rem; }
+  .vc-text .vc-hint, .vc-text .vc-copy { display: none; }
+  .vc-text .vc-tools { margin-block: 2px 4px; }
+  .in-call .ot-rail { display: none; }
+}
+@container (max-height: 340px) and (min-width: 600px) {
+  .in-call .ot-stage { flex-basis: 16cqh; }
+  .vc-panel:not([hidden]) { display: flex; align-items: center; gap: 4px; }
+  .vc-copy:not(:empty), .vc-hint:not(:empty) { font-size: .8rem; max-height: 44px; }
+  .vc-tools { gap: 3px; }
+  .vc-text .ot-composer-line { padding-block: 0; }
+}

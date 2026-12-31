@@ -11,6 +11,7 @@ import { showTutorial, tutorialPending } from './tutorial.js'
 import { authClient, authConfigured } from './auth.js'
 import { health, callApi } from './api.js'
 import { AGENTS, mascotSVG } from './mascot.js'
+import { bindCall, callButton, callPanel } from './voice-call.js'
 import { mountChat, stageHTML, stagePresence } from './chat-stage.js'
 
 const ADMIN_EMAIL = 'mikaelmatos.adm@gmail.com'
@@ -251,6 +252,7 @@ function audioTone(ctx, { freq, to, start = 0, dur = 0.12, type = 'sine', gain =
 /* Sound for each chat action: visitor send, agent reply, command, ticket,
    task done, error, reset and the audio switch itself. */
 function playSound(kind) {
+  if (voiceCall?.active) return
   const ctx = getAudioCtx()
   if (!ctx) return
   try {
@@ -320,6 +322,7 @@ let urgentResuming = false
 const fallbackUrgentTokens = {}
 
 let chatStage = null
+let voiceCall = null
 
 /* Line key of a chat message: Leak (emerald) or Muza (amber). */
 function agentKeyOfMessage(message) {
@@ -663,6 +666,8 @@ function render() {
   stopTyping()
   stopUrgentPolling()
   stopUrgentAdminPolling()
+  voiceCall?.destroy()
+  voiceCall = null
   chatStage?.destroy()
   chatStage = null
   stopAgentSpeaking()
@@ -3091,7 +3096,10 @@ function announce(text) {
 
 function paintChat(follow = false) {
   const presence = stagePresence(state, typingAgent() || speakingKey)
-  chatStage?.update(presence)
+  if (voiceCall?.active) voiceCall.sync()
+  else chatStage?.update(presence)
+  const phone = document.querySelector('[data-call="start"]')
+  if (phone) phone.disabled = state.chatBusy || urgentResuming
   const list = document.querySelector('#ot-messages')
   if (!list) return
   const hasUser = state.chatMessages.some(item => item.role === 'user')
@@ -3163,22 +3171,24 @@ function startTyping(index) {
   }, 16)
 }
 
-async function sendVisitor(question) {
+async function sendVisitor(question, source, signal) {
   const text = String(question || '').trim()
   if (!text || state.chatBusy) return
 
   stopAgentSpeaking()
   state.chatBusy = true
   state.chatError = ''
-  state.chatMessages.push({ role: 'user', content: text.slice(0, 800) })
+  state.chatMessages.push({ role: 'user', content: text.slice(0, 800), fromVoice: source ? true : undefined })
   saveChatMessages()
   playSound('send')
 
   const input = document.querySelector('#ot-input')
   const button = document.querySelector('#ot-send')
   if (input) {
-    input.value = ''
-    input.style.height = ''
+    if (!source) {
+      input.value = ''
+      input.style.height = ''
+    }
     input.disabled = true
   }
   if (button) button.disabled = true
@@ -3196,7 +3206,9 @@ async function sendVisitor(question) {
         conversation_id: loadConversationId(),
         urgent_token: loadUrgentToken(),
         messages: history,
+        voice: source === 'start' ? 'start' : undefined,
       }),
+      signal,
     })
     const reply = String(data.reply || '')
     const messageId = Number(data.message_id) || 0
@@ -3275,15 +3287,17 @@ async function sendVisitor(question) {
     const liveButton = document.querySelector('#ot-send')
     if (liveButton) liveButton.disabled = false
     announce(reply || '')
-    if (reply && replyIndex >= 0) {
+    if (reply && replyIndex >= 0 && !voiceCall?.active) {
       if (String(reply).length > 1600) pulseAgentSpeaking(agentKeyOfMessage({ agentRole }), reply)
       startTyping(replyIndex)
     } else {
       paintChat()
     }
     if (data.urgent && !data.closed) pollUrgentOnce()
+    return data
   } catch (err) {
     state.chatBusy = false
+    if (signal?.aborted) { paintChat(); return }
     if (err && err.status === 423 && err.data && err.data.paused) {
       // The chat is locked (by the admin or by the security system): show the warning.
       state.chatEnabled = false
@@ -3301,7 +3315,7 @@ async function sendVisitor(question) {
     const liveInput = document.querySelector('#ot-input')
     if (liveInput) {
       liveInput.disabled = false
-      if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches) {
+      if (!source && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches) {
         liveInput.focus({ preventScroll: true })
       }
     }
@@ -3342,9 +3356,11 @@ function chatPageHTML() {
           <p class="ot-sr" id="ot-status" role="status"></p>
           <div class="ot-dock">
             <button type="button" id="ot-latest" data-agent="leak" aria-controls="ot-messages" aria-label="${esc(t('latest'))}" title="${esc(t('latest'))}" hidden>${icon('up')}</button>
+            ${callPanel(lang)}
             <form class="ot-composer" id="ot-form" data-agent="leak">
               <div class="ot-composer-line">
                 <textarea id="ot-input" rows="1" maxlength="800" placeholder="${esc(t('inputPlaceholder'))}" aria-label="${esc(t('inputAria'))}"></textarea>
+                ${callButton(lang)}
                 <button type="submit" class="ot-composer-send" id="ot-send" aria-label="${esc(t('sendAria'))}"><span class="ot-composer-key">${esc(t('sendLabel'))}</span>${icon('up')}</button>
               </div>
               <p class="ot-composer-hint">${esc(t('composerHint'))}</p>
@@ -3362,7 +3378,15 @@ function chatPageHTML() {
 }
 
 function bindChatPage() {
-  chatStage = mountChat(document.querySelector('.ot-page'), t)
+  const page = document.querySelector('.ot-page')
+  chatStage = mountChat(page, t)
+  if (state.chatEnabled) {
+    voiceCall = bindCall(page, {
+      lang, state, stage: chatStage, send: sendVisitor,
+      sessionInfo: () => ({ conversation_id: loadConversationId(), urgent_token: loadUrgentToken() }),
+      restore: () => paintChat(),
+    })
+  }
   paintChat(true)
 
   const form = document.querySelector('#ot-form')
@@ -3579,6 +3603,8 @@ async function resumeUrgent(value) {
     return
   }
   urgentResuming = true
+  const phone = document.querySelector('[data-call="start"]')
+  if (phone) phone.disabled = true
   if (errorNode) errorNode.hidden = true
   if (button) button.disabled = true
   try {
@@ -3638,6 +3664,7 @@ async function resumeUrgent(value) {
     if (errorNode) showError(errorNode, err && err.message ? err.message : t('errorDefault'))
   } finally {
     urgentResuming = false
+    if (phone) phone.disabled = state.chatBusy
     const live = document.querySelector('#ot-token-send')
     if (live) live.disabled = false
   }

@@ -6,7 +6,7 @@ import { neonConfig } from '@neondatabase/serverless'
 import { db, ensureSchema } from '../../api/_lib/db.js'
 import { newApiKey } from '../../api/_lib/auth.js'
 import { urgentEscalateVisitor, urgentVisitorAction } from '../../api/_lib/urgent.js'
-import { runVisitorTool } from '../../api/ai.js'
+import ai, { runVisitorTool } from '../../api/ai.js'
 import handler from '../../api/v1/[...slug].js'
 import status from '../../api/urgent-status.js'
 
@@ -184,4 +184,80 @@ test('somente Idempotency-Key e um único verificador continuam funcionando', as
   assert.equal((await claim(id, trigger, 'late')).status, 409)
   const { messages } = await call('urgent?id=' + id)
   assert.deepEqual(messages.filter(m => m.role === 'mikael').map(m => m.content), ['Uma resposta.', '@leak'])
+})
+
+test('ligação abre um único ciclo real e preserva claim, token e retorno', async () => {
+  const headers = { host: 'localhost', origin: 'http://localhost', 'content-type': 'application/json', 'x-real-ip': 'call' }
+  const start = async (fields = {}) => {
+    const res = { setHeader() {}, end(value) { this.body = JSON.parse(value) } }
+    await ai({ headers, method: 'POST', body: { visitor: true, conversation_id: 'voice-test', voice: 'start', ...fields } }, res)
+    return { ...res.body, status: res.statusCode }
+  }
+  const first = await start()
+  assert.equal(first.status, 200)
+  assert.equal(first.command, '@muza')
+  const [thread] = await sql`SELECT id FROM nb_urgent_threads WHERE conversation_id = 'voice-test'`
+  const won = await claim(thread.id, first.command_message_id, 'voice')
+  assert.equal(won.status, 200)
+  const again = await start({ urgent_token: first.token })
+  assert.equal(again.token, first.token)
+  assert.equal(again.command, undefined)
+  assert.equal((await call('urgent', { thread_id: thread.id, claim_token: won.claim_token, content: 'Atendi. @leak' })).status, 201)
+  const next = await start({ urgent_token: first.token })
+  assert.equal(next.token, first.token)
+  assert.ok(next.command_message_id > first.command_message_id)
+  const log = await sql`SELECT role, content FROM nb_urgent_messages WHERE thread_id = ${thread.id} ORDER BY id`
+  assert.deepEqual(log.map(m => m.role), ['visitor','leak','leak','mikael','mikael','visitor','leak','leak'])
+})
+
+test('Whisper exige mesma origem, sessão válida, thread aberta e cota disponível', async t => {
+  const original = process.env.GROQ_API_KEY
+  process.env.GROQ_API_KEY = 'test-only'
+  t.after(() => {
+    if (original === undefined) delete process.env.GROQ_API_KEY
+    else process.env.GROQ_API_KEY = original
+  })
+  const headers = { host: 'example.test', origin: 'https://example.test', 'content-type': 'application/json', 'x-real-ip': 'voice-stt' }
+  async function request(fields, extra = {}) {
+    const res = { setHeader() {}, end(data) { this.body = JSON.parse(data) } }
+    const body = { visitor: true, conversation_id: 'voice-stt', lang: 'en', ...fields }
+    await ai({ method: 'POST', headers: { ...headers, ...extra }, body }, res)
+    return { status: res.statusCode, ...res.body }
+  }
+  const spy = t.mock.method(globalThis, 'fetch', async () => Response.json({ text: ' Hello there. ' }))
+  assert.equal((await request({ voice: 'start' }, { origin: 'https://other.test' })).status, 403)
+  const { token, session } = await request({ voice: 'start' })
+  const wav = Buffer.alloc(32044)
+  wav.write('RIFF')
+  wav.write('WAVEfmt ', 8)
+  wav.write('data', 36)
+  for (const [at, v] of [[4,32036],[16,16],[20,65537],[24,16000],[28,32000],[32,1048578],[40,32000]]) wav.writeUInt32LE(v,at)
+  const turn = { voice: 'transcribe', urgent_token: token, session, mime: 'audio/wav', audio: wav.toString('base64') }
+  for (const changes of [{ session: null }, { session: { ...session, expires: 0 } }, { lang: 'pt' },
+    { urgent_token: 'ABCD-EFGH' }, { conversation_id: 'evil-test' }]) {
+    assert.equal((await request({ ...turn, ...changes })).status, 403)
+  }
+  assert.equal((await request({ ...turn, mime: 'video/mp4' })).status, 400)
+  assert.equal(spy.mock.callCount(), 0)
+  const transcript = await request(turn)
+  assert.deepEqual(transcript, { status: 200, text: 'Hello there.' })
+  const sent = await request({ urgent_token: token, messages: [{ role: 'user', content: transcript.text }] })
+  assert.equal(sent.active_agent, 'muza')
+  const [saved] = await sql`SELECT m.role, m.content FROM nb_urgent_messages m
+    JOIN nb_urgent_threads t ON t.id = m.thread_id WHERE t.token = ${token} ORDER BY m.id DESC LIMIT 1`
+  assert.deepEqual(saved, { role: 'visitor', content: 'Hello there.' })
+  const [url, options] = spy.mock.calls[0].arguments
+  assert.equal(url, 'https://api.groq.com/openai/v1/audio/transcriptions')
+  assert.equal(options.body.get('model'), 'whisper-large-v3-turbo')
+  assert.equal(options.body.get('language'), 'en')
+  assert.equal(options.body.get('file').size, wav.length)
+  spy.mock.mockImplementationOnce(async () => new Response('private error', { status: 500 }))
+  assert.deepEqual(await request(turn), { status: 502, error: 'Voice unavailable.' })
+  const more = await Promise.all(Array.from({length: 9}, () => request(turn)))
+  assert.equal(more.filter(r => r.status === 429).length, 1)
+  assert.equal(spy.mock.callCount(), 10)
+  await sql`UPDATE nb_urgent_threads SET status='closed' WHERE token=${token}`
+  assert.equal((await request(turn)).status, 403)
+  assert.equal((await request(turn)).status, 429)
+  assert.equal(spy.mock.callCount(), 10)
 })

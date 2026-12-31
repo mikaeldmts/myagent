@@ -22,6 +22,16 @@ Cada agente é representado por uma linha viva em SVG próprio: o Leak é a linh
 2. **Acesso admin**: botão discreto no rodapé do chat (`#/entrar`) leva ao login. Só o admin entra.
 3. **Painel**: depois do login, o hub mostra Painel, Atividades, Anotações, Integrações e Admin. O assistente do painel (mascote lagosta) continua lendo e criando atividades e anotações.
 
+## Chamadas de voz no chat público
+
+O telefone abre uma chamada em português ou inglês. A saudação curta do Leak vem de `shared/voice.js`. O servidor grava a saudação e o comando `@muza` na mesma transação, respeitando o limite de ativações por hora. Reconectar durante o atendimento da Muza ou a espera pelo Mikael preserva o atendimento. Desligar mantém a conversa por texto.
+
+O navegador toca o áudio original com Web Audio e lê as mensagens da thread por frases com Web Speech. As vozes e a permissão de reprodução dependem do dispositivo. Durante a espera, use **Falar agora** para parar a música e abrir um turno. Durante a fala do agente, **Interromper** funciona mesmo sem detecção automática de fala. Silenciar, mudar para texto, ocultar a página ou desligar libera o microfone. Ao retornar à aba, use **Retomar chamada**.
+
+O microfone exige HTTPS ou localhost. O navegador converte cada turno para WAV mono de 16 kHz, com até 24 segundos. A função existente `POST /api/ai` aceita `voice: "start"` e `voice: "transcribe"`. A sessão de transcrição dura uma hora e é vinculada à conversa, ao código da thread e ao idioma. Em dez minutos são permitidos até cinco inícios e doze tentativas de transcrição por IP, com até dez transcrições por thread. O envio do texto também respeita o limite do chat.
+
+O servidor usa `GROQ_API_KEY` para o Whisper `whisper-large-v3-turbo` e não persiste o áudio. O texto transcrito segue pelo mesmo envio do teclado. Sem a chave ou sem acesso à transcrição, o visitante pode continuar digitando e acompanhar as respostas. O banco e os vigias existentes continuam necessários para receber respostas da Muza.
+
 ## Nome
 
 O projeto se chama **Leak** (antes "Overthinker", "NB Professional" / "nb"). As URLs da API (`/api/v1`, `/api/admin`), os métodos, os status e o formato JSON não mudaram. No banco, as tabelas continuam com o prefixo `nb_`; as anotações e atividades antigas com origem `overthinker` continuam válidas, e os novos registros usam a origem `leak`.
@@ -150,6 +160,10 @@ Rota leve para um vigia externo (script sem IA) checar se há conversa urgente p
 
 `npm test` roda os testes em `tests/` com o runner do Node (`node:test`): ativação do `/carcosa` com o Leak à frente, chamada da Muza via `@muza` sem gerar resposta automática (a Muza é externa), retorno da Muza via `@leak` processado na resposta do canal dela, Leak lendo o contexto e fechando a conversa sozinho quando o visitante confirma que foi resolvido, novo `@muza` depois do retorno, Muza chamando o Mikael via `@mikael` e retomando depois da resposta humana com `@leak`, segurança dos comandos (visitante não executa `@muza`, `@leak` nem outro comando; Leak não emite `@leak`; canal da Muza não aceita `@muza`), Groq fora do ar ou sem chave, retomada pelo código, estado do polling em `/api/chat-status`, claim atômico (dois claims simultâneos: um vence; claim vencido libera outro verificador; novo `@muza` abre novo ciclo), idempotência de posts simultâneos (uma mensagem e um `@leak`; `@leak` repetido não duplica), nova regra de pendência (thread devolvida ao Leak zera a pendência), encerramento automático após 30 minutos sem apagar a thread e fuso de Fortaleza (`15:00` sem offset grava `18:00Z` e a anotação mostra `15:00`).
 
+
+### Chamada no navegador
+
+Com Chromium e Playwright para Python disponíveis, rode `npm run build` e `npm run preview`. Em outro terminal, execute `python3 tests/browser/voice.py`. O teste usa áudio sintético, gravação real pelo MediaRecorder e respostas simuladas da API e do sintetizador de voz. Para salvar capturas, defina `CHAT_SHOTS` com um diretório de saída.
 
 ### Integração local com PostgreSQL
 

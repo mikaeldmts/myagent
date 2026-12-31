@@ -50,7 +50,7 @@ export function mountChat(page, t) {
   impulse.addEventListener('animationend', endPulse)
   impulse.addEventListener('animationcancel', endPulse)
 
-  function update({ agent, motion, label }) {
+  function update({ agent, motion, label, text = t(label) }) {
     const line = waves.querySelector(`.ot-line-${agent}`)
     if (stage.dataset.agent !== agent) {
       stage.dataset.agent = agent
@@ -73,7 +73,7 @@ export function mountChat(page, t) {
       name.textContent = AGENTS[agent].name
       if (input) input.setAttribute('aria-label', t(agent === 'leak' ? 'inputAria' : 'muzaInputAria'))
     }
-    if (status.textContent !== t(label)) status.textContent = t(label)
+    if (status.textContent !== text) status.textContent = text
   }
 
   // O teclado móvel pode encolher apenas a viewport visual, sem mudar 100dvh.
@@ -148,6 +148,9 @@ export function mountChat(page, t) {
 
   return {
     update, follow,
+    level(value) {
+      waves.style.setProperty('--mic-level', value.toFixed(2))
+    },
     disturb() {
       pulseLine(waves.querySelector(`.ot-line-${stage.dataset.agent}`), .38)
     },

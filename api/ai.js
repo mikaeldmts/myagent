@@ -1,9 +1,10 @@
-import { createHash } from 'node:crypto'
+import { voiceRequest } from './_lib/voice.js'
 import { db, ensureSchema } from './_lib/db.js'
 import { requireAdmin } from './_lib/auth.js'
 import { getChatState, setChatState } from './_lib/chatState.js'
 import {
   CMD_MUZA,
+  ipHashFrom,
   agentAllowedCommands,
   cleanUrgentToken,
   extractCommands,
@@ -54,11 +55,7 @@ function cleanConversationId(value) {
 
 /** Simple limit per IP hash, so one visitor cannot drain the Groq free plan. */
 async function visitorRateOk(sql, req) {
-  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
-  const ip = forwarded || String(req.headers['x-real-ip'] || '') || 'desconhecido'
-  const ipHash = createHash('sha256')
-    .update(`${ip}|${process.env.RATE_SALT || 'leak'}`)
-    .digest('hex')
+  const ipHash = ipHashFrom(req)
 
   if (Math.random() < 0.05) {
     await sql`DELETE FROM public.nb_visitor_hits WHERE created_at < now() - interval '1 day'`
@@ -444,6 +441,10 @@ export default async function handler(req, res) {
   }
 
   const visitor = body.visitor === true
+  if (visitor && body.voice) {
+    const messages = Array.isArray(body.messages) ? body.messages.slice(-14).filter(m => m && typeof m.content === 'string') : []
+    return voiceRequest(req, res, body, body.lang === 'en' ? 'en' : 'pt', transcriptFrom(messages), VISITOR_RATE_LIMIT)
+  }
   const lang = body.lang === 'en' ? 'en' : 'pt'
   const pick = (pt, en) => (lang === 'en' ? en : pt)
 
