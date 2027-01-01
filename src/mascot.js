@@ -293,13 +293,11 @@ function newMotion(state = 'idle') {
   return {
     target: state, callTime: 0, doneTime: 0,
     w: Object.fromEntries(STATES.map(s => [s, Number(s === state)])),
-    syllable: null, syllCount: 0, energy: 0,
+    syllable: null, syllCount: 0, energy: 0, mic: 0,
     typingOn: false, typingLen: 0, charEnergy: 0, pauseUntil: 0,
   }
 }
 
-/* Mesma constante para todos os pesos: a soma continua em 1 mesmo se a
-   atividade mudar de novo durante a transição. O repouso assenta devagar. */
 // Native SpeechSynthesis has no PCM output. Align the envelope to actual
 // word events when supplied, falling back to the existing motion between
 // start and end on engines without boundaries.
@@ -310,6 +308,13 @@ export function speechPulse(el, playing, boundary) {
   inst.wordAt = boundary ? performance.now() : null
 }
 
+export function microphoneLevel(el, value) {
+  const inst = lines.get(el)
+  if (inst) inst.micTarget = clamp(value, 0, 1)
+}
+
+/* Mesma constante para todos os pesos: a soma continua em 1 mesmo se a
+   atividade mudar de novo durante a transição. O repouso assenta devagar. */
 function advance(motion, target, dt) {
   const w = motion.w
   // Deixa o gesto terminar durante a mistura, inclusive se a próxima
@@ -376,6 +381,9 @@ function frame(motion, P, t, pulse, stage = false) {
   const runX = VIEW_W * run
   const calmWeight =
     w.idle + w.waiting + w.done + w.calling + 0.68 * w.thinking + 0.52 * w.executing + 0.36 * w.typing
+  // Amplify only the curve around MID_Y. Scaling the entire SVG also
+  // multiplies its translateY(-50%) and moves it outside the stage.
+  const micGain = stage ? .24 * motion.mic * w.idle : 0
   const ys = []
   for (let x = 0; x <= VIEW_W; x += STEP) {
     const u = x / VIEW_W
@@ -405,7 +413,10 @@ function frame(motion, P, t, pulse, stage = false) {
     }
     if (w.calling) y += w.calling * 11 * callStrength * packet(x, callX, 18)
     if (w.done) y += 9 * settle * packet(x, 60, 24)
-    if (stage) y *= 1 + .32 * w.waiting - .72 * w.done
+    if (stage) {
+      y *= 1 + .32 * w.waiting - .72 * w.done
+      if (micGain) y *= 1 + micGain * (1 - smoothstep(2.4, 4, Math.abs(y)))
+    }
     if (pulse) y += 2.6 * pulse.strength * packet(x, pulse.x, 14)
     ys.push(MID_Y + y)
   }
@@ -470,6 +481,9 @@ function tick(now) {
     }
     // No palco, o ritmo de espera e de encerramento muda sem saltos de fase.
     if (inst.stage) {
+      const mic = target === 'idle' ? inst.micTarget ?? 0 : 0
+      const tau = mic > motion.mic ? .095 : .26
+      motion.mic += (mic - motion.mic) * (1 - Math.exp(-dt / tau))
       const speed = 1 - .58 * motion.w.waiting - .88 * motion.w.done
       inst.time += dt * speed
     } else if (!pulse && motion.w.idle === 1) {

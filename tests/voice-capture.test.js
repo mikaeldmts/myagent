@@ -144,3 +144,25 @@ test('cadência contínua fecha antes que fala hesitante e respeita a duração 
   const long = feed(gate, .03, 3800, 28000)
   assert.equal(long.endAt, micDefaults.maxMs)
 })
+
+test('a onda ignora cliques e ruído constante sem alterar o turno gravado', () => {
+  const gate = createGate()
+  let now = 0
+  const level = rms => gate.push(rms, now += 50, 0).level
+  assert.equal(level(.002), 0)
+  assert.equal(level(.35), 0)
+  assert.equal(level(.002), 0)
+  assert.equal(gate.hadSpeech, false)
+  for (let i = 0; i < 3; i++) assert.equal(level(.012), 0)
+  assert.ok(level(.012) > 0, 'voz baixa sustentada deve aparecer')
+  assert.equal(level(.002), 0)
+  assert.equal(level(.8), 0)
+  assert.equal(level(.002), 0)
+  for (let i = 0; i < 35; i++) level(.035)
+  assert.equal(level(.035), 0, 'fundo constante deve perder força visual')
+  level(.16)
+  const peak = level(.16)
+  assert.ok(peak > .5 && peak <= 1)
+  assert.equal(gate.hadSpeech, true)
+  assert.equal(gate.lastSpeech, now)
+})

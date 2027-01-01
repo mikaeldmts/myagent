@@ -1,4 +1,4 @@
-import { AGENTS, agentMascotSVG, bindWaves, pulseLine, speechPulse } from './mascot.js'
+import { AGENTS, agentMascotSVG, bindWaves, pulseLine, speechPulse, microphoneLevel } from './mascot.js'
 
 // Só o protocolo decide quem ocupa o palco. O autor da última mensagem pode
 // ainda estar falando quando a conversa já passou para o outro agente.
@@ -152,7 +152,7 @@ export function mountChat(page, t) {
       for (const line of lines) speechPulse(line, playing, boundary)
     },
     level(value) {
-      waves.style.setProperty('--mic-level', value.toFixed(2))
+      for (const line of lines) microphoneLevel(line, line.dataset.agent === stage.dataset.agent ? value : 0)
     },
     disturb() {
       pulseLine(waves.querySelector(`.ot-line-${stage.dataset.agent}`), .38)

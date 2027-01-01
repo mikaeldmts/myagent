@@ -47,13 +47,6 @@
 .in-call .ot-rail { position: absolute; top: 0; right: var(--gutter); z-index: 2; }
 .in-call .ot-shell { position: relative; }
 .in-call .ot-stage { padding-top: 16px; }
-@media (prefers-reduced-motion: no-preference) {
-  .in-call .ot-waves .ot-line[data-state="idle"] {
-    scale: 1 calc(1 + var(--mic-level, 0) * .52);
-    transform-origin: center;
-    transition: scale .14s, height .55s, top .68s, opacity .85s, transform .9s, display .85s allow-discrete;
-  }
-}
 .vc-panel, .vc-ended {
   text-align: center;
   text-wrap: pretty;

@@ -28,6 +28,8 @@ export function createGate(options = {}) {
   let firstSpeech = 0
   let lastSpeech = 0
   let hesitated = false
+  let visualFloor = 0
+  let previousRms = 0
 
   function updateThreshold() {
     threshold = Math.min(cfg.maxThreshold, Math.max(cfg.minFloor, noise * cfg.noiseRatio))
@@ -55,8 +57,7 @@ export function createGate(options = {}) {
       if (noise !== null) updateThreshold()
     },
     push(rms, now, recordStart = now) {
-      const level = Math.min(1, Math.max(0, rms) * 12)
-      const out = { level, hearing: false, end: false, restart: false }
+      const out = { level: 0, hearing: false, end: false, restart: false }
       if (noise === null) {
         noise = Math.min(cfg.maxInitialNoise, Math.max(0, rms))
         updateThreshold()
@@ -68,6 +69,8 @@ export function createGate(options = {}) {
           above = 0
           updateThreshold()
         } else if (++above >= cfg.speechFrames) {
+          visualFloor = noise
+          previousRms = 0
           hadSpeech = true
           firstSpeech = now
           lastSpeech = now
@@ -79,6 +82,14 @@ export function createGate(options = {}) {
         lastSpeech = now
       }
       if (hadSpeech) {
+        // Visual meter only. Ignore isolated peaks and gradually absorb
+        // steady noise without raising the threshold for quiet speech.
+        const sustained = Math.min(previousRms, rms)
+        previousRms = rms
+        visualFloor += (sustained - visualFloor) * (sustained < visualFloor ? .4 : .08)
+        const excess = Math.max(0, sustained - Math.max(turnThreshold, visualFloor * 1.2))
+        out.level = excess / (excess + .025)
+
         // Give hesitant speakers more time. Count the silent lead-in too,
         // since the server limits the duration of the entire container.
         const pause = hesitated ? cfg.silenceMs : Math.min(1050, cfg.silenceMs)
@@ -297,7 +308,6 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
       if (track.readyState === 'ended') { fail('ended'); return }
       const rms = readRms()
       const result = gate.push(rms, now, recordStart)
-      onLevel(result.level)
       if (result.hearing) {
         quietSent = false
         // Entering 'hearing' fades the hold audio. Keep the original recorder
@@ -317,6 +327,7 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
           return
         }
       }
+      onLevel(checkHold ? 0 : result.level)
       if (!gate.hadSpeech && !quietSent && now - listenStart >= cfg.quietMs) {
         quietSent = true
         emit('quiet')
