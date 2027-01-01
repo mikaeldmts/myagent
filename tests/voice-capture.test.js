@@ -166,3 +166,31 @@ test('a onda ignora cliques e ruído constante sem alterar o turno gravado', () 
   assert.equal(gate.hadSpeech, true)
   assert.equal(gate.lastSpeech, now)
 })
+
+test('reconhece uma voz baixa com uma breve queda de energia já no início', () => {
+  const gate = createGate()
+  gate.push(.0009, 100, 0)
+  gate.push(.005, 150, 0)
+  gate.push(.005, 200, 0)
+  gate.push(.0008, 250, 0)
+  assert.equal(gate.push(.005, 300, 0).hearing, true)
+  gate.push(.0035, 350, 0)
+  assert.equal(gate.lastSpeech, 350)
+})
+
+test('calibra ruído inicial elevado sem tratar o fundo como uma fala de 24 segundos', () => {
+  const gate = createGate()
+  assert.equal(feed(gate, .034, 0, 2800).hearing, 0)
+  assert.equal(feed(gate, .089, 2850, 3250).hearing, 1)
+  assert.equal(feed(gate, .034, 3300, 4900).endAt, 4300)
+})
+
+test('um clique isolado no fim da pausa não adia o envio', () => {
+  const gate = createGate()
+  gate.push(.001, 0, 0)
+  feed(gate, .04, 50, 800)
+  feed(gate, .001, 850, 1650)
+  gate.push(.12, 1700, 0)
+  assert.equal(gate.lastSpeech, 800)
+  assert.equal(feed(gate, .001, 1750, 2300).endAt, 1850)
+})

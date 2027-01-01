@@ -1,7 +1,7 @@
 import { callApi } from './api.js'
 import { narrator, tones, holdMusic, isMuzaMessage } from './call-audio.js'
 import { microphone } from './call-mic.js'
-import { greeting, callEvent, audioMime } from '../shared/voice.js'
+import { greeting, callEvent, audioMime, maxSeconds } from '../shared/voice.js'
 import { playbackEcho, callSummary, repeatedHoldTurn } from './call-transcript.js'
 import './voice-call.css'
 
@@ -21,13 +21,17 @@ const copy = {
     sound: 'Desligar som da chamada', audio: 'Ativar som da chamada', cc: 'Legendas', type: 'Digitar no chat',
     back: 'Voltar à voz', end: 'Encerrar chamada', ending: 'Encerrando', ended: 'Chamada encerrada',
     cut: 'Interromper', speak: 'Falar agora', retry: 'Tentar de novo', resume: 'Retomar chamada',
+    record: 'Gravar fala', recording: 'Gravando', recorded: 'Gravação pronta', remaining: 'Tempo restante',
+    manualHint: 'Faça pausas à vontade. Toque em Enviar quando terminar.',
+    readyHint: 'Tempo de gravação atingido. Envie ou descarte esta fala.',
+    submit: 'Enviar', discard: 'Descartar',
     hold: 'Já chamei a Muza. Como as chamadas são novidade, ela pode levar um pouco para atender.',
     denied: 'Microfone indisponível. Confira a permissão ou digite no chat.',
     busyMic: 'Microfone ocupado por outro app. Feche o outro app e tente de novo, ou digite no chat.',
     noDevice: 'Nenhum microfone encontrado. Conecte um microfone ou digite no chat.',
     audioLost: 'Áudio interrompido. Toque em Tentar de novo ou digite no chat.',
     noVoice: 'Não ouvi sua voz. Tente falar de novo ou digite no chat.',
-    quiet: 'Não estou ouvindo. Fale mais perto do microfone ou digite no chat.',
+    quiet: 'Se a sua voz estiver baixa, use a gravação manual.',
     failed: 'Não consegui transcrever. Tente falar de novo ou digite no chat.',
     offline: 'Chamada indisponível. Tente mais tarde ou continue por texto.',
     limited: 'Limite de falas atingido. Aguarde alguns minutos antes de tentar de novo.',
@@ -50,13 +54,17 @@ const copy = {
     sound: 'Turn off call sound', audio: 'Enable call sound', cc: 'Captions', type: 'Type in chat',
     back: 'Return to voice', end: 'End call', ending: 'Ending call', ended: 'Call ended',
     cut: 'Interrupt', speak: 'Speak now', retry: 'Try again', resume: 'Resume call',
+    record: 'Record a message', recording: 'Recording', recorded: 'Recording ready', remaining: 'Time remaining',
+    manualHint: 'Pause as needed. Tap Send when you finish.',
+    readyHint: 'Recording limit reached. Send or discard this message.',
+    submit: 'Send', discard: 'Discard',
     hold: 'I’ve called Muza. Voice calls are new, so she may take a little longer to pick up.',
     denied: 'Microphone unavailable. Check permission or type in chat.',
     busyMic: 'Microphone is in use by another app. Close it and try again, or type in chat.',
     noDevice: 'No microphone found. Connect a microphone or type in chat.',
     audioLost: 'Audio interrupted. Tap Try again or type in chat.',
     noVoice: 'I didn’t hear your voice. Try speaking again or type in chat.',
-    quiet: 'I can’t hear you. Speak closer to the microphone or type in chat.',
+    quiet: 'If your voice is quiet, try recording manually.',
     failed: 'Couldn’t transcribe. Try speaking again or type in chat.',
     offline: 'Call unavailable. Try later or continue by text.',
     limited: 'Voice limit reached. Wait a few minutes before trying again.',
@@ -90,7 +98,11 @@ export function callPanel(lang) {
   return `<div class="vc-panel" hidden>
     <div class="vc-copy"></div>
     <div class="vc-hint" role="status"></div>
-    <button type="button" class="vc-action" hidden></button>
+    <div class="vc-actions">
+      <button type="button" class="vc-discard" hidden>${ui.discard}</button>
+      <span class="vc-remaining" role="timer" aria-label="${ui.remaining}" hidden></span>
+      <button type="button" class="vc-action" hidden></button>
+    </div>
     <div class="vc-tools">
       <time aria-live="off">00:00</time>
       ${button('mic', ui.mic)}${button('sound', ui.sound)}${button('cc', ui.cc)}${button('type', ui.type)}${button('end', ui.end, 'phone')}
@@ -141,6 +153,8 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
   const hint = panel.querySelector('.vc-hint')
   const subtitle = panel.querySelector('.vc-copy')
   const action = panel.querySelector('.vc-action')
+  const discard = panel.querySelector('.vc-discard')
+  const remaining = panel.querySelector('.vc-remaining')
   const ended = page.querySelector('.vc-ended')
   const controls = Object.fromEntries([...page.querySelectorAll('[data-call]')].map(el => [el.dataset.call, el]))
   let call
@@ -164,6 +178,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     window.removeEventListener('offline', offline)
     window.removeEventListener('online', reconnect)
     stage.speech(undefined)
+    c.manual = null
     c.delivery?.abort()
     c.request?.abort()
     clearInterval(c.tick)
@@ -236,7 +251,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     c.voice.stop()
     c.queue.length = 0
     c.pendingTurn = null
-    c.pendingText = ''
+    c.pendingText = null
     c.turnCancelled = true
     c.request?.abort()
     releaseMic(c)
@@ -244,9 +259,10 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     render(c)
   }
 
-  function releaseMic(c) {
+  function releaseMic(c, keepDraft = false) {
     const mic = c.mic
     c.mic = null
+    if (!keepDraft) c.manual = null
     c.micVersion++
     clearTimeout(c.permissionTimer)
     clearTimeout(c.reopenTimer)
@@ -267,6 +283,9 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
 
   function micFail(c, kind) {
     if (c !== call) return
+    // A recorder can accept a Web Audio track but fail asynchronously.
+    // For the next attempt in this call, record the device stream directly.
+    if (kind === 'recorder' || kind === 'empty') c.nativeOnly = true
     if (kind === 'ended' || kind === 'context' || kind === 'recorder') {
       // Route change, headphone unplug or iOS audio interruption: reopen the mic.
       c.reopenCount = (c.reopenCount || 0) + 1
@@ -311,6 +330,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
           autoGainControl: { ideal: true }, channelCount: { ideal: 1 },
         } })
       } catch (err) {
+        if (call !== c || version !== c.micVersion) return
         if (err?.name === 'OverconstrainedError' || err?.name === 'TypeError') {
           stream = await navigator.mediaDevices.getUserMedia({ audio: true })
         } else throw err
@@ -327,20 +347,17 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
         playingHold: () => c.music,
         onHoldEcho: () => { c.holdEcho = true },
         onLevel: value => { if (call === c) stage.level(value) },
-        onTurn: (blob, seconds) => receiveTurn(c, blob, seconds),
+        onTurn: (blob, seconds, manual) => receiveTurn(c, blob, seconds, manual),
         onState: value => {
           if (call !== c) return
           c.quiet = value === 'quiet'
-          if (value === 'hearing') {
-            c.idleSince = 0
-            c.reopenCount = 0
-          }
+          if (value === 'hearing') c.idleSince = 0
           if (c.activity !== value) {
             c.activity = value
             render(c)
           }
         },
-      })
+      }, { nativeOnly: c.nativeOnly })
       render(c)
     } catch (err) {
       stream?.getTracks().forEach(t => t.stop())
@@ -351,16 +368,27 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     }
   }
 
-  function receiveTurn(c, blob, seconds) {
-    if (c !== call || c.paused || c.text) return
+  function receiveTurn(c, blob, seconds, manual = false) {
+    if (c !== call || c.paused || c.text || (manual && !c.manual)) return
+    if (manual) {
+      // Hitting the time limit must not implicitly send a manual recording.
+      if (!c.manual.submitting) {
+        c.manual.draft = { blob, seconds }
+        releaseMic(c, true)
+        render(c)
+        return
+      }
+      c.manual = null
+    }
     c.activity = ''
     c.quiet = false
-    if (!blob || blob.size < 400 || !(seconds >= 0.2)) {
+    if (!blob || blob.size < 400 || !(seconds >= 0.25)) {
       micError(c, 'noVoice')
       return
     }
     c.reopenCount = 0
-    c.pendingTurn = { blob, seconds, playback: c.barged || Date.now() - c.playedAt < 5000 ? c.playback : '' }
+    const playback = c.barged || Date.now() - c.playedAt < 5000 ? c.playback : ''
+    c.pendingTurn = { blob, seconds, manual, playback }
     c.barged = false
     startTurn(c)
   }
@@ -374,14 +402,14 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     transcribe(c, turn)
   }
 
-  async function deliver(c, text) {
+  async function deliver(c, text, manual = false) {
     if (c !== call || c.paused || c.text) return false
     if (state.chatBusy) {
-      c.pendingText = text
+      c.pendingText = { text, manual }
       render(c)
       return false
     }
-    if (!c.muzaEntered && state.urgentMuzaPending) {
+    if (!manual && !c.muzaEntered && state.urgentMuzaPending) {
       const now = performance.now()
       const elapsed = now - (c.lastHoldTurn ?? -Infinity)
       c.lastHoldTurn = now
@@ -436,9 +464,9 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
       })
       if (!data.text || request.signal.aborted) throw Error()
       clearTimeout(timeout)
-      if (c === call && !c.paused && !c.text && !playbackEcho(data.text, turn.playback)) {
-        if (c.reconnecting) c.pendingText = data.text
-        else await deliver(c, data.text)
+      if (c === call && !c.paused && !c.text && (turn.manual || !playbackEcho(data.text, turn.playback))) {
+        if (c.reconnecting) c.pendingText = { text: data.text, manual: turn.manual }
+        else await deliver(c, data.text, turn.manual)
       }
     } catch (err) {
       const cancelled = request.signal.aborted && c.turnCancelled
@@ -453,6 +481,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
         const reason = err?.status === 403 ? 'noMic'
           : err?.status === 429 ? 'limited'
             : ['speech', 'audio', 'rejected'].includes(code) ? 'noVoice' : 'failed'
+        if (reason === 'noVoice') c.nativeOnly = true
         micError(c, reason)
       }
     } finally {
@@ -468,6 +497,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
 
   function caption(c, text, parts, index) {
     if (call !== c) return
+    c.captionUntil = 0
     subtitle.replaceChildren()
     if (parts) {
       const mark = document.createElement('mark')
@@ -491,7 +521,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
   }
 
   async function drain(c) {
-    if (c.speaker || c.paused || !c.ready || c.reconnecting || c.activity === 'hearing' || c.pendingTurn || c.request) return
+    if (c.speaker || c.manual || c.paused || !c.ready || c.reconnecting || c.activity === 'hearing' || c.pendingTurn || c.request) return
     while (call === c && c.queue.length && !c.paused && !c.reconnecting) {
       const msg = c.queue.shift()
       c.last = msg
@@ -536,9 +566,9 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     if (state.chatError && c.ready && state.chatError !== c.chatError) c.error = 'unsent'
     c.chatError = state.chatError
     if (c.pendingText && !c.reconnecting && !state.chatBusy && !c.request && !c.paused && !c.text) {
-      const text = c.pendingText
-      c.pendingText = ''
-      deliver(c, text)
+      const { text, manual } = c.pendingText
+      c.pendingText = null
+      deliver(c, text, manual)
     }
     if (c.pendingTurn && !state.chatBusy && !c.request) startTurn(c)
     if (c.closed) {
@@ -558,13 +588,19 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     const listening = Boolean((c.ready || c.barged) && c.mic && !c.paused && !c.text &&
       (!c.speaker || c.speakNow) && !c.request && !c.pendingTurn &&
       ((!c.reconnecting && !state.chatBusy) || c.activity === 'hearing' || c.barged))
-    const micMode = listening ? 'input' : c.speaker && c.sound && !c.paused && !c.reconnecting && !c.text ? 'output' : 'off'
+    const output = c.speaker && c.sound && !c.paused && !c.reconnecting && !c.text
+    const micMode = c.manual ? (c.manual.draft ? 'off' : 'manual')
+      : listening ? 'input' : output ? 'output' : 'off'
     let phase = c.phase
     let motion = 'waiting'
     let option = ''
     if (c.paused) {
       phase = 'paused'
       option = 'resume'
+    } else if (c.manual) {
+      phase = c.manual.draft ? 'recorded' : 'recording'
+      motion = 'idle'
+      option = 'submit'
     } else if (c.reconnecting) {
       phase = 'reconnect'
       motion = 'calling'
@@ -589,6 +625,10 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
       phase = c.text ? 'text' : c.mic ? 'listen' : c.pending ? 'pending' : 'muted'
       motion = 'idle'
     }
+    if (listening && !c.manual && !c.error && !c.pendingText && !c.speaker && c.ready &&
+        ['waiting', 'mikael', 'listen'].includes(phase)) {
+      option = phase === 'listen' ? 'record' : 'speak'
+    }
     if (c.error && c.error !== 'unsent' && c.session && !c.paused && !c.speaker && !c.text && !c.reconnecting) option = 'retry'
     const hold = !c.text && (phase === 'waiting' || phase === 'mikael')
     const music = holdMusic({ muzaEntered: c.muzaEntered, paused: c.paused, sound: c.sound && !c.holdEcho, waiting: hold })
@@ -602,6 +642,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     else if (!c.holdSince) c.holdSince = Date.now()
     const remind = phase === 'waiting' && (Date.now() - c.holdSince) % 45000 > 35000
     const message = (c.phase === 'ring' && 'privacy') || (c.reconnecting && 'unstable') ||
+      (c.manual && (c.manual.draft ? 'readyHint' : 'manualHint')) ||
       (c.error === 'unsent' && c.error) || (!c.text && c.error) || (c.missed && 'missed') ||
       (!c.text && !c.error && c.quiet && 'quiet') ||
       (c.sound && (c.blocked || c.voiceBlocked) && 'blocked') || (!c.ready && 'privacy') ||
@@ -613,19 +654,28 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     panel.dataset.phase = phase
     panel.dataset.activity = c.activity || ''
     stage.update({ agent, motion, text: ui[phase] })
+    const version = c.micVersion
     c.mic?.set(micMode)
+    if (version !== c.micVersion) return
     enable('mic', Boolean(c.mic || c.pending), c.mic || c.pending ? 'mic' : 'unmute')
     enable('sound', c.sound, c.sound ? 'sound' : 'audio')
     enable('cc', c.captions, 'cc')
     enable('type', c.text, c.text ? 'back' : 'type')
-    subtitle.hidden = !c.captions
+    const captionExpired = !c.speaker && c.captionUntil > 0 && c.captionUntil <= Date.now()
+    subtitle.hidden = !c.captions || Boolean(c.manual) || c.text || c.activity === 'hearing' || captionExpired
+    discard.hidden = remaining.hidden = !c.manual
+    action.disabled = discard.disabled = Boolean(c.manual?.submitting)
+    if (c.manual) {
+      const left = c.manual.draft ? 0 : Math.max(0, maxSeconds - Math.floor((performance.now() - c.manual.start) / 1000))
+      remaining.textContent = '0:' + String(left).padStart(2, '0')
+    }
     action.hidden = !option
     if (action.dataset.option !== option) {
       action.dataset.option = option
       action.textContent = ui[option] || ''
     }
     controls.type.disabled = !c.ready || c.paused
-    controls.mic.disabled = c.paused || c.text || (c.ready && !c.session)
+    controls.mic.disabled = c.paused || c.text || Boolean(c.manual?.draft) || (c.ready && !c.session)
     controls.sound.disabled = c.paused || c.text
     if (phase !== 'listen' || c.error || !c.sound || c.voiceBlocked) c.idleSince = 0
     else if (!c.idleSince) c.idleSince = Date.now()
@@ -658,7 +708,10 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
         if (!playing) {
           c.playedAt = Date.now()
           const mark = subtitle.querySelector('mark')
-          if (mark) mark.replaceWith(mark.textContent)
+          if (mark) {
+            subtitle.textContent = mark.textContent
+            c.captionUntil = Date.now() + 4000
+          }
         }
         stage.speech(playing, boundary)
       },
@@ -763,8 +816,22 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     if (!c) return
     if (key === 'end') return finish()
     const option = event.target === action && action.dataset.option
-    if (option === 'cut' || option === 'speak') interrupt(c)
-    else if (option === 'resume') {
+    if (option === 'cut') interrupt(c)
+    else if ((option === 'speak' || option === 'record') && c.mic && !c.manual) {
+      c.manual = { start: performance.now() }
+      c.quiet = false
+    } else if (event.target === discard && c.manual && !c.manual.submitting) {
+      c.mic?.discardManual()
+      c.manual = null
+      if (!c.mic && !c.muted) openMic(c)
+    } else if (option === 'submit' && c.manual && !c.manual.submitting) {
+      c.manual.submitting = true
+      const draft = c.manual.draft
+      if (draft) {
+        receiveTurn(c, draft.blob, draft.seconds, true)
+        if (!c.muted) openMic(c)
+      } else c.mic.finishManual()
+    } else if (option === 'resume') {
       c.paused = false
       c.ctx?.resume().catch(() => {})
       if (!c.muted && !c.text) openMic(c)
@@ -795,7 +862,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
         c.queue.length = 0
         c.turnCancelled = true
         c.pendingTurn = null
-        c.pendingText = ''
+        c.pendingText = null
         c.request?.abort()
         releaseMic(c)
         input.focus({ preventScroll: true })

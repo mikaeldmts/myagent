@@ -1,18 +1,19 @@
+import { voiceInput } from './call-input.js'
 import { maxSeconds, audioMime } from '../shared/voice.js'
 
 export const micDefaults = {
-  minFloor: 0.0065,
+  minFloor: 0.0038,
   noiseRatio: 2,
   maxThreshold: 0.06,
-  maxInitialNoise: 0.012,
+  maxInitialNoise: 0.035,
   speechFrames: 3,
   silenceMs: 1500,
-  settleMs: 380,
+  settleMs: 70,
   maxMs: maxSeconds * 1000,
   idleResetMs: 4000,
   quietMs: 8000,
   interval: 50,
-  bargeLevel: 0.045,
+  bargeLevel: 0.032,
   bargeFrames: 3,
 }
 
@@ -24,9 +25,11 @@ export function createGate(options = {}) {
   let threshold = Math.max(cfg.minFloor, cfg.maxInitialNoise * cfg.noiseRatio)
   let turnThreshold = threshold
   let above = 0
+  let gap = false
   let hadSpeech = false
   let firstSpeech = 0
   let lastSpeech = 0
+  let resumed = 0
   let hesitated = false
   let visualFloor = 0
   let previousRms = 0
@@ -44,13 +47,15 @@ export function createGate(options = {}) {
     get firstSpeech() { return firstSpeech },
     reset() {
       noise = null
-      above = 0
+      above = resumed = 0
+      gap = false
       hesitated = false
       hadSpeech = false
       firstSpeech = lastSpeech = 0
     },
     restart() {
-      above = 0
+      above = resumed = 0
+      gap = false
       hesitated = false
       hadSpeech = false
       firstSpeech = lastSpeech = 0
@@ -66,7 +71,9 @@ export function createGate(options = {}) {
       if (!hadSpeech) {
         if (rms < threshold) {
           noise = noise > rms ? noise * 0.85 + rms * 0.15 : noise * 0.985 + rms * 0.015
-          above = 0
+          // A single soft frame between syllables shouldn't erase the onset.
+          if (gap || above < 2) above = 0
+          gap = above > 0
           updateThreshold()
         } else if (++above >= cfg.speechFrames) {
           visualFloor = noise
@@ -77,10 +84,15 @@ export function createGate(options = {}) {
           turnThreshold = threshold
           out.hearing = true
         }
-      } else if (rms >= turnThreshold) {
-        if (now - lastSpeech >= 400) hesitated = true
-        lastSpeech = now
-      }
+      } else if (rms >= turnThreshold * .8) {
+        // Latch a quieter tail, but a single click after a pause should
+        // neither extend the turn nor change the cadence.
+        if (now - lastSpeech < 200 || ++resumed >= 2) {
+          if (now - lastSpeech >= 400) hesitated = true
+          lastSpeech = now
+          resumed = 0
+        }
+      } else resumed = 0
       if (hadSpeech) {
         // Visual meter only. Ignore isolated peaks and gradually absorb
         // steady noise without raising the threshold for quiet speech.
@@ -93,7 +105,7 @@ export function createGate(options = {}) {
         // Give hesitant speakers more time. Count the silent lead-in too,
         // since the server limits the duration of the entire container.
         const pause = hesitated ? cfg.silenceMs : Math.min(1050, cfg.silenceMs)
-        if (now - lastSpeech >= pause || now - recordStart >= cfg.maxMs) out.end = true
+        if ((!resumed && now - lastSpeech >= pause) || now - recordStart >= cfg.maxMs) out.end = true
       } else if (!above && now - recordStart >= cfg.idleResetMs) {
         out.restart = true
       }
@@ -104,14 +116,15 @@ export function createGate(options = {}) {
 
 // Only retain audio from a candidate visitor onset. Unconfirmed candidates
 // are discarded locally, and without confirmed AEC interruption is manual.
-export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, onInterrupt, onState = () => {}, playingHold = () => false, onHoldEcho = () => {} }, options = {}) {
+export function microphone(ctx, stream, {
+  onTurn, onError, onInterrupt, onLevel = () => {}, onState = () => {},
+  playingHold = () => false, onHoldEcho = () => {},
+}, options = {}) {
   const cfg = { ...micDefaults, ...options }
-  const input = ctx.createMediaStreamSource(stream)
-  const meter = ctx.createAnalyser()
-  meter.fftSize = 1024
-  input.connect(meter)
-  const samples = new Float32Array(meter.fftSize)
   const track = stream.getAudioTracks()[0]
+  if (!track || track.readyState === 'ended') throw new DOMException('Microphone unavailable', 'NotFoundError')
+  const input = voiceInput(ctx, stream, cfg.nativeOnly)
+  let recording = input.stream
   let echoCancelled = false
   try { echoCancelled = track.getSettings?.().echoCancellation === true } catch { echoCancelled = false }
   const mimeType = pickMime()
@@ -122,10 +135,12 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
   let listenStart = 0
   let settleUntil = 0
   let timer = null
-  let stopTimer
+  let stopTimer, muteTimer
   let residual = 0
   let barge = 0
   let closed = false
+  let manualFrames = 0
+  let finishAt = 0
   let quietSent = false
   let lastState = ''
   let checkHold = false
@@ -159,6 +174,7 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
   function fail(kind) {
     if (closed) return
     clearTimeout(stopTimer)
+    clearTimeout(muteTimer)
     clearInterval(timer)
     timer = null
     onLevel(0)
@@ -173,36 +189,30 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
     recordStart = now
     gate.restart()
     checkHold = false
-    let rec = null
     const candidates = mimeType ? [{ mimeType }, {}] : [{}]
-    for (const opts of candidates) {
-      try {
-        rec = new window.MediaRecorder(stream, opts)
-        break
-      } catch { rec = null }
-    }
-    if (!rec) return false
-    recorder = rec
-    rec.ondataavailable = event => { if (event.data?.size) chunks.push(event.data) }
-    rec.onstop = () => {}
-    rec.onerror = () => fail('recorder')
-    try {
-      rec.start(250)
-    } catch {
-      try { rec.start() } catch {
-        recorder = null
-        chunks = []
-        return false
+    // A browser may expose a destination stream but reject it at start().
+    // Keep the working source for the remainder of this microphone session.
+    for (const source of new Set([recording, stream])) {
+      for (const opts of candidates) {
+        try {
+          const rec = recorder = new window.MediaRecorder(source, opts)
+          rec.ondataavailable = event => { if (event.data?.size) chunks.push(event.data) }
+          rec.onstop = rec.onerror = () => fail('recorder')
+          try { rec.start(250) } catch { rec.start() }
+          recording = source
+          return true
+        } catch { discard() }
       }
     }
-    return true
+    return false
   }
 
   function finishTurn(now) {
     const rec = recorder
     if (!rec) { fail('recorder'); return }
     const duration = Math.max(0, (now - recordStart) / 1000)
-    const heard = gate.hadSpeech
+    const manual = mode === 'manual'
+    const heard = manual ? manualFrames >= 2 : gate.hadSpeech
     clearInterval(timer)
     timer = null
     mode = 'finishing'
@@ -219,11 +229,11 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
       const parts = chunks
       chunks = []
       const blob = type ? new Blob(parts, { type }) : new Blob(parts)
-      if (!heard || blob.size < 400 || duration < 0.2) {
-        onError?.('empty')
+      if (!heard || blob.size < 400 || duration < 0.25) {
+        onError?.(heard ? 'empty' : 'noVoice')
         return
       }
-      onTurn(blob, duration)
+      onTurn(blob, duration, manual)
     }
     try { rec.stop() } catch { fail('recorder') }
   }
@@ -236,11 +246,14 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
     discard()
     onLevel(0)
     barge = 0
+    const afterPlayback = mode === 'output'
     mode = next
     emit('')
-    if (next === 'input') {
+    if (next === 'input' || next === 'manual') {
+      finishAt = manualFrames = 0
       listenStart = performance.now()
-      settleUntil = listenStart + cfg.settleMs
+      const tail = afterPlayback ? (echoCancelled ? 110 : 180) : cfg.settleMs
+      settleUntil = listenStart + (next === 'manual' ? 180 : tail)
       quietSent = false
       gate = createGate(cfg)
       if (!startRecorder(listenStart)) {
@@ -258,13 +271,6 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
     }
   }
 
-  function readRms() {
-    meter.getFloatTimeDomainData(samples)
-    let sum = 0
-    for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i]
-    return Math.sqrt(sum / samples.length)
-  }
-
   function sampleOutput() {
     if (closed || mode !== 'output') return
     const now = performance.now()
@@ -272,7 +278,9 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
     try {
       if (ctx.state !== 'running') { fail('context'); return }
       if (track.readyState === 'ended') { fail('ended'); return }
-      const rms = readRms()
+      if (track.muted) return
+      const rms = input.measure()
+      input.adjust(rms, cfg.bargeLevel, now)
       if (rms < Math.max(cfg.bargeLevel, residual * 3)) {
         residual = residual * .9 + rms * .1
         if (barge) discard()
@@ -300,14 +308,25 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
   }
 
   function sample() {
-    if (closed || mode !== 'input') return
+    if (closed || (mode !== 'input' && mode !== 'manual')) return
     const now = performance.now()
     if (now < settleUntil) return
     try {
       if (ctx.state !== 'running') { fail('context'); return }
       if (track.readyState === 'ended') { fail('ended'); return }
-      const rms = readRms()
+      if (track.muted) return
+      const rms = input.measure()
+      if (mode === 'manual') {
+        // An explicit turn permits longer pauses and softer speech. Still
+        // reject an empty recording, and never exceed the server duration.
+        if (rms >= .0015) manualFrames++
+        input.adjust(rms, .0015, now)
+        onLevel(rms / (rms + .035))
+        if ((finishAt && now >= finishAt) || now - recordStart >= cfg.maxMs) finishTurn(now)
+        return
+      }
       const result = gate.push(rms, now, recordStart)
+      input.adjust(rms, gate.threshold, now)
       if (result.hearing) {
         quietSent = false
         // Entering 'hearing' fades the hold audio. Keep the original recorder
@@ -350,16 +369,38 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
   }
 
   track.onended = () => fail('ended')
+  // OS audio routing can mute a live track indefinitely without ending it.
+  track.onmute = () => {
+    clearTimeout(muteTimer)
+    muteTimer = setTimeout(() => { if (track.muted) fail('ended') }, 1800)
+  }
+  track.onunmute = () => clearTimeout(muteTimer)
+  if (track.muted) track.onmute()
   return {
     set,
+    discardManual() {
+      // An asynchronous MediaRecorder.stop() must never publish an earlier
+      // draft after cancel and a rapid new manual start.
+      if (mode !== 'manual' && mode !== 'finishing') return
+      clearTimeout(stopTimer)
+      clearInterval(timer)
+      discard()
+      onLevel(0)
+      mode = 'off'
+    },
+    finishManual() {
+      // Drain the processed stream's short delay before closing the file.
+      if (mode === 'manual' && !finishAt) finishAt = performance.now() + 120
+    },
     close() {
       closed = true
       clearTimeout(stopTimer)
       clearInterval(timer)
       timer = null
-      track.onended = null
+      clearTimeout(muteTimer)
+      track.onended = track.onmute = track.onunmute = null
       discard()
-      try { input.disconnect() } catch { /* already disconnected */ }
+      input.close()
       stream.getTracks().forEach(t => t.stop())
       onLevel(0)
       emit('')

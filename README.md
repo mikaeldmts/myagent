@@ -26,9 +26,13 @@ Cada agente é representado por uma linha viva em SVG próprio: o Leak é a linh
 
 O telefone abre uma chamada em português ou inglês. A saudação curta do Leak vem de `shared/voice.js`. O servidor grava a saudação e o comando `@muza` na mesma transação, respeitando o limite de ativações por hora. Reconectar durante o atendimento da Muza ou a espera pelo Mikael preserva o atendimento. Desligar mantém a conversa por texto.
 
-O navegador toca o áudio original com Web Audio e lê as mensagens da thread por frases com Web Speech. As vozes e a permissão de reprodução dependem do dispositivo. Durante a espera, use **Falar agora** para parar a música e abrir um turno. Durante a fala do agente, **Interromper** funciona mesmo sem detecção automática de fala. Silenciar, mudar para texto, ocultar a página ou desligar libera o microfone. Ao retornar à aba, use **Retomar chamada**.
+O navegador toca o áudio original com Web Audio e lê as mensagens da thread por frases com Web Speech. As vozes e a permissão de reprodução dependem do dispositivo. Durante a fala do agente, **Interromper** funciona mesmo sem detecção automática de fala. Silenciar, mudar para texto, ocultar a página ou desligar libera o microfone. Ao retornar à aba, use **Retomar chamada**.
 
-O microfone exige HTTPS ou localhost. O navegador converte cada turno para WAV mono de 16 kHz, com até 24 segundos. A função existente `POST /api/ai` aceita `voice: "start"` e `voice: "transcribe"`. A sessão de transcrição dura uma hora e é vinculada à conversa, ao código da thread e ao idioma. Em dez minutos são permitidos até cinco inícios e doze tentativas de transcrição por IP, com até dez transcrições por thread. O envio do texto também respeita o limite do chat.
+A escuta automática detecta o fim da fala e envia a transcrição ao chat. Para falar mais baixo ou fazer pausas longas, toque em **Falar agora** durante a espera ou em **Gravar fala** durante a escuta. A música para e o visitante decide entre **Enviar** e **Descartar**. Ao completar 24 segundos nessa modalidade, o navegador libera o microfone e conserva a gravação somente em memória até a decisão. Trocar para texto, ocultar a página ou desligar descarta gravações pendentes.
+
+O microfone exige HTTPS ou localhost. O navegador solicita cancelamento de eco, redução de ruído e ganho automático. Antes da gravação, o Web Audio atenua o zumbido de rede elétrica e frequências fora da faixa de fala. O detector considera a energia na faixa da voz e a distribuição das frequências para ignorar chiado. Se o navegador rejeitar a gravação processada, o MediaRecorder pode usar a trilha original do microfone.
+
+Cada turno usa o formato aceito pelo MediaRecorder do aparelho, como WebM com Opus ou MP4 com AAC, com até 24 segundos. A função existente `POST /api/ai` aceita `voice: "start"` e `voice: "transcribe"`. A sessão de transcrição dura uma hora e é vinculada à conversa, ao código da thread e ao idioma. Em dez minutos são permitidos até cinco inícios e doze tentativas de transcrição por IP, com até dez transcrições por thread. O envio do texto também respeita o limite do chat.
 
 O servidor usa `GROQ_API_KEY` para o Whisper `whisper-large-v3-turbo` e não persiste o áudio. O texto transcrito segue pelo mesmo envio do teclado. Sem a chave ou sem acesso à transcrição, o visitante pode continuar digitando e acompanhar as respostas. O banco e os vigias existentes continuam necessários para receber respostas da Muza.
 
@@ -164,6 +168,14 @@ Rota leve para um vigia externo (script sem IA) checar se há conversa urgente p
 ### Chamada no navegador
 
 Com Chromium e Playwright para Python disponíveis, rode `npm run build` e `npm run preview`. Em outro terminal, execute `python3 tests/browser/voice.py`. O teste usa áudio sintético, gravação real pelo MediaRecorder e respostas simuladas da API e do sintetizador de voz. Para salvar capturas, defina `CHAT_SHOTS` com um diretório de saída.
+
+Na mesma configuração, rode os testes complementares com `python3 tests/browser/<arquivo>`.
+
+- `voice_input.py` usa FFmpeg com o filtro Flite para gerar fala local e medir o zumbido no arquivo recebido pela API simulada.
+- `voice_manual.py` cobre envio, descarte, limite de 24 segundos, perda do microfone e retorno à gravação nativa.
+- `voice_echo.py`, `voice_wave.py` e `voice_recovery.py` cobrem retorno da música, estabilidade visual, movimento reduzido, rede e sessão.
+
+Em aparelho físico, teste com e sem fones, em viva-voz, com ruído de fundo e após troca de dispositivo Bluetooth. Confira a transcrição da primeira palavra, a interrupção do agente e a liberação do microfone ao sair.
 
 ### Integração local com PostgreSQL
 

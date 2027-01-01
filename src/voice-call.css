@@ -73,7 +73,18 @@
   margin: 12px auto 2px;
 }
 .vc-tools time { font: 500 .83rem var(--font-mono); font-variant-numeric: tabular-nums; margin-right: 4px; }
-.vc-action {
+.vc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2cqw, 14px);
+}
+.vc-remaining {
+  font: 500 .88rem var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--copy);
+}
+.vc-action, .vc-discard {
   min-height: 44px;
   padding: 0 14px;
   color: var(--agent);
@@ -84,9 +95,37 @@
   border: 1px solid rgba(var(--agent-rgb), .14);
   cursor: pointer;
 }
+.vc-action[data-option="submit"] {
+  background: var(--agent);
+  color: var(--on-agent);
+  min-width: 90px;
+}
+.vc-discard {
+  border-color: var(--hairline);
+  background: transparent;
+  color: var(--copy);
+}
+.vc-action:is([data-option="record"], [data-option="speak"])::before {
+  content: '';
+  display: inline-block;
+  vertical-align: .06em;
+  margin-right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px rgba(var(--agent-rgb), .14);
+}
+.vc-panel[data-phase="recording"] .vc-remaining {
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(var(--agent-rgb), .09);
+}
+.vc-actions button:disabled { opacity: .55; cursor: wait; }
 .vc-text .vc-tools { margin-block: 4px 10px; }
 @container (max-width: 365px) {
   .vc-tools { gap: 2px; }
+  .vc-actions button { padding-inline: 10px; min-width: 0; }
   .vc-tools time { margin-right: 0; font-size: .74rem; }
   .ot-page .vc-tools button { width: 44px; height: 44px; }
   .ot-page .ot-composer-line { gap: 4px; padding-left: 12px; }
