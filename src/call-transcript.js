@@ -12,6 +12,15 @@ export function playbackEcho(text, playback) {
   return tokens.length >= 4 && (' ' + words(playback).join(' ') + ' ').includes(' ' + tokens.join(' ') + ' ')
 }
 
+// Only collapse adjacent voice turns while awaiting the first reply.
+// Punctuation, capitalization and accents can vary between transcriptions.
+export function repeatedHoldTurn(text, previous, elapsedMs) {
+  if (!previous?.fromVoice || previous.role !== 'user' || elapsedMs > 45000) return false
+  const key = value => words(value.normalize('NFD').replace(/\p{Mark}/gu, '')).join(' ')
+  const current = key(text)
+  return Boolean(current) && current === key(previous.content)
+}
+
 // Extract locally. Keep the first topic, latest request and most recent reply,
 // without a second AI request or injection into the next visitor turn.
 export function callSummary(messages, lang) {

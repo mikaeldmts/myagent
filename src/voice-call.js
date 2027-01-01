@@ -2,7 +2,7 @@ import { callApi } from './api.js'
 import { narrator, tones, holdMusic, isMuzaMessage } from './call-audio.js'
 import { microphone } from './call-mic.js'
 import { greeting, callEvent, audioMime } from '../shared/voice.js'
-import { playbackEcho, callSummary } from './call-transcript.js'
+import { playbackEcho, callSummary, repeatedHoldTurn } from './call-transcript.js'
 import './voice-call.css'
 
 const copy = {
@@ -324,6 +324,8 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
       c.mic = microphone(c.ctx, stream, {
         onError: kind => micFail(c, kind),
         onInterrupt: () => interrupt(c, true),
+        playingHold: () => c.music,
+        onHoldEcho: () => { c.holdEcho = true },
         onLevel: value => { if (call === c) stage.level(value) },
         onTurn: (blob, seconds) => receiveTurn(c, blob, seconds),
         onState: value => {
@@ -378,6 +380,15 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
       c.pendingText = text
       render(c)
       return false
+    }
+    if (!c.muzaEntered && state.urgentMuzaPending) {
+      const now = performance.now()
+      const elapsed = now - (c.lastHoldTurn ?? -Infinity)
+      c.lastHoldTurn = now
+      if (repeatedHoldTurn(text, state.chatMessages.at(-1), elapsed)) {
+        c.holdEcho = true
+        return false
+      }
     }
     const delivery = c.delivery = new AbortController()
     const limit = setTimeout(() => delivery.abort(), 45000)
@@ -580,7 +591,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     }
     if (c.error && c.error !== 'unsent' && c.session && !c.paused && !c.speaker && !c.text && !c.reconnecting) option = 'retry'
     const hold = !c.text && (phase === 'waiting' || phase === 'mikael')
-    const music = holdMusic({ muzaEntered: c.muzaEntered, paused: c.paused, sound: c.sound, waiting: hold })
+    const music = holdMusic({ muzaEntered: c.muzaEntered, paused: c.paused, sound: c.sound && !c.holdEcho, waiting: hold })
     if (music !== c.music) {
       c.music = music
       c.tones.play(music ? 'hold' : '')
@@ -763,6 +774,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     else if (key === 'cc') c.captions = !c.captions
     else if (key === 'sound') {
       c.sound = !c.sound
+      c.holdEcho = false
       c.blocked = false
       if (!c.sound) { c.voice.stop(); c.tones.stop() }
       else {

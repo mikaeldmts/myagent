@@ -93,7 +93,7 @@ export function createGate(options = {}) {
 
 // Only retain audio from a candidate visitor onset. Unconfirmed candidates
 // are discarded locally, and without confirmed AEC interruption is manual.
-export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, onInterrupt, onState = () => {} }, options = {}) {
+export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, onInterrupt, onState = () => {}, playingHold = () => false, onHoldEcho = () => {} }, options = {}) {
   const cfg = { ...micDefaults, ...options }
   const input = ctx.createMediaStreamSource(stream)
   const meter = ctx.createAnalyser()
@@ -117,6 +117,8 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
   let closed = false
   let quietSent = false
   let lastState = ''
+  let checkHold = false
+  let postFadeFrames = 0
   let gate = createGate(cfg)
 
   function pickMime() {
@@ -159,6 +161,7 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
     chunks = []
     recordStart = now
     gate.restart()
+    checkHold = false
     let rec = null
     const candidates = mimeType ? [{ mimeType }, {}] : [{}]
     for (const opts of candidates) {
@@ -194,7 +197,6 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
     mode = 'finishing'
     stopTimer = setTimeout(() => fail('recorder'), 2500)
     onLevel(0)
-    emit('')
     const type = audioMime(rec.mimeType || mimeType || chunks[0]?.type || '')
     rec.ondataavailable = event => { if (event.data?.size) chunks.push(event.data) }
     rec.onerror = () => fail('recorder')
@@ -298,7 +300,22 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
       onLevel(result.level)
       if (result.hearing) {
         quietSent = false
+        // Entering 'hearing' fades the hold audio. Keep the original recorder
+        // for real speech, but require activity after the speaker tail dies.
+        checkHold = playingHold()
+        postFadeFrames = 0
         emit('hearing')
+      }
+      if (checkHold && now - gate.firstSpeech >= 180) {
+        if (rms >= gate.threshold) postFadeFrames++
+        if (postFadeFrames >= 2) checkHold = false
+        else if (now - gate.firstSpeech >= 450) {
+          discard()
+          onHoldEcho()
+          if (!startRecorder(now)) { fail('recorder'); return }
+          emit('')
+          return
+        }
       }
       if (!gate.hadSpeech && !quietSent && now - listenStart >= cfg.quietMs) {
         quietSent = true
