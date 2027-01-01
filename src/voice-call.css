@@ -115,3 +115,69 @@
   .vc-tools { gap: 3px; }
   .vc-text .ot-composer-line { padding-block: 0; }
 }
+
+:root:not([data-theme="light"]) .ot-page.in-call { --canvas: #000; }
+.in-call .ot-presence span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  border-radius: 20px;
+  background: rgba(var(--agent-rgb), .075);
+  color: var(--copy);
+}
+.in-call .ot-presence span::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--agent);
+  box-shadow: 0 0 0 3px rgba(var(--agent-rgb), .12);
+}
+.in-call:has(.vc-panel:is([data-phase="muted"], [data-phase="paused"], [data-phase="text"])) .ot-presence span::before {
+  background: var(--quiet);
+  box-shadow: none;
+}
+.vc-copy:not(:empty) { color: var(--quiet); }
+.vc-copy mark {
+  background: rgba(var(--agent-rgb), .11);
+  color: var(--copy);
+  font-weight: 500;
+  border-radius: .32em;
+  padding: .06em .2em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.vc-panel[data-error="true"] .vc-hint {
+  color: var(--copy);
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(210, 75, 82, .12);
+}
+.vc-panel[data-error="true"] .vc-hint::before {
+  content: '!';
+  font-weight: 700;
+  margin-right: .55em;
+}
+.vc-summary {
+  align-self: center;
+  width: min(100%, 36rem);
+  padding: 14px 18px;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  color: var(--copy);
+  font-size: .94rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.vc-summary strong { font-size: .85rem; color: var(--quiet); }
+.vc-summary p { margin: 6px 0 0; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes vc-appear { from { opacity: 0; transform: translateY(4px); } }
+  @keyframes vc-breathe { 50% { opacity: .4; } }
+  .vc-panel:not([hidden]), .vc-summary, .vc-ended:not(:empty), .vc-copy mark { animation: vc-appear .24s ease-out; }
+  .in-call .ot-presence span { transition: background-color .45s, color .3s; }
+  .in-call .ot-stage:is([data-state="calling"],[data-state="thinking"],[data-state="waiting"]) .ot-presence span::before {
+    animation: vc-breathe 1.65s ease-in-out infinite;
+  }
+}

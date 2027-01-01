@@ -3058,6 +3058,10 @@ function chatMsgHTML(message, index, isNew = false) {
       </span>
     </div>`
   }
+  if (message.callSummary) {
+    const [title, ...lines] = message.content.split('\n')
+    return `<aside class="vc-summary"><strong>${esc(title)}</strong>${lines.map(line => `<p>${esc(line)}</p>`).join('')}</aside>`
+  }
   if (message.systemNotice) {
     return `<div class="ot-sys-note" role="note"><span class="ot-sys-dot" aria-hidden="true"></span>${esc(message.content)}</div>`
   }
@@ -3196,6 +3200,7 @@ async function sendVisitor(question, source, signal) {
 
   try {
     const history = state.chatMessages
+      .filter(item => !item.callSummary)
       .slice(-14)
       .map((item) => ({ role: item.role, content: item.content }))
     const data = await callApi('/api/ai', '', {
@@ -3384,7 +3389,12 @@ function bindChatPage() {
     voiceCall = bindCall(page, {
       lang, state, stage: chatStage, send: sendVisitor,
       sessionInfo: () => ({ conversation_id: loadConversationId(), urgent_token: loadUrgentToken() }),
-      restore: () => paintChat(),
+      restore: () => paintChat(true),
+      summarize(content) {
+        state.chatMessages.push({ role: 'assistant', systemNotice: true, callSummary: true, content })
+        saveChatMessages()
+      },
+      reconnect: pollUrgentOnce,
     })
   }
   paintChat(true)
@@ -3506,11 +3516,15 @@ async function pollUrgentOnce() {
   if (state.user) return
   const convoId = loadConversationId()
   if (!convoId) return
+  const report = voiceCall?.networkReporter()
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 9000)
   try {
     const data = await callApi(
       `/api/chat-status?lang=${lang}&urgent=${encodeURIComponent(convoId)}&token=${encodeURIComponent(loadUrgentToken())}&after=${state.urgentSeen}`,
-      '',
+      '', { signal: controller.signal },
     )
+    report?.(true)
     const urgent = data && data.urgent
     if (!urgent) return
     const snapshot = () =>
@@ -3588,7 +3602,9 @@ async function pollUrgentOnce() {
       paintChat()
     }
   } catch {
-    // A failed poll keeps the last known state.
+    report?.(false)
+  } finally {
+    clearTimeout(timeout)
   }
 }
 

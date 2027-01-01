@@ -1,4 +1,4 @@
-import { AGENTS, agentMascotSVG, bindWaves, pulseLine } from './mascot.js'
+import { AGENTS, agentMascotSVG, bindWaves, pulseLine, speechPulse } from './mascot.js'
 
 // Só o protocolo decide quem ocupa o palco. O autor da última mensagem pode
 // ainda estar falando quando a conversa já passou para o outro agente.
@@ -7,7 +7,7 @@ export function stagePresence(state, speaking) {
   const status = (motion, label = motion) => ({ agent, motion, label })
   if (!state.chatEnabled) return status('done', 'pausedTitle')
   if (state.chatBusy) return status('thinking')
-  if (!state.urgentActive && state.chatMessages.at(-1)?.closed) return status('done', 'closed')
+  if (!state.urgentActive && state.chatMessages.findLast(item => !item.callSummary)?.closed) return status('done', 'closed')
   if (speaking === agent) return status('speaking', 'replying')
   if (state.urgentActive) {
     if (state.urgentNeedsMikael) return status('waiting', 'waitingMikael')
@@ -148,6 +148,9 @@ export function mountChat(page, t) {
 
   return {
     update, follow,
+    speech(playing, boundary) {
+      for (const line of lines) speechPulse(line, playing, boundary)
+    },
     level(value) {
       waves.style.setProperty('--mic-level', value.toFixed(2))
     },

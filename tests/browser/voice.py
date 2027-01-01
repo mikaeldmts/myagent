@@ -56,6 +56,7 @@ synth.speak = line => {
   calls.push([line.text, line.voice?.name, line.lang])
   synth.speaking = true
   line.onstart()
+  line.onboundary?.({name:"word",charIndex:0})
   window.utteranceTimer = setTimeout(() => {
     synth.speaking = false
     line.onend()
@@ -175,7 +176,7 @@ def check(browser, mobile):
     expect(stage).to_have_attribute('data-agent','muza')
     expect(panel).to_have_attribute('data-music', 'off')
     expect(panel).to_have_attribute('data-mic', 'output')
-    expect(page.locator('.vc-copy')).to_contain_text(hello.split('!')[0])
+    expect(page.locator('.vc-copy mark')).to_contain_text(hello.split('!')[0])
     assert page.evaluate("attempts.some(a => a[2] === 'ok' && a[1] === 'Female Neural' && !a[0].includes('*'))")
     page.wait_for_function('''() => {
         const list = document.querySelector('#ot-messages')
@@ -196,18 +197,23 @@ def check(browser, mobile):
         page.locator('.vc-action').click()
     else:
         page.evaluate("testTurn(.9)")
+        expect(panel).to_have_attribute('data-phase', 'hearing', timeout=800)
+        assert page.evaluate('!speechSynthesis.speaking')
+        expect(page.locator('#ot-history')).to_contain_text("Olá, tudo bem?", timeout=6000)
+        assert len(audio) == 1 and len(messages) == 1
     phase('listen')
     expect(panel).to_have_attribute('data-mic', 'input')
     assert page.evaluate("cancelled > 0")
-    assert not audio
+    assert len(audio) == (0 if mobile else 1)
     btn('mic').click()
     phase('muted')
     assert page.evaluate("tracks.every(t => t.readyState === 'ended')")
     btn('mic').click()
     phase('listen')
-    page.wait_for_timeout(550)
-    page.evaluate("testTurn()")
-    expect(page.locator('#ot-history')).to_contain_text("Olá, tudo bem?", timeout=9000)
+    if mobile:
+        page.wait_for_timeout(550)
+        page.evaluate("testTurn()")
+        expect(page.locator('#ot-history')).to_contain_text("Olá, tudo bem?", timeout=9000)
     assert messages == [{"role":"user","content":"Olá, tudo bem?"}]
     assert len(audio) == 1 and audio[0][:4] == b'\x1aE\xdf\xa3' and len(audio[0]) < 2500000
     assert meta[0]['mime'] == 'audio/webm' and meta[0]['duration'] >= 0.2
@@ -274,6 +280,10 @@ def check(browser, mobile):
     expect(panel).to_be_hidden()
     expect(page.locator('#ot-input')).to_be_visible()
     expect(page.locator('#ot-history')).to_contain_text("Estou de volta.")
+    summary = page.locator('.vc-summary')
+    expect(summary).to_contain_text(waiting_text)
+    expect(summary).to_contain_text("Estou de volta.")
+    assert '@muza' not in summary.inner_text()
     assert page.evaluate("tracks.every(t=>t.readyState==='ended')")
     urgent.clear()
     page.evaluate("window.denied=true; window.voices=[]; window.calls=[]; window.attempts=[]")

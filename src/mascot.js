@@ -300,6 +300,16 @@ function newMotion(state = 'idle') {
 
 /* Mesma constante para todos os pesos: a soma continua em 1 mesmo se a
    atividade mudar de novo durante a transição. O repouso assenta devagar. */
+// Native SpeechSynthesis has no PCM output. Align the envelope to actual
+// word events when supplied, falling back to the existing motion between
+// start and end on engines without boundaries.
+export function speechPulse(el, playing, boundary) {
+  const inst = lines.get(el)
+  if (!inst) return
+  inst.playing = playing
+  inst.wordAt = boundary ? performance.now() : null
+}
+
 function advance(motion, target, dt) {
   const w = motion.w
   // Deixa o gesto terminar durante a mistura, inclusive se a próxima
@@ -470,7 +480,9 @@ function tick(now) {
     const P = TUNING[key]
     if (target === 'speaking' || target === 'typing') {
       typed ??= document.querySelector('#ot-messages [data-type]')?.textContent || ''
-      const level = speechEnv(motion, P, clock, dt, clock * P.tempo, typed)
+      const level = inst.playing === false ? 0
+        : inst.wordAt != null ? Math.exp(-(performance.now() - inst.wordAt) / 185)
+          : speechEnv(motion, P, clock, dt, clock * P.tempo, typed)
       // Ataque curto e queda macia preservam as pausas entre sílabas.
       const tau = level > motion.energy ? 0.038 : 0.115
       motion.energy += (level - motion.energy) * (1 - Math.exp(-dt / tau))

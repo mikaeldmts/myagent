@@ -294,3 +294,24 @@ test('rejeita base64 inválido, tipo incorreto, duração falsa, curta e excessi
     assert.equal(readWav(invalid.toString('base64')), null)
   }
 })
+
+test('legenda e onda seguem o início real, as palavras e o cancelamento', async () => {
+  const events = []
+  const synth = fakeSynth({ voices: [{ name: 'Reed', lang: 'en' }], speak() {} })
+  const voice = narrator('en', part => events.push(part), undefined, {
+    synth, Utterance: FakeUtterance, timing: fast,
+    onSpeech: (playing, event) => events.push(event?.name || playing),
+  })
+  const done = voice.say('**Hello** there. Next.', 'leak')
+  await delay(6)
+  assert.deepEqual(events, [])
+  const first = synth.spoken[0]
+  first.onstart()
+  first.onboundary({ name: 'word' })
+  voice.stop()
+  first.onboundary({ name: 'word' })
+  first.onend()
+  await done
+  assert.deepEqual(events, ['**Hello** there.', true, 'word', false])
+  assert.equal(synth.spoken.length, 1)
+})

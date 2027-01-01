@@ -2,6 +2,7 @@ import { callApi } from './api.js'
 import { narrator, tones, holdMusic, isMuzaMessage } from './call-audio.js'
 import { microphone } from './call-mic.js'
 import { greeting, callEvent, audioMime } from '../shared/voice.js'
+import { playbackEcho, callSummary } from './call-transcript.js'
 import './voice-call.css'
 
 const copy = {
@@ -9,7 +10,12 @@ const copy = {
     call: 'Ligar para o Leak', privacy: 'Sua fala será transcrita pela Groq e enviada ao chat. O site não guarda o áudio.',
     ring: 'Chamando', connect: 'Conectando', welcome: 'Leak atendeu', calling: 'Chamando a Muza',
     waiting: 'Aguardando a Muza', mikael: 'Aguardando o Mikael', joined: 'Muza entrou na chamada',
-    listen: 'Ouvindo', hearing: 'Captando sua voz', talking: 'Falando', working: 'Processando',
+    listen: 'Ouvindo', hearing: 'Captando sua voz', talking: 'Falando', working: 'Pensando',
+    still: 'Você ainda está aí? Pode falar quando quiser.',
+    reconnect: 'Reconectando', unstable: 'Conexão instável. Retomaremos automaticamente. Você também pode digitar.',
+    unsent: 'Não foi possível confirmar o envio. Confira o chat antes de repetir.',
+    missed: 'Parte da fala ficou indisponível. A mensagem está no chat.',
+    expired: 'A sessão de voz expirou. Continue por texto ou ligue novamente.',
     transcribe: 'Transcrevendo', sent: 'Enviado',
     mic: 'Silenciar microfone', unmute: 'Ativar microfone', muted: 'Microfone desligado',
     sound: 'Desligar som da chamada', audio: 'Ativar som da chamada', cc: 'Legendas', type: 'Digitar no chat',
@@ -33,7 +39,12 @@ const copy = {
     call: 'Call Leak', privacy: 'Groq will transcribe your speech and send the text to chat. This site does not store audio.',
     ring: 'Ringing', connect: 'Connecting', welcome: 'Leak picked up', calling: 'Calling Muza',
     waiting: 'Waiting for Muza', mikael: 'Waiting for Mikael', joined: 'Muza joined the call',
-    listen: 'Listening', hearing: 'Hearing you', talking: 'Speaking', working: 'Processing',
+    listen: 'Listening', hearing: 'Hearing you', talking: 'Speaking', working: 'Thinking',
+    still: 'Are you still there? Take your time.',
+    reconnect: 'Reconnecting', unstable: 'Connection lost. We’ll reconnect automatically. You can also type.',
+    unsent: 'Delivery could not be confirmed. Check the chat before repeating.',
+    missed: 'Part of the audio was unavailable. Read the message in chat.',
+    expired: 'The voice session expired. Continue by text or call again.',
     transcribe: 'Transcribing', sent: 'Sent',
     mic: 'Mute microphone', unmute: 'Enable microphone', muted: 'Microphone off',
     sound: 'Turn off call sound', audio: 'Enable call sound', cc: 'Captions', type: 'Type in chat',
@@ -121,7 +132,7 @@ async function sniffMime(blob) {
   return ''
 }
 
-export function bindCall(page, { lang, state, send, sessionInfo, stage, restore }) {
+export function bindCall(page, { lang, state, send, sessionInfo, stage, restore, summarize, reconnect }) {
   const ui = copy[lang]
   const panel = page.querySelector('.vc-panel')
   const form = page.querySelector('#ot-form')
@@ -149,6 +160,11 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     if (!c) return
     call = null
     c.abort.abort()
+    clearTimeout(c.permissionTimer)
+    window.removeEventListener('offline', offline)
+    window.removeEventListener('online', reconnect)
+    stage.speech(undefined)
+    c.delivery?.abort()
     c.request?.abort()
     clearInterval(c.tick)
     clearTimeout(c.timer)
@@ -157,6 +173,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     c.mic?.close()
     c.voice.destroy()
     c.tones.stop()
+    panel.dataset.phase = 'ended'
     panel.dataset.music = 'off'
     panel.dataset.mic = 'off'
     document.removeEventListener('visibilitychange', visibility)
@@ -164,8 +181,12 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     panel.hidden = true
     page.classList.remove('in-call', 'vc-text')
     form.hidden = false
+    if (c.ready) {
+      const summary = callSummary(state.chatMessages.slice(c.first), lang)
+      if (summary) summarize(summary)
+    }
     if (!immediate) {
-      if (c.sound && !document.hidden) c.tones.play('end')
+      if (c.sound && !c.text && !document.hidden) c.tones.play('end')
       ended.textContent = ui.ending
       controls.start.focus({ preventScroll: true })
       restore()
@@ -182,6 +203,30 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     }, 460)
   }
 
+  // The existing status poll is the heartbeat. Never repeat a chat POST:
+  // a lost response can still represent a committed message or handoff.
+  function offline() {
+    const c = call
+    if (!c?.ready || c.reconnecting) return
+    c.reconnecting = true
+    c.voice.stop()
+    render(c)
+  }
+
+  function networkReporter() {
+    const c = call
+    if (!c?.ready) return
+    const id = ++c.pollId
+    return ok => {
+      if (call !== c || id <= c.lastPoll) return
+      c.lastPoll = id
+      if (!ok) return offline()
+      if (!c.reconnecting || navigator.onLine === false) return
+      c.reconnecting = false
+      sync()
+    }
+  }
+
   function hide() { finish(true); restore() }
   function visibility() {
     const c = call
@@ -192,6 +237,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     c.queue.length = 0
     c.pendingTurn = null
     c.pendingText = ''
+    c.turnCancelled = true
     c.request?.abort()
     releaseMic(c)
     c.ctx?.suspend().catch(() => {})
@@ -202,9 +248,11 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     const mic = c.mic
     c.mic = null
     c.micVersion++
+    clearTimeout(c.permissionTimer)
     clearTimeout(c.reopenTimer)
     c.pending = false
     c.activity = ''
+    c.barged = false
     c.quiet = false
     c.pendingTurn = null
     mic?.close()
@@ -245,6 +293,9 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     if (c.pending || c.mic || c !== call || c.paused || c.text || (c.ready && !c.session)) return
     const version = ++c.micVersion
     c.pending = true
+    c.permissionTimer = setTimeout(() => {
+      if (call === c && c.micVersion === version && c.pending) micError(c, 'denied')
+    }, 20000)
     c.error = ''
     c.quiet = false
     c.activity = ''
@@ -269,16 +320,19 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
         return
       }
       c.pending = false
-      c.lastMicAt = Date.now()
+      clearTimeout(c.permissionTimer)
       c.mic = microphone(c.ctx, stream, {
         onError: kind => micFail(c, kind),
-        onInterrupt: () => interrupt(c),
+        onInterrupt: () => interrupt(c, true),
         onLevel: value => { if (call === c) stage.level(value) },
         onTurn: (blob, seconds) => receiveTurn(c, blob, seconds),
         onState: value => {
           if (call !== c) return
           c.quiet = value === 'quiet'
-          if (value === 'hearing') c.reopenCount = 0
+          if (value === 'hearing') {
+            c.idleSince = 0
+            c.reopenCount = 0
+          }
           if (c.activity !== value) {
             c.activity = value
             render(c)
@@ -304,17 +358,18 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
       return
     }
     c.reopenCount = 0
-    c.pendingTurn = { blob, seconds }
+    c.pendingTurn = { blob, seconds, playback: c.barged || Date.now() - c.playedAt < 5000 ? c.playback : '' }
+    c.barged = false
     startTurn(c)
   }
 
   function startTurn(c) {
     if (c !== call || c.request || state.chatBusy || !c.pendingTurn) return
     if (c.paused || c.text) return
-    if (!c.session) { c.pendingTurn = null; return }
+    if (!c.ready || c.reconnecting || !c.session) return
     const turn = c.pendingTurn
     c.pendingTurn = null
-    transcribe(c, turn.blob, turn.seconds)
+    transcribe(c, turn)
   }
 
   async function deliver(c, text) {
@@ -324,7 +379,19 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
       render(c)
       return false
     }
-    const sent = await send(text, 'turn')
+    const delivery = c.delivery = new AbortController()
+    const limit = setTimeout(() => delivery.abort(), 45000)
+    let sent
+    try {
+      sent = await send(text, 'turn', delivery.signal)
+    } finally {
+      clearTimeout(limit)
+      c.delivery = null
+    }
+    if (!sent && c === call) {
+      c.error = 'unsent'
+      render(c)
+    }
     if (sent && c === call && !c.paused) {
       c.sentUntil = Date.now() + 1200
       clearTimeout(c.sentTimer)
@@ -333,7 +400,8 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     return Boolean(sent)
   }
 
-  async function transcribe(c, blob, seconds) {
+  async function transcribe(c, turn) {
+    const { blob, seconds } = turn
     if (c !== call || c.paused || c.request || state.chatBusy) return
     const request = new AbortController()
     c.turnCancelled = false
@@ -357,47 +425,66 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
       })
       if (!data.text || request.signal.aborted) throw Error()
       clearTimeout(timeout)
-      if (c === call && !c.paused && !c.text) await deliver(c, data.text)
+      if (c === call && !c.paused && !c.text && !playbackEcho(data.text, turn.playback)) {
+        if (c.reconnecting) c.pendingText = data.text
+        else await deliver(c, data.text)
+      }
     } catch (err) {
       const cancelled = request.signal.aborted && c.turnCancelled
       if (!cancelled && c === call && !c.paused && !c.text) {
+        if (!turn.retried && !request.signal.aborted && (err instanceof TypeError || err?.status >= 502 || (c.reconnecting && !err?.status))) {
+          c.pendingTurn = { ...turn, retried: true }
+          offline()
+          return
+        }
         if (err?.status === 403) c.session = null
         const code = err?.data?.code
-        const reason = err?.status === 403 && !c.session ? 'noMic'
+        const reason = err?.status === 403 ? 'noMic'
           : err?.status === 429 ? 'limited'
-            : err?.status === 403 ? 'noMic'
-              : ['speech', 'audio', 'rejected'].includes(code) ? 'noVoice' : 'failed'
+            : ['speech', 'audio', 'rejected'].includes(code) ? 'noVoice' : 'failed'
         micError(c, reason)
       }
     } finally {
       clearTimeout(timeout)
       if (c.request === request) c.request = null
       if (c === call) {
-        render(c)
         startTurn(c)
+        if (c.queue.length) drain(c)
+        render(c)
       }
     }
   }
 
-  function caption(c, text) {
+  function caption(c, text, parts, index) {
     if (call !== c) return
-    subtitle.textContent = text
+    subtitle.replaceChildren()
+    if (parts) {
+      const mark = document.createElement('mark')
+      mark.textContent = text
+      subtitle.append(mark)
+      if (parts[index + 1]) subtitle.append(' ' + parts[index + 1])
+      c.playback = [c.currentLine, text].filter(Boolean).join(' ')
+      c.currentLine = text
+      c.playedAt = Date.now()
+    } else subtitle.textContent = text
     subtitle.scrollTop = 0
   }
 
-  function interrupt(c) {
+  function interrupt(c, automatic = false) {
     if (call !== c) return
     c.queue.length = 0
-    c.voice.stop()
+    c.barged = automatic
     c.speakNow = true
+    c.voice.stop()
     render(c)
   }
 
   async function drain(c) {
-    if (c.speaker || c.paused || !c.ready) return
-    while (call === c && c.queue.length && !c.paused) {
+    if (c.speaker || c.paused || !c.ready || c.reconnecting || c.activity === 'hearing' || c.pendingTurn || c.request) return
+    while (call === c && c.queue.length && !c.paused && !c.reconnecting) {
       const msg = c.queue.shift()
       c.last = msg
+      c.missed = false
       c.speaker = msg.agentRole === 'muza' ? 'muza' : 'leak'
       c.speakNow = false
       if (c.speaker === 'muza') {
@@ -408,11 +495,11 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
         }
       }
       render(c)
-      if (c.sound && !c.voiceBlocked) await c.voice.say(msg.content, c.speaker)
+      if (!c.text && c.sound && !c.voiceBlocked) await c.voice.say(msg.content, c.speaker)
       else caption(c, msg.content)
       c.speaker = ''
     }
-    if (call === c && c.closed) return finish()
+    if (call === c && c.closed && !c.queue.length) return finish()
     if (call === c) render(c)
   }
 
@@ -435,15 +522,19 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
       c.music = false
       c.tones.stop()
     }
-    if (state.chatError && c.ready && state.chatError !== c.chatError) micError(c, 'offline')
+    if (state.chatError && c.ready && state.chatError !== c.chatError) c.error = 'unsent'
     c.chatError = state.chatError
-    if (c.pendingText && !state.chatBusy && !c.request && !c.paused && !c.text) {
+    if (c.pendingText && !c.reconnecting && !state.chatBusy && !c.request && !c.paused && !c.text) {
       const text = c.pendingText
       c.pendingText = ''
       deliver(c, text)
     }
     if (c.pendingTurn && !state.chatBusy && !c.request) startTurn(c)
-    if (c.closed && ((!c.speaker && !c.queue.length) || c.paused)) return finish()
+    if (c.closed) {
+      releaseMic(c)
+      c.request?.abort()
+      if ((!c.speaker && !c.queue.length) || c.paused || c.reconnecting) return finish()
+    }
     if (c.queue.length) drain(c)
     render(c)
   }
@@ -453,26 +544,31 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     const active = state.urgentActive && state.urgentAgent === 'muza' ? 'muza' : 'leak'
     const waiting = state.urgentActive && (state.urgentMuzaPending || state.urgentNeedsMikael)
     const agent = c.ready ? c.speaker || active : 'leak'
-    const listening = Boolean(c.ready && c.mic && !c.paused && !c.text && !c.speaker && !c.request && !state.chatBusy)
-    const micMode = c.speaker && c.sound ? 'output' : listening ? 'input' : 'off'
+    const listening = Boolean((c.ready || c.barged) && c.mic && !c.paused && !c.text &&
+      (!c.speaker || c.speakNow) && !c.request && !c.pendingTurn &&
+      ((!c.reconnecting && !state.chatBusy) || c.activity === 'hearing' || c.barged))
+    const micMode = listening ? 'input' : c.speaker && c.sound && !c.paused && !c.reconnecting && !c.text ? 'output' : 'off'
     let phase = c.phase
     let motion = 'waiting'
     let option = ''
     if (c.paused) {
       phase = 'paused'
       option = 'resume'
-    } else if (c.speaker) {
+    } else if (c.reconnecting) {
+      phase = 'reconnect'
+      motion = 'calling'
+    } else if (c.speaker && !c.speakNow) {
       phase = c.ready ? 'talking' : 'welcome'
       motion = 'speaking'
       option = 'cut'
     } else if (!c.ready) {
       motion = phase === 'ring' || phase === 'calling' ? 'calling' : 'thinking'
-    } else if (state.chatBusy || c.request || state.urgentBusy) {
-      phase = c.request && !state.chatBusy ? 'transcribe' : 'working'
-      motion = 'thinking'
     } else if (listening && c.activity === 'hearing') {
       phase = 'hearing'
       motion = 'idle'
+    } else if (state.chatBusy || c.request || state.urgentBusy) {
+      phase = c.request && !state.chatBusy ? 'transcribe' : 'working'
+      motion = 'thinking'
     } else if (c.sentUntil > Date.now()) {
       phase = 'sent'
       motion = 'idle'
@@ -482,8 +578,8 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
       phase = c.text ? 'text' : c.mic ? 'listen' : c.pending ? 'pending' : 'muted'
       motion = 'idle'
     }
-    if (c.error && c.session && !c.paused && !c.speaker && !c.text) option = 'retry'
-    const hold = phase === 'waiting' || phase === 'mikael'
+    if (c.error && c.error !== 'unsent' && c.session && !c.paused && !c.speaker && !c.text && !c.reconnecting) option = 'retry'
+    const hold = !c.text && (phase === 'waiting' || phase === 'mikael')
     const music = holdMusic({ muzaEntered: c.muzaEntered, paused: c.paused, sound: c.sound, waiting: hold })
     if (music !== c.music) {
       c.music = music
@@ -494,12 +590,14 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     if (!hold) c.holdSince = 0
     else if (!c.holdSince) c.holdSince = Date.now()
     const remind = phase === 'waiting' && (Date.now() - c.holdSince) % 45000 > 35000
-    const message = (c.phase === 'ring' && 'privacy') || (!c.text && c.error) ||
+    const message = (c.phase === 'ring' && 'privacy') || (c.reconnecting && 'unstable') ||
+      (c.error === 'unsent' && c.error) || (!c.text && c.error) || (c.missed && 'missed') ||
       (!c.text && !c.error && c.quiet && 'quiet') ||
       (c.sound && (c.blocked || c.voiceBlocked) && 'blocked') || (!c.ready && 'privacy') ||
       (remind && 'hold') || (c.joinedUntil > Date.now() && 'joined')
     const info = ui[message] || ''
     if (hint.textContent !== info) hint.textContent = info
+    panel.dataset.error = String(Boolean(c.error && !c.text || c.reconnecting || message === 'blocked' || c.missed))
     panel.dataset.agent = agent
     panel.dataset.phase = phase
     panel.dataset.activity = c.activity || ''
@@ -517,7 +615,9 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     }
     controls.type.disabled = !c.ready || c.paused
     controls.mic.disabled = c.paused || c.text || (c.ready && !c.session)
-    controls.sound.disabled = c.paused
+    controls.sound.disabled = c.paused || c.text
+    if (phase !== 'listen' || c.error || !c.sound || c.voiceBlocked) c.idleSince = 0
+    else if (!c.idleSince) c.idleSince = Date.now()
   }
 
   async function start() {
@@ -528,16 +628,35 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     let ctx
     try { ctx = new AudioContext() } catch { /* voice synthesis can still work */ }
     const c = call = {
+      first: state.chatMessages.length, pollId: 0, lastPoll: 0,
       ctx, tones: tones(ctx), phase: 'ring', micVersion: 0, captions: true, sound: true,
       music: false, queue: [], cursor: state.chatMessages.length, abort: new AbortController(),
     }
     document.addEventListener('visibilitychange', visibility)
     window.addEventListener('pagehide', hide)
-    c.voice = narrator(lang, text => caption(c, text), () => {
+    window.addEventListener('offline', offline)
+    window.addEventListener('online', reconnect)
+    c.voice = narrator(lang, (...args) => caption(c, ...args), () => {
       c.voiceBlocked = true
       if (c.last) caption(c, c.last.content)
       c.captions = true
       render(c)
+    }, {
+      onSpeech(playing, boundary) {
+        if (call !== c) return
+        if (!playing) {
+          c.playedAt = Date.now()
+          const mark = subtitle.querySelector('mark')
+          if (mark) mark.replaceWith(mark.textContent)
+        }
+        stage.speech(playing, boundary)
+      },
+      onMiss() {
+        if (call !== c) return
+        c.missed = true
+        c.captions = true
+        render(c)
+      },
     })
     // Unlock speech synthesis inside the visitor's click, before any await.
     c.voice.prime()
@@ -552,6 +671,17 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     render(c)
     c.tick = setInterval(() => {
       if (c.paused) return
+      if (c.queue.length) drain(c)
+      if (c !== call) return
+      if (c.session?.expires <= Date.now()) {
+        c.session = null
+        micError(c, 'expired')
+      }
+      if (!c.prompted && c.idleSince && Date.now() - c.idleSince >= 45000) {
+        c.prompted = true
+        c.queue.push({ content: ui.still, agentRole: state.urgentAgent })
+        drain(c)
+      }
       c.blocked = Boolean(ctx && ctx.state !== 'running')
       const seconds = c.started ? Math.floor((Date.now() - c.started) / 1000) : 0
       clock.textContent = [Math.floor(seconds / 60), seconds % 60].map(v => String(v).padStart(2, '0')).join(':')
@@ -575,7 +705,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
     if (call !== c) return
     c.speaker = ''
     c.phase = 'calling'
-    c.speakNow = false
+    c.speakNow = Boolean(c.barged)
     render(c)
     c.timer = setTimeout(() => c.abort.abort(), 16000)
     const data = await send(callEvent[lang], 'start', c.abort.signal)
@@ -649,7 +779,11 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
       page.classList.toggle('vc-text', c.text)
       form.hidden = !c.text
       if (c.text) {
+        c.voice.stop()
+        c.queue.length = 0
+        c.turnCancelled = true
         c.pendingTurn = null
+        c.pendingText = ''
         c.request?.abort()
         releaseMic(c)
         input.focus({ preventScroll: true })
@@ -661,7 +795,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore 
   page.addEventListener('click', click)
   return {
     get active() { return Boolean(call) },
-    sync,
+    sync, networkReporter,
     destroy() {
       finish(true)
       clearTimeout(noticeTimer)

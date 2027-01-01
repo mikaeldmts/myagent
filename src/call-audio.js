@@ -4,7 +4,7 @@ export function spoken(text) {
   return text.replace(/@(muza|leak|mikael|encerrar)\b/gi, '')
     .replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1')
     .replace(/(?:https?:\/\/|www\.)\S+|<[^>]*>/gi, '')
-    .replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f*_~#>|`]/gu, '')
+    .replace(/[\p{Symbol}\p{Regional_Indicator}\u200d\ufe0f\u20e3*_#@|\[\]{}`]/gu, '')
     .replace(/^\s*[-+]\s+/gm, '').replace(/\s+/g, ' ').trim()
 }
 
@@ -39,8 +39,8 @@ export function holdMusic({ muzaEntered, paused, sound, waiting }) {
 }
 
 export function chooseVoice(voices, lang, agent) {
-  const female = /\b(female|feminina|feminino|luciana|francisca|maria|vitoria|fernanda|joana|camila|samantha|aria|jenny|zoe|zira|kate|helena|thalita|karen|moira|tessa|victoria|allison|susan|ava|emma|olivia|sonia|libby|natasha|catarina|ines|heloisa|raquel)\b/i
-  const male = /\b(male|masculino|masculina|daniel|antonio|felipe|fabio|ricardo|paulo|lucas|david|alex|guy|mark|aaron|fred|tom|george|james|ryan|brian|christopher|eric|roger|steffan|oliver|thomas|jorge|duarte|dinis|rodrigo|bruno|thiago)\b/i
+  const female = /\b(female|microsoft ana|isabela|leticia|yara|elvira|jane|sara|nancy|feminina|feminino|luciana|francisca|maria|vitoria|fernanda|joana|camila|samantha|aria|jenny|zoe|zira|kate|helena|thalita|karen|moira|tessa|victoria|allison|susan|ava|emma|olivia|sonia|libby|natasha|catarina|ines|heloisa|raquel)\b/i
+  const male = /\b(male|donato|julio|valerio|brazilian male|reed|andrew|masculino|masculina|daniel|antonio|felipe|fabio|ricardo|paulo|lucas|david|alex|guy|mark|aaron|fred|tom|george|james|ryan|brian|christopher|eric|roger|steffan|oliver|thomas|jorge|duarte|dinis|rodrigo|bruno|thiago)\b/i
   function score(v) {
     const name = String(v.name || '').normalize('NFD').replace(/\p{Mark}/gu, '')
     const match = (agent === 'muza' ? female : male).test(name)
@@ -152,7 +152,7 @@ export function narrator(lang, caption, unavailable = () => {}, options = {}) {
     })
   }
 
-  function speakOnce(text, agent, fallback, myRun) {
+  function speakOnce(text, agent, fallback, myRun, announce) {
     return new Promise(resolve => {
       if (run !== myRun) return resolve('stopped')
       if (!synth || !Utterance) { unavailable(); return resolve('unavailable') }
@@ -164,8 +164,9 @@ export function narrator(lang, caption, unavailable = () => {}, options = {}) {
         line.lang = voice?.lang || langTag
         if (voice) line.voice = voice
         line.volume = 1
-        line.rate = agent === 'muza' ? 1 : .94
-        line.pitch = agent === 'muza' ? 1.08 : .87
+        const muza = agent === 'muza'
+        line.rate = (lang === 'pt' ? .97 : .99) + (muza ? .02 : 0)
+        line.pitch = muza ? 1.04 : .95
       } catch { return resolve('failed') }
 
       let settled = false
@@ -181,6 +182,7 @@ export function narrator(lang, caption, unavailable = () => {}, options = {}) {
         if (settled) return
         settled = true
         cleanup()
+        if (startedAt) options.onSpeech?.(false)
         if (active === control) active = null
         resolve(result)
       }
@@ -198,6 +200,8 @@ export function narrator(lang, caption, unavailable = () => {}, options = {}) {
       line.onstart = () => {
         if (settled || run !== myRun) return
         startedAt = Date.now()
+        announce()
+        options.onSpeech?.(true)
         clearTimeout(startTimer)
         endTimer = setTimeout(() => abort('stalled'), Math.max(4000, 2500 + text.length * 190))
         if (typeof synth.speaking === 'boolean') {
@@ -207,6 +211,9 @@ export function narrator(lang, caption, unavailable = () => {}, options = {}) {
             if (sawSpeaking && Date.now() - startedAt > timing.pollInterval) finish('done')
           }, timing.pollInterval)
         }
+      }
+      line.onboundary = event => {
+        if (!settled && run === myRun && startedAt && event.name !== 'sentence') options.onSpeech?.(true, event)
       }
       line.onend = () => { if (!settled) finish('done') }
       line.onerror = event => {
@@ -227,9 +234,11 @@ export function narrator(lang, caption, unavailable = () => {}, options = {}) {
       previous.cancel()
     }
     const parts = phrases(text, lang)
+    let completed = false
+    let failed = false
     for (const [index, part] of parts.entries()) {
       if (run !== myRun) return
-      caption(part)
+      const announce = () => caption(part, parts, index)
       const clean = spoken(part)
       if (!clean) continue
       await waitVoices(myRun, agent)
@@ -237,7 +246,7 @@ export function narrator(lang, caption, unavailable = () => {}, options = {}) {
       await wait(Math.max(0, timing.cancelGap - (Date.now() - lastCancelAt)))
       if (run !== myRun) return
       refresh()
-      let result = await speakOnce(clean, agent, false, myRun)
+      let result = await speakOnce(clean, agent, false, myRun, announce)
       if (run !== myRun) return
       if (result === 'failed') {
         // The preferred voice may be missing or invalid on this device. Retry
@@ -245,18 +254,24 @@ export function narrator(lang, caption, unavailable = () => {}, options = {}) {
         await wait(Math.max(0, timing.cancelGap - (Date.now() - lastCancelAt)))
         if (run !== myRun) return
         refresh()
-        result = await speakOnce(clean, agent, true, myRun)
+        result = await speakOnce(clean, agent, true, myRun, announce)
         if (run !== myRun) return
       }
       if (result === 'not-allowed' || result === 'unavailable') {
         unavailable()
         return
       }
+      if (result === 'done') completed = true
+      else {
+        failed = true
+        options.onMiss?.()
+      }
       if (result === 'done' && index < parts.length - 1) {
         await wait(timing.phraseGap)
         if (run !== myRun) return
       }
     }
+    if (failed && !completed && run === myRun) unavailable()
   }
 
   return {

@@ -12,8 +12,8 @@ export const micDefaults = {
   idleResetMs: 4000,
   quietMs: 8000,
   interval: 50,
-  bargeLevel: 0.2,
-  bargeFrames: 8,
+  bargeLevel: 0.045,
+  bargeFrames: 3,
 }
 
 // Pure voice gate: adaptive floor for phone microphones, short pauses do not
@@ -27,6 +27,7 @@ export function createGate(options = {}) {
   let hadSpeech = false
   let firstSpeech = 0
   let lastSpeech = 0
+  let hesitated = false
 
   function updateThreshold() {
     threshold = Math.min(cfg.maxThreshold, Math.max(cfg.minFloor, noise * cfg.noiseRatio))
@@ -42,11 +43,13 @@ export function createGate(options = {}) {
     reset() {
       noise = null
       above = 0
+      hesitated = false
       hadSpeech = false
       firstSpeech = lastSpeech = 0
     },
     restart() {
       above = 0
+      hesitated = false
       hadSpeech = false
       firstSpeech = lastSpeech = 0
       if (noise !== null) updateThreshold()
@@ -72,11 +75,15 @@ export function createGate(options = {}) {
           out.hearing = true
         }
       } else if (rms >= turnThreshold) {
+        if (now - lastSpeech >= 400) hesitated = true
         lastSpeech = now
       }
       if (hadSpeech) {
-        if (now - lastSpeech >= cfg.silenceMs || now - firstSpeech >= cfg.maxMs) out.end = true
-      } else if (now - recordStart >= cfg.idleResetMs) {
+        // Give hesitant speakers more time. Count the silent lead-in too,
+        // since the server limits the duration of the entire container.
+        const pause = hesitated ? cfg.silenceMs : Math.min(1050, cfg.silenceMs)
+        if (now - lastSpeech >= pause || now - recordStart >= cfg.maxMs) out.end = true
+      } else if (!above && now - recordStart >= cfg.idleResetMs) {
         out.restart = true
       }
       return out
@@ -84,8 +91,8 @@ export function createGate(options = {}) {
   }
 }
 
-// Keeps only the current turn in memory. While the agent speaks the recorder is
-// off, so the agent's own voice is never uploaded as the visitor.
+// Only retain audio from a candidate visitor onset. Unconfirmed candidates
+// are discarded locally, and without confirmed AEC interruption is manual.
 export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, onInterrupt, onState = () => {} }, options = {}) {
   const cfg = { ...micDefaults, ...options }
   const input = ctx.createMediaStreamSource(stream)
@@ -104,6 +111,8 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
   let listenStart = 0
   let settleUntil = 0
   let timer = null
+  let stopTimer
+  let residual = 0
   let barge = 0
   let closed = false
   let quietSent = false
@@ -136,12 +145,11 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
 
   function fail(kind) {
     if (closed) return
-    const was = mode
+    clearTimeout(stopTimer)
     clearInterval(timer)
     timer = null
     onLevel(0)
     emit('')
-    if (was === 'finishing') return
     discard()
     mode = 'off'
     onError?.(kind)
@@ -184,19 +192,16 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
     clearInterval(timer)
     timer = null
     mode = 'finishing'
-    recorder = null
+    stopTimer = setTimeout(() => fail('recorder'), 2500)
     onLevel(0)
     emit('')
     const type = audioMime(rec.mimeType || mimeType || chunks[0]?.type || '')
     rec.ondataavailable = event => { if (event.data?.size) chunks.push(event.data) }
-    rec.onerror = () => {
-      if (closed) return
-      mode = 'off'
-      chunks = []
-      onError?.('recorder')
-    }
+    rec.onerror = () => fail('recorder')
     rec.onstop = () => {
-      if (closed) return
+      if (closed || recorder !== rec) return
+      clearTimeout(stopTimer)
+      recorder = null
       mode = 'off'
       const parts = chunks
       chunks = []
@@ -207,11 +212,7 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
       }
       onTurn(blob, duration)
     }
-    try { rec.stop() } catch {
-      mode = 'off'
-      chunks = []
-      onError?.('recorder')
-    }
+    try { rec.stop() } catch { fail('recorder') }
   }
 
   function set(next) {
@@ -221,9 +222,9 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
     timer = null
     discard()
     onLevel(0)
-    emit('')
     barge = 0
     mode = next
+    emit('')
     if (next === 'input') {
       listenStart = performance.now()
       settleUntil = listenStart + cfg.settleMs
@@ -236,11 +237,9 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
       }
       timer = setInterval(sample, cfg.interval)
     } else if (next === 'output') {
-      // Never record while the agent speaks, so the agent's voice is never
-      // transcribed as the visitor. Barge-in only samples the level, and only
-      // when the device confirms hardware/browser echo cancellation.
       if (echoCancelled) {
-        settleUntil = performance.now() + 400
+        residual = 0
+        settleUntil = performance.now() + 120
         timer = setInterval(sampleOutput, cfg.interval)
       }
     }
@@ -261,11 +260,27 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
       if (ctx.state !== 'running') { fail('context'); return }
       if (track.readyState === 'ended') { fail('ended'); return }
       const rms = readRms()
-      barge = rms > cfg.bargeLevel ? barge + 1 : 0
-      if (barge >= cfg.bargeFrames) {
+      if (rms < Math.max(cfg.bargeLevel, residual * 3)) {
+        residual = residual * .9 + rms * .1
+        if (barge) discard()
         barge = 0
-        onInterrupt?.()
+        return
       }
+      if (!barge) {
+        gate = createGate(cfg)
+        if (!startRecorder(now)) { fail('recorder'); return }
+        gate.push(residual, now, now)
+      }
+      gate.push(rms, now, recordStart)
+      if (++barge < cfg.bargeFrames) return
+      // Keep the initial consonants and skip the normal capture warm-up.
+      clearInterval(timer)
+      mode = 'input'
+      listenStart = now
+      quietSent = false
+      timer = setInterval(sample, cfg.interval)
+      onInterrupt?.()
+      if (!closed && mode === 'input') emit('hearing')
     } catch {
       fail('recorder')
     }
@@ -311,6 +326,7 @@ export function microphone(ctx, stream, { onTurn, onError, onLevel = () => {}, o
     set,
     close() {
       closed = true
+      clearTimeout(stopTimer)
       clearInterval(timer)
       timer = null
       track.onended = null

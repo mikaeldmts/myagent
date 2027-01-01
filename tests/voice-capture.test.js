@@ -132,3 +132,15 @@ test('audioMime normaliza os tipos gravados pelos navegadores', () => {
   assert.equal(audioMime('audio/ogg;codecs=opus'), 'audio/ogg')
   assert.equal(audioMime(''), '')
 })
+
+test('cadência contínua fecha antes que fala hesitante e respeita a duração do arquivo', () => {
+  const gate = createGate()
+  gate.push(.001, 0, 0)
+  feed(gate, .03, 50, 700)
+  const pause = feed(gate, .001, 750, 2300)
+  assert.ok(pause.endAt >= 1700 && pause.endAt < 1900)
+  gate.reset()
+  gate.push(.001, 0, 0)
+  const long = feed(gate, .03, 3800, 28000)
+  assert.equal(long.endAt, micDefaults.maxMs)
+})
