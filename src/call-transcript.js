@@ -12,13 +12,17 @@ export function playbackEcho(text, playback) {
   return tokens.length >= 4 && (' ' + words(playback).join(' ') + ' ').includes(' ' + tokens.join(' ') + ' ')
 }
 
-// Only collapse adjacent voice turns while awaiting the first reply.
-// Punctuation, capitalization and accents can vary between transcriptions.
-export function repeatedHoldTurn(text, previous, elapsedMs) {
-  if (!previous?.fromVoice || previous.role !== 'user' || elapsedMs > 45000) return false
-  const key = value => words(value.normalize('NFD').replace(/\p{Mark}/gu, '')).join(' ')
-  const current = key(text)
-  return Boolean(current) && current === key(previous.content)
+// The transcription endpoint returns text without confidence scores. Keep
+// plausible short replies available for confirmation instead of deleting them.
+export function needsReview(text, voicedMs) {
+  const key = words(text.normalize('NFD').replace(/\p{Mark}/gu, '')).join(' ')
+  if (/^(sim|nao|yes|no|ok|okay)$/.test(key)) return false
+  if (!key || voicedMs < 350) return true
+  // Whisper can repeat a fragment within one result as well as across turns.
+  const fragment = key.replace(/^(.+?)(?: \1)+$/, '$1')
+  return /^(e ai|ai|oi|ola|tchau|ate mais|hey|hi|hello|bye)$/.test(fragment) ||
+    /^(muito )?obrigad[oa]( por assistir)?$/.test(fragment) ||
+    /^(thanks|thank you)( for watching)?$/.test(fragment)
 }
 
 // Extract locally. Keep the first topic, latest request and most recent reply,

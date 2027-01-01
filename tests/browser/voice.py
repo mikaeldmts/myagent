@@ -158,8 +158,9 @@ def check(browser, mobile):
     phase('welcome')
     expect(stage).to_have_attribute('data-agent','leak')
     phase('waiting')
-    # After Leak greets and before Muza answers, the mic must already be listening.
-    expect(panel).to_have_attribute('data-mic', 'input')
+    # Before pickup, only an explicit recording may reach transcription.
+    expect(panel).to_have_attribute('data-mic', 'standby')
+    expect(panel.locator('.vc-hint')).to_contain_text('Falar agora' if mobile else 'Speak now')
     expect(panel).to_have_attribute('data-music', 'on')
     assert page.evaluate('calls.every(c => c[1] === "Male Enhanced") && calls.length > 1')
     btn('sound').click()
@@ -380,9 +381,12 @@ Object.defineProperty(window, 'MediaRecorder', {value: SafariRecorder, configura
     panel = page.locator('.vc-panel')
     page.locator('[data-call="start"]').click()
     expect(panel).to_have_attribute("data-phase", "waiting", timeout=12000)
-    expect(panel).to_have_attribute("data-mic", "input")
+    expect(panel).to_have_attribute("data-mic", "standby")
+    panel.locator('.vc-action[data-option="speak"]').click()
     page.wait_for_timeout(550)
     page.evaluate("testTurn(.6)")
+    page.wait_for_timeout(900)
+    panel.locator('.vc-action[data-option="submit"]').click()
     expect(page.locator('#ot-history')).to_contain_text("Teste Safari", timeout=10000)
     assert messages == [{"role": "user", "content": "Teste Safari"}]
     assert len(audio) == 1 and audio[0][4:8] == b'ftyp'

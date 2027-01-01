@@ -28,7 +28,11 @@ O telefone abre uma chamada em português ou inglês. A saudação curta do Leak
 
 O navegador toca o áudio original com Web Audio e lê as mensagens da thread por frases com Web Speech. As vozes e a permissão de reprodução dependem do dispositivo. Durante a fala do agente, **Interromper** funciona mesmo sem detecção automática de fala. Silenciar, mudar para texto, ocultar a página ou desligar libera o microfone. Ao retornar à aba, use **Retomar chamada**.
 
-A escuta automática detecta o fim da fala e envia a transcrição ao chat. Para falar mais baixo ou fazer pausas longas, toque em **Falar agora** durante a espera ou em **Gravar fala** durante a escuta. A música para e o visitante decide entre **Enviar** e **Descartar**. Ao completar 24 segundos nessa modalidade, o navegador libera o microfone e conserva a gravação somente em memória até a decisão. Trocar para texto, ocultar a página ou desligar descarta gravações pendentes.
+Enquanto aguarda a primeira resposta da Muza, a chamada pausa a gravação automática, mesmo com o som desligado. Para falar nesse intervalo, toque em **Falar agora** e depois em **Enviar** ou **Descartar**. Uma interrupção por voz durante a saudação do Leak exige confirmação antes de entrar no chat.
+
+Quando a Muza entra, a escuta automática volta. O navegador descarta picos com menos de 200 ms de atividade antes da transcrição. Se houver pouca evidência de fala ou uma frase curta ambígua como “E aí” ou “Obrigado”, o texto fica numa prévia local por até 15 segundos. Só **Enviar** publica a prévia. Descartar, deixar expirar, começar outra fala ou sair da chamada elimina a prévia. Respostas diretas como “sim” e “não” continuam automáticas.
+
+Para falar mais baixo ou fazer pausas longas, use **Gravar fala** durante a escuta. Essa gravação segue os mesmos controles de envio manual de **Falar agora**. Ao completar 24 segundos nessa modalidade, o navegador libera o microfone e conserva a gravação somente em memória até a decisão. Trocar para texto, ocultar a página ou desligar descarta gravações pendentes.
 
 O microfone exige HTTPS ou localhost. O navegador solicita cancelamento de eco, redução de ruído e ganho automático. Antes da gravação, o Web Audio atenua o zumbido de rede elétrica e frequências fora da faixa de fala. O detector considera a energia na faixa da voz e a distribuição das frequências para ignorar chiado. Se o navegador rejeitar a gravação processada, o MediaRecorder pode usar a trilha original do microfone.
 
@@ -173,7 +177,8 @@ Na mesma configuração, rode os testes complementares com `python3 tests/browse
 
 - `voice_input.py` usa FFmpeg com o filtro Flite para gerar fala local e medir o zumbido no arquivo recebido pela API simulada.
 - `voice_manual.py` cobre envio, descarte, limite de 24 segundos, perda do microfone e retorno à gravação nativa.
-- `voice_echo.py`, `voice_wave.py` e `voice_recovery.py` cobrem retorno da música, estabilidade visual, movimento reduzido, rede e sessão.
+- `voice_echo.py` verifica a ausência de gravações durante a espera com retorno da música e ruído, a interrupção da saudação e a confirmação ou o descarte de transcrições ambíguas.
+- `voice_wave.py` e `voice_recovery.py` cobrem estabilidade visual, movimento reduzido, rede e sessão.
 
 Em aparelho físico, teste com e sem fones, em viva-voz, com ruído de fundo e após troca de dispositivo Bluetooth. Confira a transcrição da primeira palavra, a interrupção do agente e a liberação do microfone ao sair.
 

@@ -2,7 +2,7 @@ import { callApi } from './api.js'
 import { narrator, tones, holdMusic, isMuzaMessage } from './call-audio.js'
 import { microphone } from './call-mic.js'
 import { greeting, callEvent, audioMime, maxSeconds } from '../shared/voice.js'
-import { playbackEcho, callSummary, repeatedHoldTurn } from './call-transcript.js'
+import { playbackEcho, callSummary, needsReview } from './call-transcript.js'
 import './voice-call.css'
 
 const copy = {
@@ -24,6 +24,8 @@ const copy = {
     record: 'Gravar fala', recording: 'Gravando', recorded: 'Gravação pronta', remaining: 'Tempo restante',
     manualHint: 'Faça pausas à vontade. Toque em Enviar quando terminar.',
     readyHint: 'Tempo de gravação atingido. Envie ou descarte esta fala.',
+    standby: 'Escuta automática pausada. Toque em Falar agora para gravar.',
+    review: 'Você disse',
     submit: 'Enviar', discard: 'Descartar',
     hold: 'Já chamei a Muza. Como as chamadas são novidade, ela pode levar um pouco para atender.',
     denied: 'Microfone indisponível. Confira a permissão ou digite no chat.',
@@ -57,6 +59,8 @@ const copy = {
     record: 'Record a message', recording: 'Recording', recorded: 'Recording ready', remaining: 'Time remaining',
     manualHint: 'Pause as needed. Tap Send when you finish.',
     readyHint: 'Recording limit reached. Send or discard this message.',
+    standby: 'Automatic listening is paused. Tap Speak now to record.',
+    review: 'Did you say',
     submit: 'Send', discard: 'Discard',
     hold: 'I’ve called Muza. Voice calls are new, so she may take a little longer to pick up.',
     denied: 'Microphone unavailable. Check permission or type in chat.',
@@ -178,7 +182,8 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     window.removeEventListener('offline', offline)
     window.removeEventListener('online', reconnect)
     stage.speech(undefined)
-    c.manual = null
+    c.manual = c.review = null
+    hint.textContent = ''
     c.delivery?.abort()
     c.request?.abort()
     clearInterval(c.tick)
@@ -224,6 +229,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     const c = call
     if (!c?.ready || c.reconnecting) return
     c.reconnecting = true
+    c.review = null
     c.voice.stop()
     render(c)
   }
@@ -262,6 +268,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
   function releaseMic(c, keepDraft = false) {
     const mic = c.mic
     c.mic = null
+    c.review = null
     if (!keepDraft) c.manual = null
     c.micVersion++
     clearTimeout(c.permissionTimer)
@@ -344,14 +351,16 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
       c.mic = microphone(c.ctx, stream, {
         onError: kind => micFail(c, kind),
         onInterrupt: () => interrupt(c, true),
-        playingHold: () => c.music,
-        onHoldEcho: () => { c.holdEcho = true },
         onLevel: value => { if (call === c) stage.level(value) },
-        onTurn: (blob, seconds, manual) => receiveTurn(c, blob, seconds, manual),
+        onTurn: (blob, seconds, manual, voicedMs) => receiveTurn(c, blob, seconds, manual, voicedMs),
         onState: value => {
           if (call !== c) return
           c.quiet = value === 'quiet'
-          if (value === 'hearing') c.idleSince = 0
+          if (value === 'hearing') {
+            c.idleSince = 0
+            c.review = null
+          }
+          if (!value && c.barged) c.barged = c.speakNow = false
           if (c.activity !== value) {
             c.activity = value
             render(c)
@@ -368,7 +377,11 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     }
   }
 
-  function receiveTurn(c, blob, seconds, manual = false) {
+  function waitingForReply() {
+    return state.urgentActive && (state.urgentMuzaPending || state.urgentNeedsMikael)
+  }
+
+  function receiveTurn(c, blob, seconds, manual = false, voicedMs = 0) {
     if (c !== call || c.paused || c.text || (manual && !c.manual)) return
     if (manual) {
       // Hitting the time limit must not implicitly send a manual recording.
@@ -388,7 +401,10 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     }
     c.reopenCount = 0
     const playback = c.barged || Date.now() - c.playedAt < 5000 ? c.playback : ''
-    c.pendingTurn = { blob, seconds, manual, playback }
+    // Interrupting Leak can start a turn before the call handshake completes.
+    // Preserve it for review even if Muza joins during transcription.
+    const early = c.barged && c.interruptedGreeting
+    c.pendingTurn = { blob, seconds, manual, playback, voicedMs, early }
     c.barged = false
     startTurn(c)
   }
@@ -402,21 +418,20 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     transcribe(c, turn)
   }
 
-  async function deliver(c, text, manual = false) {
-    if (c !== call || c.paused || c.text) return false
-    if (state.chatBusy) {
-      c.pendingText = { text, manual }
+  async function deliver(c, text, mode) {
+    if (c !== call || c.paused || c.text || c.closed) return false
+    // Recheck at delivery time, including after reconnect. Only an explicit
+    // Send can post during the initial hold, regardless of the transcript.
+    if (mode === 'auto' && !c.muzaEntered && waitingForReply()) mode = 'review'
+    if (state.chatBusy || c.reconnecting) {
+      c.pendingText = { text, mode }
       render(c)
       return false
     }
-    if (!manual && !c.muzaEntered && state.urgentMuzaPending) {
-      const now = performance.now()
-      const elapsed = now - (c.lastHoldTurn ?? -Infinity)
-      c.lastHoldTurn = now
-      if (repeatedHoldTurn(text, state.chatMessages.at(-1), elapsed)) {
-        c.holdEcho = true
-        return false
-      }
+    if (mode === 'review') {
+      c.review = { text, until: performance.now() + 15000 }
+      render(c)
+      return false
     }
     const delivery = c.delivery = new AbortController()
     const limit = setTimeout(() => delivery.abort(), 45000)
@@ -465,8 +480,9 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
       if (!data.text || request.signal.aborted) throw Error()
       clearTimeout(timeout)
       if (c === call && !c.paused && !c.text && (turn.manual || !playbackEcho(data.text, turn.playback))) {
-        if (c.reconnecting) c.pendingText = { text: data.text, manual: turn.manual }
-        else await deliver(c, data.text, turn.manual)
+        const mode = turn.manual ? 'confirmed'
+          : turn.early || needsReview(data.text, turn.voicedMs) ? 'review' : 'auto'
+        await deliver(c, data.text, mode)
       }
     } catch (err) {
       const cancelled = request.signal.aborted && c.turnCancelled
@@ -515,6 +531,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     if (call !== c) return
     c.queue.length = 0
     c.barged = automatic
+    c.interruptedGreeting = !c.ready
     c.speakNow = true
     c.voice.stop()
     render(c)
@@ -524,6 +541,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     if (c.speaker || c.manual || c.paused || !c.ready || c.reconnecting || c.activity === 'hearing' || c.pendingTurn || c.request) return
     while (call === c && c.queue.length && !c.paused && !c.reconnecting) {
       const msg = c.queue.shift()
+      c.review = null
       c.last = msg
       c.missed = false
       c.speaker = msg.agentRole === 'muza' ? 'muza' : 'leak'
@@ -566,9 +584,9 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     if (state.chatError && c.ready && state.chatError !== c.chatError) c.error = 'unsent'
     c.chatError = state.chatError
     if (c.pendingText && !c.reconnecting && !state.chatBusy && !c.request && !c.paused && !c.text) {
-      const { text, manual } = c.pendingText
+      const { text, mode } = c.pendingText
       c.pendingText = null
-      deliver(c, text, manual)
+      deliver(c, text, mode)
     }
     if (c.pendingTurn && !state.chatBusy && !c.request) startTurn(c)
     if (c.closed) {
@@ -583,13 +601,16 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
   function render(c) {
     if (call !== c) return
     const active = state.urgentActive && state.urgentAgent === 'muza' ? 'muza' : 'leak'
-    const waiting = state.urgentActive && (state.urgentMuzaPending || state.urgentNeedsMikael)
+    const waiting = waitingForReply()
+    const standby = waiting && !c.muzaEntered && !c.barged
+    if (c.review && performance.now() >= c.review.until) c.review = null
     const agent = c.ready ? c.speaker || active : 'leak'
     const listening = Boolean((c.ready || c.barged) && c.mic && !c.paused && !c.text &&
       (!c.speaker || c.speakNow) && !c.request && !c.pendingTurn &&
       ((!c.reconnecting && !state.chatBusy) || c.activity === 'hearing' || c.barged))
     const output = c.speaker && c.sound && !c.paused && !c.reconnecting && !c.text
     const micMode = c.manual ? (c.manual.draft ? 'off' : 'manual')
+      : listening && standby ? 'standby'
       : listening ? 'input' : output ? 'output' : 'off'
     let phase = c.phase
     let motion = 'waiting'
@@ -613,13 +634,13 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     } else if (listening && c.activity === 'hearing') {
       phase = 'hearing'
       motion = 'idle'
-    } else if (state.chatBusy || c.request || state.urgentBusy) {
+    } else if (state.chatBusy || c.request || (state.urgentBusy && !standby)) {
       phase = c.request && !state.chatBusy ? 'transcribe' : 'working'
       motion = 'thinking'
     } else if (c.sentUntil > Date.now()) {
       phase = 'sent'
       motion = 'idle'
-    } else if (waiting && !c.speakNow) {
+    } else if (waiting && (standby || !c.speakNow)) {
       phase = state.urgentNeedsMikael ? 'mikael' : 'waiting'
     } else {
       phase = c.text ? 'text' : c.mic ? 'listen' : c.pending ? 'pending' : 'muted'
@@ -630,8 +651,9 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
       option = phase === 'listen' ? 'record' : 'speak'
     }
     if (c.error && c.error !== 'unsent' && c.session && !c.paused && !c.speaker && !c.text && !c.reconnecting) option = 'retry'
+    if (c.review) option = 'confirm'
     const hold = !c.text && (phase === 'waiting' || phase === 'mikael')
-    const music = holdMusic({ muzaEntered: c.muzaEntered, paused: c.paused, sound: c.sound && !c.holdEcho, waiting: hold })
+    const music = holdMusic({ muzaEntered: c.muzaEntered, paused: c.paused, sound: c.sound, waiting: hold })
     if (music !== c.music) {
       c.music = music
       c.tones.play(music ? 'hold' : '')
@@ -646,8 +668,9 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
       (c.error === 'unsent' && c.error) || (!c.text && c.error) || (c.missed && 'missed') ||
       (!c.text && !c.error && c.quiet && 'quiet') ||
       (c.sound && (c.blocked || c.voiceBlocked) && 'blocked') || (!c.ready && 'privacy') ||
+      (micMode === 'standby' && option === 'speak' && 'standby') ||
       (remind && 'hold') || (c.joinedUntil > Date.now() && 'joined')
-    const info = ui[message] || ''
+    const info = c.review ? ui.review + ' “' + c.review.text + '”?' : ui[message] || ''
     if (hint.textContent !== info) hint.textContent = info
     panel.dataset.error = String(Boolean(c.error && !c.text || c.reconnecting || message === 'blocked' || c.missed))
     panel.dataset.agent = agent
@@ -663,7 +686,8 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     enable('type', c.text, c.text ? 'back' : 'type')
     const captionExpired = !c.speaker && c.captionUntil > 0 && c.captionUntil <= Date.now()
     subtitle.hidden = !c.captions || Boolean(c.manual) || c.text || c.activity === 'hearing' || captionExpired
-    discard.hidden = remaining.hidden = !c.manual
+    discard.hidden = !c.manual && !c.review
+    remaining.hidden = !c.manual
     action.disabled = discard.disabled = Boolean(c.manual?.submitting)
     if (c.manual) {
       const left = c.manual.draft ? 0 : Math.max(0, maxSeconds - Math.floor((performance.now() - c.manual.start) / 1000))
@@ -672,12 +696,12 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     action.hidden = !option
     if (action.dataset.option !== option) {
       action.dataset.option = option
-      action.textContent = ui[option] || ''
+      action.textContent = option === 'confirm' ? ui.submit : ui[option] || ''
     }
     controls.type.disabled = !c.ready || c.paused
     controls.mic.disabled = c.paused || c.text || Boolean(c.manual?.draft) || (c.ready && !c.session)
     controls.sound.disabled = c.paused || c.text
-    if (phase !== 'listen' || c.error || !c.sound || c.voiceBlocked) c.idleSince = 0
+    if (phase !== 'listen' || c.review || c.error || !c.sound || c.voiceBlocked) c.idleSince = 0
     else if (!c.idleSince) c.idleSince = Date.now()
   }
 
@@ -784,6 +808,7 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
 
   function toggleMic(c) {
     if (c.mic || c.pending) {
+      c.pendingText = null
       c.muted = true
       if (c.request) {
         c.turnCancelled = true
@@ -816,7 +841,11 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     if (!c) return
     if (key === 'end') return finish()
     const option = event.target === action && action.dataset.option
-    if (option === 'cut') interrupt(c)
+    if (c.review && (event.target === discard || option === 'confirm')) {
+      const review = c.review
+      c.review = null
+      if (option === 'confirm' && performance.now() < review.until) deliver(c, review.text, 'confirmed')
+    } else if (option === 'cut') interrupt(c)
     else if ((option === 'speak' || option === 'record') && c.mic && !c.manual) {
       c.manual = { start: performance.now() }
       c.quiet = false
@@ -841,7 +870,6 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     else if (key === 'cc') c.captions = !c.captions
     else if (key === 'sound') {
       c.sound = !c.sound
-      c.holdEcho = false
       c.blocked = false
       if (!c.sound) { c.voice.stop(); c.tones.stop() }
       else {

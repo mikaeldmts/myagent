@@ -95,7 +95,7 @@
   border: 1px solid rgba(var(--agent-rgb), .14);
   cursor: pointer;
 }
-.vc-action[data-option="submit"] {
+.vc-action:is([data-option="submit"], [data-option="confirm"]) {
   background: var(--agent);
   color: var(--on-agent);
   min-width: 90px;

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { playbackEcho, callSummary, repeatedHoldTurn } from '../src/call-transcript.js'
+import { playbackEcho, callSummary, needsReview } from '../src/call-transcript.js'
 import { greeting, callEvent } from '../shared/voice.js'
 
 test('filtra trechos de reprodução sem descartar respostas breves ou divergentes', () => {
@@ -23,12 +23,16 @@ test('resumo local evita comandos, avisos e saudação e preserva o autor', () =
   assert.equal(callSummary(turns, 'pt'), 'Resumo da chamada\nVocê · Quero marcar uma reunião.\nMuza · Temos horário na quinta.')
 })
 
-test('evita repetir transcrição consecutiva na espera sem bloquear fala nova ou texto digitado', () => {
-  const last = { role: 'user', fromVoice: true, content: 'E aí' }
-  assert.equal(repeatedHoldTurn('E AI!', last, 5000), true)
-  assert.equal(repeatedHoldTurn('E aí, tudo bem?', last, 5000), false)
-  assert.equal(repeatedHoldTurn('E aí', last, 46000), false)
-  assert.equal(repeatedHoldTurn('E aí', { ...last, fromVoice: false }, 2000), false)
-  assert.equal(repeatedHoldTurn('E aí', { ...last, role: 'assistant' }, 2000), false)
-  assert.equal(repeatedHoldTurn('E aí', undefined, 2000), false)
+test('frases ambíguas pedem confirmação mesmo na primeira ocorrência e com pontuação diferente', () => {
+  for (const text of ['E aí', 'E AI!', 'E aí, e aí!', 'Obrigado. Obrigado.', 'Obrigado.', 'OBRIGADA', 'Muito obrigado', 'Thank you!', 'Thanks for watching.']) {
+    assert.equal(needsReview(text, 800), true, text)
+  }
+  for (const text of ['E aí, tudo bem?', 'Obrigado pela ajuda', 'Marcar visita', 'Thank you for your help']) {
+    assert.equal(needsReview(text, 800), false, text)
+  }
+})
+
+test('fala breve com pouca evidência sonora pede confirmação e preserva respostas diretas', () => {
+  assert.equal(needsReview('Uma frase improvável', 200), true)
+  for (const text of ['Sim!', 'Não.', 'Yes', 'No', 'OK']) assert.equal(needsReview(text, 250), false)
 })

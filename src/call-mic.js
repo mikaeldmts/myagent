@@ -7,6 +7,7 @@ export const micDefaults = {
   maxThreshold: 0.06,
   maxInitialNoise: 0.035,
   speechFrames: 3,
+  minVoicedMs: 200,
   silenceMs: 1500,
   settleMs: 70,
   maxMs: maxSeconds * 1000,
@@ -27,7 +28,7 @@ export function createGate(options = {}) {
   let above = 0
   let gap = false
   let hadSpeech = false
-  let firstSpeech = 0
+  let voicedFrames = 0
   let lastSpeech = 0
   let resumed = 0
   let hesitated = false
@@ -44,21 +45,21 @@ export function createGate(options = {}) {
     get noise() { return noise ?? 0 },
     get hadSpeech() { return hadSpeech },
     get lastSpeech() { return lastSpeech },
-    get firstSpeech() { return firstSpeech },
+    get voicedMs() { return voicedFrames * cfg.interval },
     reset() {
       noise = null
       above = resumed = 0
       gap = false
       hesitated = false
       hadSpeech = false
-      firstSpeech = lastSpeech = 0
+      voicedFrames = lastSpeech = 0
     },
     restart() {
       above = resumed = 0
       gap = false
       hesitated = false
       hadSpeech = false
-      firstSpeech = lastSpeech = 0
+      voicedFrames = lastSpeech = 0
       if (noise !== null) updateThreshold()
     },
     push(rms, now, recordStart = now) {
@@ -79,7 +80,7 @@ export function createGate(options = {}) {
           visualFloor = noise
           previousRms = 0
           hadSpeech = true
-          firstSpeech = now
+          voicedFrames = above
           lastSpeech = now
           turnThreshold = threshold
           out.hearing = true
@@ -88,6 +89,7 @@ export function createGate(options = {}) {
         // Latch a quieter tail, but a single click after a pause should
         // neither extend the turn nor change the cadence.
         if (now - lastSpeech < 200 || ++resumed >= 2) {
+          voicedFrames += Math.max(1, resumed)
           if (now - lastSpeech >= 400) hesitated = true
           lastSpeech = now
           resumed = 0
@@ -118,7 +120,6 @@ export function createGate(options = {}) {
 // are discarded locally, and without confirmed AEC interruption is manual.
 export function microphone(ctx, stream, {
   onTurn, onError, onInterrupt, onLevel = () => {}, onState = () => {},
-  playingHold = () => false, onHoldEcho = () => {},
 }, options = {}) {
   const cfg = { ...micDefaults, ...options }
   const track = stream.getAudioTracks()[0]
@@ -143,8 +144,6 @@ export function microphone(ctx, stream, {
   let finishAt = 0
   let quietSent = false
   let lastState = ''
-  let checkHold = false
-  let postFadeFrames = 0
   let gate = createGate(cfg)
 
   function pickMime() {
@@ -188,7 +187,6 @@ export function microphone(ctx, stream, {
     chunks = []
     recordStart = now
     gate.restart()
-    checkHold = false
     const candidates = mimeType ? [{ mimeType }, {}] : [{}]
     // A browser may expose a destination stream but reject it at start().
     // Keep the working source for the remainder of this microphone session.
@@ -233,7 +231,7 @@ export function microphone(ctx, stream, {
         onError?.(heard ? 'empty' : 'noVoice')
         return
       }
-      onTurn(blob, duration, manual)
+      onTurn(blob, duration, manual, gate.voicedMs)
     }
     try { rec.stop() } catch { fail('recorder') }
   }
@@ -248,6 +246,8 @@ export function microphone(ctx, stream, {
     barge = 0
     const afterPlayback = mode === 'output'
     mode = next
+    // Keep permission for explicit recording, but deliver silence on standby.
+    if (next !== 'off') track.enabled = next !== 'standby'
     emit('')
     if (next === 'input' || next === 'manual') {
       finishAt = manualFrames = 0
@@ -329,30 +329,23 @@ export function microphone(ctx, stream, {
       input.adjust(rms, gate.threshold, now)
       if (result.hearing) {
         quietSent = false
-        // Entering 'hearing' fades the hold audio. Keep the original recorder
-        // for real speech, but require activity after the speaker tail dies.
-        checkHold = playingHold()
-        postFadeFrames = 0
         emit('hearing')
       }
-      if (checkHold && now - gate.firstSpeech >= 180) {
-        if (rms >= gate.threshold) postFadeFrames++
-        if (postFadeFrames >= 2) checkHold = false
-        else if (now - gate.firstSpeech >= 450) {
-          discard()
-          onHoldEcho()
-          if (!startRecorder(now)) { fail('recorder'); return }
-          emit('')
-          return
-        }
-      }
-      onLevel(checkHold ? 0 : result.level)
+      onLevel(result.level)
       if (!gate.hadSpeech && !quietSent && now - listenStart >= cfg.quietMs) {
         quietSent = true
         emit('quiet')
       }
       if (!recorder) {
         if (!startRecorder(now)) { fail('recorder'); return }
+        return
+      }
+      // Count only frames above the gate, never the surrounding silence.
+      // Drop short bursts locally, without treating them as microphone errors.
+      if (result.end && gate.voicedMs < cfg.minVoicedMs) {
+        discard()
+        if (!startRecorder(now)) { fail('recorder'); return }
+        emit('')
         return
       }
       if (result.restart && !gate.hadSpeech) {
