@@ -3,6 +3,8 @@ import { db, ensureSchema } from '../db.js'
 import { requireApiKey } from '../auth.js'
 import {
   CLAIM_TTL_SECONDS,
+  extractCommands,
+  MUZA_COMMANDS,
   cleanIdempotencyKey,
   urgentMuzaReply,
   pendingTrigger,
@@ -380,5 +382,45 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error('[v1/urgent] failed', error)
     return json(res, 500, { error: 'Falha ao falar com o banco agora. Tente de novo.' })
+  }
+}
+
+
+// Explicit operator action, never a substitute for claiming a pending turn.
+export async function urgentNotice(req, res) {
+  if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
+  const auth = await requireApiKey(req)
+  if (auth.error) return json(res, auth.status, { error: auth.error })
+
+  try {
+    const body = await readBody(req)
+    const id = cleanId(body?.thread_id)
+    const content = typeof body?.content === 'string' ? body.content.trim() : ''
+    if (!id || !content || content.length > MAX_REPLY || content.includes('\0') ||
+        !extractCommands(content, MUZA_COMMANDS).clean) {
+      return json(res, 400, { error: 'Informe thread_id e um recado de até 2000 caracteres.' })
+    }
+    const key = body.idempotency_key ?? req.headers?.['idempotency-key'] ?? req.headers?.['Idempotency-Key']
+    if (key != null && (typeof key !== 'string' || !key.trim() || key.length > 200 || key.includes('\0'))) {
+      return json(res, 400, { error: 'Chave de idempotência inválida.' })
+    }
+    const sql = db()
+    const [thread] = await sql`SELECT status FROM public.nb_urgent_threads WHERE id = ${id}::uuid`
+    if (!thread) return json(res, 404, { error: 'Conversa urgente não encontrada.' })
+    if (thread.status !== 'open') return json(res, 409, { error: 'Conversa encerrada.' })
+
+    const saved = await urgentMuzaReply(sql, id, content, {
+      noticeKeyId: auth.key.id,
+      idempotencyKey: key ? `notice:${key.trim()}` : null,
+      markSeen: true,
+    })
+    if (saved?.conflict) return json(res, 409, { error: 'Conversa encerrada ou com pendência. Confira /urgent.' })
+    return json(res, saved.duplicate ? 200 : 201, {
+      ok: true, duplicate: Boolean(saved.duplicate), message: messageView(saved.message),
+      command: saved.command || undefined, active_agent: saved.active_agent,
+    })
+  } catch (error) {
+    console.error('[v1/urgent-notice] failed', error)
+    return json(res, 500, { error: 'Falha ao salvar o recado.' })
   }
 }

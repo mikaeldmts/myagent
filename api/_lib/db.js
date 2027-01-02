@@ -156,6 +156,8 @@ export async function ensureSchema() {
     ON public.nb_urgent_messages (thread_id, reply_to_id)
     WHERE kind = 'acompanhamento'`
   // Idempotency key for agent replies: a retry with the same key never creates a second message.
+  // Audit of direct Muza notes. Keep the key identifier even after revocation.
+  await sql`ALTER TABLE public.nb_urgent_messages ADD COLUMN IF NOT EXISTS notice_key_id uuid`
   await sql`ALTER TABLE public.nb_urgent_messages ADD COLUMN IF NOT EXISTS idempotency_key text`
   await sql`
     CREATE UNIQUE INDEX IF NOT EXISTS nb_urgent_messages_idem_idx

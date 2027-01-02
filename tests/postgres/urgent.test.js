@@ -252,7 +252,7 @@ test('Whisper exige mesma origem, sessão válida, thread aberta e cota disponí
   assert.equal(options.body.get('language'), 'en')
   assert.equal(options.body.get('file').size, wav.length)
   spy.mock.mockImplementationOnce(async () => new Response('private error', { status: 500 }))
-  assert.deepEqual(await request(turn), { status: 502, error: 'Voice unavailable.' })
+  assert.deepEqual(await request(turn), { status: 502, code: 'groq', error: 'Voice unavailable.' })
   const more = await Promise.all(Array.from({length: 9}, () => request(turn)))
   assert.equal(more.filter(r => r.status === 429).length, 1)
   assert.equal(spy.mock.callCount(), 10)
@@ -260,4 +260,41 @@ test('Whisper exige mesma origem, sessão válida, thread aberta e cota disponí
   assert.equal((await request(turn)).status, 403)
   assert.equal((await request(turn)).status, 429)
   assert.equal(spy.mock.callCount(), 10)
+})
+
+test('recado autenticado assume uma conversa respondida sem consumir o próximo claim', async () => {
+  const [thread] = await sql`INSERT INTO nb_urgent_threads (conversation_id) VALUES ('notice') RETURNING id`
+  const id = thread.id
+  await sql`INSERT INTO nb_urgent_messages(thread_id, role, content)
+    VALUES (${id}, 'visitor', 'Oi'), (${id}, 'leak', 'Olá')`
+  const body = { thread_id: id, content: 'Ele disse que já vem.', idempotency_key: 'a' }
+  const send = (extra = {}) => call('urgent-notice', { ...body, ...extra })
+  assert.equal((await call('urgent-notice', body, {})).status, 401)
+  assert.equal((await send({ thread_id: '00000000-0000-0000-0000-000000000000' })).status, 404)
+  assert.equal((await send({ content: 'x'.repeat(2001) })).status, 400)
+  const notes = await Promise.all([send(), send()])
+  assert.deepEqual(notes.map(n => n.status).sort(), [200, 201])
+  assert.equal(notes[0].active_agent, 'muza')
+  assert.equal(notes[0].message.role, 'mikael')
+  const audit = await sql`SELECT k.name, m.created_at FROM nb_urgent_messages m
+    JOIN nb_api_keys k ON k.id=m.notice_key_id WHERE thread_id=${id}`
+  assert.equal(audit.length, 1)
+  assert.equal(audit[0].name, 'test')
+  assert.ok(audit[0].created_at)
+  const pending = async () => (await call('urgent')).pending.some(t => t.thread_id === id)
+  assert.equal(await pending(), false)
+  await visitor('notice', 'Quando?')
+  assert.equal(await pending(), true)
+  const trigger = (await call('urgent?id=' + id)).messages.at(-1).id
+  const won = await claim(id, trigger, 'vigia')
+  assert.equal(won.status, 200)
+  assert.equal((await send({ idempotency_key: 'b' })).status, 409)
+  const reply = () => call('urgent', { thread_id: id, claim_token: won.claim_token, content: 'Agora.' })
+  assert.deepEqual((await Promise.all([reply(), reply()])).map(r => r.status).sort(), [200, 201])
+  const back = () => send({ content: 'Até logo. @leak', idempotency_key: 'c' })
+  assert.equal((await back()).active_agent, 'leak')
+  assert.equal((await back()).duplicate, true)
+  assert.deepEqual((await call('urgent?id=' + id)).messages.slice(-3).map(m => m.content), ['Agora.', 'Até logo.', '@leak'])
+  await sql`UPDATE nb_urgent_threads SET status='closed' WHERE id=${id}`
+  assert.equal((await send()).status, 409)
 })

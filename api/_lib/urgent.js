@@ -591,6 +591,8 @@ export function lockThread(sql, id) {
 
 // Correlated with nb_urgent_threads t. Ignore Leak's prose and visitor commands
 // as commands. Only the most recent unanswered activation can be claimed.
+// A direct note also starts a Muza cycle. Its own id is already answered
+// (role mikael), so only a later visitor message can trigger the watcher.
 export function pendingTrigger(sql) {
   return sql`
     SELECT max(m.id)
@@ -600,7 +602,7 @@ export function pendingTrigger(sql) {
       AND m.id >= (
         SELECT max(c.id) FROM public.nb_urgent_messages c
         WHERE c.thread_id = t.id AND c.id >= t.activated_after_id
-          AND c.role = 'leak' AND c.kind = 'comando' AND c.content = '@muza'
+          AND ((c.role = 'leak' AND c.kind = 'comando' AND c.content = '@muza') OR c.notice_key_id IS NOT NULL)
       )
       AND m.id > COALESCE((
         SELECT max(r.id) FROM public.nb_urgent_messages r
@@ -648,12 +650,14 @@ export async function urgentMuzaReply(sql, threadId, rawContent, options = {}) {
       WITH input AS (
         SELECT ${threadId}::uuid AS tid, ${clean}::text AS body, ${command}::text AS cmd,
                ${key}::text AS idem, ${cmdKey}::text AS cmd_key,
-               ${options.triggerId || null}::bigint AS trigger_id, ${options.claimToken || null}::text AS token
+               ${options.triggerId || null}::bigint AS trigger_id, ${options.claimToken || null}::text AS token,
+               ${options.noticeKeyId || null}::uuid AS notice_key_id
       ), eligible AS (
-        SELECT i.*, CASE WHEN i.cmd = '@leak' AND t.active_agent <> 'muza' THEN '' ELSE i.cmd END AS allowed
+        SELECT i.*, CASE WHEN i.notice_key_id IS NULL AND i.cmd = '@leak' AND t.active_agent <> 'muza' THEN '' ELSE i.cmd END AS allowed
         FROM input i JOIN public.nb_urgent_threads t ON t.id = i.tid
         WHERE t.status = 'open'
-          AND (i.trigger_id IS NULL OR i.trigger_id = (${pendingTrigger(sql)}))
+          AND CASE WHEN i.notice_key_id IS NOT NULL THEN (${pendingTrigger(sql)}) IS NULL
+                   ELSE i.trigger_id IS NULL OR i.trigger_id = (${pendingTrigger(sql)}) END
           AND (i.token IS NULL OR EXISTS (
             SELECT 1 FROM public.nb_urgent_claims c
             WHERE c.thread_id = t.id AND c.trigger_message_id = i.trigger_id
@@ -664,17 +668,18 @@ export async function urgentMuzaReply(sql, threadId, rawContent, options = {}) {
             WHERE m.thread_id = t.id AND m.idempotency_key = i.idem
           )
       ), reply AS (
-        INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind, idempotency_key)
-        SELECT tid, 'mikael', body, 'agente', idem FROM eligible WHERE body <> ''
+        INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind, idempotency_key, notice_key_id)
+        SELECT tid, 'mikael', body, 'agente', idem, notice_key_id FROM eligible WHERE body <> ''
         RETURNING id, role, content, kind, created_at
       ), handoff AS (
-        INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind, idempotency_key)
-        SELECT tid, 'mikael', allowed, 'comando', cmd_key FROM eligible
+        INSERT INTO public.nb_urgent_messages (thread_id, role, content, kind, idempotency_key, notice_key_id)
+        SELECT tid, 'mikael', allowed, 'comando', cmd_key, notice_key_id FROM eligible
         WHERE allowed <> '' AND (body = '' OR EXISTS (SELECT 1 FROM reply))
         RETURNING id, role, content, kind, created_at
       ), changed AS (
         UPDATE public.nb_urgent_threads t
-        SET active_agent = CASE WHEN e.allowed = '@leak' THEN 'leak' ELSE t.active_agent END,
+        SET active_agent = CASE WHEN e.allowed = '@leak' THEN 'leak'
+                                WHEN e.notice_key_id IS NOT NULL THEN 'muza' ELSE t.active_agent END,
             needs_mikael = (e.allowed = '@mikael'), updated_at = now(),
             admin_seen_at = CASE WHEN ${Boolean(options.markSeen)} THEN now() ELSE t.admin_seen_at END
         FROM eligible e WHERE t.id = e.tid
@@ -699,7 +704,7 @@ export async function urgentMuzaReply(sql, threadId, rawContent, options = {}) {
           command: cmds[0]?.content || '', active_agent: thread?.active_agent }
       }
     }
-    if (options.triggerId) return { conflict: true }
+    if (options.triggerId || options.noticeKeyId) return { conflict: true }
     if (!clean && command === CMD_LEAK) {
       return { ok: true, duplicate: true, message: null, messages: [], command: '', active_agent: 'leak' }
     }
@@ -731,7 +736,7 @@ export async function urgentPendingThreads(sql, limit = 50) {
     last_muza_cmd AS (
       SELECT thread_id, max(id) AS id
       FROM public.nb_urgent_messages
-      WHERE role = 'leak' AND kind = 'comando' AND content = ${CMD_MUZA}
+      WHERE (role = 'leak' AND kind = 'comando' AND content = ${CMD_MUZA}) OR notice_key_id IS NOT NULL
       GROUP BY thread_id
     ),
     base AS (
@@ -899,8 +904,8 @@ export async function urgentMuzaPending(sql, threadId) {
                COALESCE(t.active_agent, 'leak') AS active_agent,
                COALESCE(t.needs_mikael, false) AS needs_mikael,
                (SELECT max(lz.id) FROM public.nb_urgent_messages lz
-                WHERE lz.thread_id = t.id AND lz.role = 'leak'
-                  AND lz.kind = 'comando' AND lz.content = ${CMD_MUZA}) AS last_muza_cmd_id,
+                WHERE lz.thread_id = t.id AND ((lz.role = 'leak'
+                  AND lz.kind = 'comando' AND lz.content = ${CMD_MUZA}) OR lz.notice_key_id IS NOT NULL)) AS last_muza_cmd_id,
                (SELECT max(m.id) FROM public.nb_urgent_messages m
                 WHERE m.thread_id = t.id AND m.role = 'mikael') AS last_mikael_id
         FROM public.nb_urgent_threads t

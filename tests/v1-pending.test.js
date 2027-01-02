@@ -24,11 +24,11 @@ test('pendência da Muza só conta com @muza sem resposta ou nova mensagem do vi
       activated_after_id integer DEFAULT 0, active_agent text DEFAULT 'leak', needs_mikael integer DEFAULT 0
     );
     CREATE TABLE nb_urgent_messages (
-      id integer PRIMARY KEY, thread_id text, role text, kind text, content text, created_at text
+      id integer PRIMARY KEY, thread_id text, role text, kind text, content text, created_at text, notice_key_id text
     );
     INSERT INTO nb_urgent_threads (id, status, updated_at, created_at, active_agent, needs_mikael)
       VALUES ('thread-1', 'open', '2026-12-22T12:00:00Z', '2026-12-22T12:00:00Z', 'muza', 0);
-    INSERT INTO nb_urgent_messages VALUES
+    INSERT INTO nb_urgent_messages (id, thread_id, role, kind, content, created_at) VALUES
       (1, 'thread-1', 'visitor', NULL, '/carcosa preciso de ajuda', '2026-12-22T12:00:00Z'),
       (2, 'thread-1', 'leak', 'agente', 'Vou chamar a Muza.', '2026-12-22T12:00:05Z'),
       (3, 'thread-1', 'leak', 'comando', '@muza', '2026-12-22T12:00:06Z');
@@ -71,14 +71,14 @@ test('pendência da Muza só conta com @muza sem resposta ou nova mensagem do vi
 
   // Muza replied without @leak: waiting for the visitor, not pending.
   mem.exec(`
-    INSERT INTO nb_urgent_messages VALUES
+    INSERT INTO nb_urgent_messages (id, thread_id, role, kind, content, created_at) VALUES
       (4, 'thread-1', 'mikael', 'agente', 'Oi, aqui é a Muza', '2026-12-22T12:00:10Z');
   `)
   assert.equal((await getPending()).pending_count, 0)
 
   // New visitor message while Muza is still in front: pending again, new trigger.
   mem.exec(`
-    INSERT INTO nb_urgent_messages VALUES
+    INSERT INTO nb_urgent_messages (id, thread_id, role, kind, content, created_at) VALUES
       (5, 'thread-1', 'visitor', NULL, 'Continuo precisando', '2026-12-22T12:01:00Z');
   `)
   const again = await getPending()
@@ -88,7 +88,7 @@ test('pendência da Muza só conta com @muza sem resposta ou nova mensagem do vi
 
   // Muza returns the thread to Leak with @leak: not a Muza pending thread.
   mem.exec(`
-    INSERT INTO nb_urgent_messages VALUES
+    INSERT INTO nb_urgent_messages (id, thread_id, role, kind, content, created_at) VALUES
       (6, 'thread-1', 'mikael', 'agente', 'Resolvi o seu caso.', '2026-12-22T12:02:00Z'),
       (7, 'thread-1', 'mikael', 'comando', '@leak', '2026-12-22T12:02:01Z');
     UPDATE nb_urgent_threads SET active_agent = 'leak' WHERE id = 'thread-1';
@@ -97,14 +97,14 @@ test('pendência da Muza só conta com @muza sem resposta ou nova mensagem do vi
 
   // Visitor writes to Leak after the handoff: still not pending for Muza.
   mem.exec(`
-    INSERT INTO nb_urgent_messages VALUES
+    INSERT INTO nb_urgent_messages (id, thread_id, role, kind, content, created_at) VALUES
       (8, 'thread-1', 'visitor', NULL, 'Obrigado!', '2026-12-22T12:03:00Z');
   `)
   assert.equal((await getPending()).pending_count, 0)
 
   // New @muza from Leak opens a new pending cycle.
   mem.exec(`
-    INSERT INTO nb_urgent_messages VALUES
+    INSERT INTO nb_urgent_messages (id, thread_id, role, kind, content, created_at) VALUES
       (9, 'thread-1', 'leak', 'agente', 'Vou chamar a Muza de novo.', '2026-12-22T12:04:00Z'),
       (10, 'thread-1', 'leak', 'comando', '@muza', '2026-12-22T12:04:01Z');
     UPDATE nb_urgent_threads SET active_agent = 'muza' WHERE id = 'thread-1';
