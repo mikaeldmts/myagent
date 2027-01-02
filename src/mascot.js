@@ -495,7 +495,7 @@ function tick(now) {
     }
     const P = TUNING[key]
     if (target === 'speaking' || target === 'typing') {
-      typed ??= document.querySelector('#ot-messages [data-type]')?.textContent || ''
+      typed ??= document.querySelector('#ot-messages [data-type]')?.dataset.type || ''
       const level = inst.playing === false ? 0
         : inst.wordAt != null ? Math.exp(-(performance.now() - inst.wordAt) / 185)
           : speechEnv(motion, P, clock, dt, clock * P.tempo, typed)

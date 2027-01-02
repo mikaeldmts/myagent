@@ -1,0 +1,143 @@
+/* Leitura do chat público. A chamada conserva sua apresentação própria. */
+.ot-page:not(.in-call) #ot-history {
+  gap: clamp(22px, 3.6cqh, 32px);
+  padding-inline: clamp(0px, 3cqw - 12px, 18px);
+}
+
+.ot-page:not(.in-call) .overthinker-msg {
+  line-height: 1.62;
+  letter-spacing: -.009em;
+  font-size: clamp(1rem, .94rem + .23cqw, 1.0625rem);
+  font-kerning: normal;
+}
+
+.ot-page:not(.in-call) .overthinker-msg.assistant {
+  width: min(100%, 65ch);
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  gap: 7px;
+}
+
+.ot-page:not(.in-call) .ot-msg-author {
+  gap: 9px;
+  line-height: 1.45;
+  letter-spacing: -.015em;
+}
+.ot-page:not(.in-call) .ot-msg-mascot { width: 38px; height: 23px; }
+.ot-page:not(.in-call) .ot-msg-body > * + * { margin-top: .84em; }
+.ot-page:not(.in-call) .ot-msg-body :is(h3,h4,h5,h6) {
+  font: 600 1.08em/1.35 var(--font-body);
+  letter-spacing: -.022em;
+  color: var(--strong);
+}
+.ot-page:not(.in-call) .ot-msg-body :is(h3,h4,h5,h6) + * { margin-top: .38em; }
+.ot-page:not(.in-call) .ot-msg-body li + li { margin-top: .42em; }
+.ot-page:not(.in-call) .ot-msg-body a {
+  text-underline-offset: .18em;
+  text-decoration-thickness: 1px;
+}
+.ot-page .ot-msg-body a:focus-visible { outline-offset: 3px; border-radius: 2px; }
+.ot-page:not(.in-call) .ot-msg-body pre {
+  font: 400 .88em/1.6 var(--font-mono);
+  background: var(--bubble);
+  border: 1px solid var(--hairline);
+}
+.ot-page:not(.in-call) .ot-msg-body hr { border: 0; border-top: 1px solid var(--hairline); }
+.ot-page:not(.in-call) .overthinker-msg.user {
+  --agent-rgb: var(--emerald-rgb);
+  max-width: min(89%, 52ch);
+  padding: .69em 1.06em;
+  line-height: 1.5;
+  border-radius: 22px 22px 7px 22px;
+  border: 1px solid rgba(var(--agent-rgb), .12);
+  background: linear-gradient(120deg, rgba(var(--agent-rgb), .015), rgba(var(--agent-rgb), .072)), var(--outgoing);
+}
+.ot-page:not(.in-call) .overthinker-msg.user[data-agent="muza"] { --agent-rgb: var(--amber-rgb); }
+.ot-page:not(.in-call) .user .ot-type-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* O fio na conversa ocupa a posição da assinatura que vem em seguida. */
+#ot-thinking:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-inline: clamp(2px, 3cqw - 10px, 20px);
+  color: var(--agent);
+  font-size: .875rem;
+}
+#ot-thinking svg { width: 55px; height: 23px; }
+#ot-thinking path:first-child { opacity: .43; }
+#ot-thinking path + path { stroke-width: 1.65; stroke-dasharray: 28 72; }
+#ot-thinking span { color: var(--quiet); font-size: .8125rem; }
+
+.ot-page:not(.in-call) .ot-cmd {
+  padding: 5px 10px;
+  border: 0;
+  background: transparent;
+  gap: 8px;
+}
+.ot-page:not(.in-call) .ot-cmd-text { text-shadow: none; }
+.ot-page:not(.in-call) .ot-cmd-caret { display: none; }
+.ot-page:not(.in-call) .ot-cmd[data-to] { --next-agent: var(--amber); }
+.ot-page:not(.in-call) .ot-cmd[data-to="leak"] { --next-agent: var(--emerald); }
+.ot-page:not(.in-call) .ot-cmd[data-to] .ot-cmd-text { color: var(--next-agent); }
+.ot-page:not(.in-call) .ot-cmd[data-to]::after {
+  content: '';
+  flex: 0 1 34px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--agent), var(--next-agent));
+  transform-origin: left;
+}
+.ot-page:not(.in-call) .ot-sys-note {
+  align-self: center;
+  padding: 4px 0;
+  gap: 10px;
+  border: 0;
+  color: var(--quiet);
+  background: none;
+  animation: none;
+}
+.ot-page:not(.in-call) .ot-sys-dot {
+  width: 20px;
+  height: 1px;
+  box-shadow: none;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ot-msg-body[data-type] { overflow: hidden; overflow: clip; }
+  .ot-msg-body[data-type] + .overthinker-tool-badge { display: none; }
+  .ot-msg-body:focus-within { max-height: none !important; }
+  .ot-phrase:not(.shown) { opacity: 0; pointer-events: none; }
+  .ot-phrase.shown { animation: ot-ink .21s ease-out backwards; }
+  .muza .ot-phrase.shown { animation-duration: .26s; }
+  .ot-page:not(.in-call) .overthinker-msg.user.msg-enter {
+    transform-origin: bottom right;
+    animation: ot-land .44s cubic-bezier(.18,.8,.2,1) backwards;
+  }
+  .ot-page:not(.in-call) .assistant.msg-enter,
+  #ot-thinking:not([hidden]) { animation: ot-arrive .34s ease-out backwards; }
+  #ot-thinking path + path { animation: ot-trace 1.55s linear infinite; }
+  #ot-thinking[data-agent="muza"] path + path { animation-duration: 2.1s; animation-direction: reverse; }
+  .ot-page:not(.in-call) .ot-stage[data-state="thinking"] ~ .ot-dock #ot-send .icon {
+    animation: ot-lift .44s ease-out;
+  }
+  .ot-page:not(.in-call) .ot-cmd.is-new { animation: ot-arrive .52s ease-out backwards; }
+  .ot-page:not(.in-call) .ot-cmd.is-new[data-to]::after { animation: ot-settle .68s .08s backwards; }
+  .ot-page:not(.in-call) .ot-cmd.is-new .ot-cmd-text { animation: ot-ink .54s .12s backwards; }
+  .ot-page:not(.in-call) .ot-sys-note.ot-closed { animation: ot-arrive .64s ease-out backwards; }
+  .ot-page:not(.in-call) .ot-closed .ot-sys-dot { animation: ot-settle .9s ease-out; }
+}
+
+@keyframes ot-land {
+  from { opacity: 0; transform: translateY(10px) scale(.982); }
+  65% { opacity: 1; transform: translateY(-.7px); }
+}
+@keyframes ot-ink { from { opacity: 0; color: var(--agent); } }
+@keyframes ot-arrive { from { opacity: 0; transform: translateY(5px); } }
+@keyframes ot-trace { to { stroke-dashoffset: -100; } }
+@keyframes ot-lift {
+  38% { transform: translateY(-6px); opacity: 0; }
+  39% { transform: translateY(4px); opacity: 0; }
+}
+@keyframes ot-settle { from { transform: scaleX(.18); opacity: 0; } }

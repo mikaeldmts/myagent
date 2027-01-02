@@ -96,6 +96,9 @@ export function mountChat(page, t, paintAudioToggle) {
   let lastTop = 0
   let frame = 0
   let instant = false
+  let previousTime = 0
+  let velocity = 0
+  let position = 0
 
   // Só um deslocamento do leitor interrompe o acompanhamento. Uma resposta
   // maior que o painel também aumenta a distância ao fim, sem mover o leitor.
@@ -104,21 +107,40 @@ export function mountChat(page, t, paintAudioToggle) {
     if (top === lastTop || instant) return
     const remaining = list.scrollHeight - list.clientHeight - top
     if (top < lastTop || remaining <= nearEnd) following = remaining <= nearEnd
-    lastTop = top
+    lastTop = position = top
+    previousTime = velocity = 0
     latest.hidden = following
   }
 
-  function scrollFrame() {
+  function scrollFrame(now) {
     frame = 0
     track()
     if (!following) return
     const bottom = Math.max(0, list.scrollHeight - list.clientHeight)
-    const distance = bottom - list.scrollTop
-    // Um único movimento converge para o destino atualizado a cada quadro,
-    // sem reiniciar uma animação nativa a cada trecho de texto.
-    const snap = instant || reduced.matches || distance <= 8
+    if (page.classList.contains('in-call')) {
+      const distance = bottom - list.scrollTop
+      const snap = instant || reduced.matches || distance <= 8
+      list.scrollTop = snap ? bottom : list.scrollTop + distance * .32
+      lastTop = position = list.scrollTop
+      previousTime = velocity = 0
+      instant = false
+      if (!snap) frame = requestAnimationFrame(scrollFrame)
+      return
+    }
+    // Mola com amortecimento crítico. O alvo pode se mover sem reiniciar
+    // a curva. Integramos o tempo real mesmo em telas de 60 ou 120 Hz.
+    const dt = previousTime ? Math.min(64, now - previousTime) : 16
+    const rate = .021
+    const gap = Math.max(0, bottom - position)
+    const decay = Math.exp(-rate * dt)
+    const slope = gap * rate - velocity
+    const remaining = Math.max(0, (gap + slope * dt) * decay)
+    const snap = instant || reduced.matches || remaining < .7
+    position = snap ? bottom : bottom - remaining
+    velocity = snap ? 0 : (velocity + rate * slope * dt) * decay
+    previousTime = snap ? 0 : now
     instant = false
-    list.scrollTop = snap ? bottom : list.scrollTop + distance * .32
+    list.scrollTop = position
     lastTop = list.scrollTop
     if (!snap) frame = requestAnimationFrame(scrollFrame)
   }
@@ -133,24 +155,35 @@ export function mountChat(page, t, paintAudioToggle) {
     if (following && !frame) frame = requestAnimationFrame(scrollFrame)
   }
 
-  function jump() {
+  function toLatest() {
+    track()
     following = true
     latest.hidden = true
-    list.focus({ preventScroll: true })
     follow()
+  }
+
+  function jump() {
+    list.focus({ preventScroll: true })
+    toLatest()
+  }
+
+  function entered(event) {
+    // Não repetir entradas ao voltar da chamada ou alterar a preferência de movimento.
+    event.target.classList.remove('msg-enter', 'is-new', 'ot-closed')
   }
 
   const resize = new ResizeObserver(() => follow())
   if (list) {
     latest.addEventListener('click', jump)
     list.addEventListener('scroll', track)
+    list.addEventListener('animationend', entered)
     resize.observe(list)
     resize.observe(page.querySelector('#ot-history'))
     resize.observe(page.querySelector('#ot-agent-note'))
   }
 
   return {
-    update, follow, sound,
+    update, follow, toLatest, sound,
     speech(playing, boundary) {
       for (const line of lines) speechPulse(line, playing, boundary)
     },
@@ -169,6 +202,7 @@ export function mountChat(page, t, paintAudioToggle) {
       impulse.removeEventListener('animationcancel', endPulse)
       waves.onpointerdown = waves.onpointermove = waves.onmousedown = null
       list?.removeEventListener('scroll', track)
+      list?.removeEventListener('animationend', entered)
       viewport?.removeEventListener('resize', fit)
       viewport?.removeEventListener('scroll', fit)
     },

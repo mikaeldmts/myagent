@@ -7,11 +7,13 @@ import '@fontsource/jetbrains-mono/latin-500.css'
 import '@fontsource/jetbrains-mono/latin-600.css'
 import '@fontsource/jetbrains-mono/latin-700.css'
 import './style.css'
+import './message-flow.css'
 import { showTutorial, tutorialPending } from './tutorial.js'
 import { authClient, authConfigured } from './auth.js'
 import { health, callApi } from './api.js'
 import { AGENTS, mascotSVG } from './mascot.js'
 import { bindCall, callButton, callPanel } from './voice-call.js'
+import { revealMessage } from './message-flow.js'
 import { mountChat, stageHTML, stagePresence } from './chat-stage.js'
 
 const ADMIN_EMAIL = 'mikaelmatos.adm@gmail.com'
@@ -201,7 +203,7 @@ function urgentTokenStoreKey() {
   return lang === 'en' ? 'nb_ot_utoken_en' : 'nb_ot_utoken'
 }
 
-let chatTimer = null
+let cancelReveal = null
 let paintedUrgTotal = 0
 let urgentTimer = null
 let urgListTimer = null
@@ -241,11 +243,15 @@ function stopAgentSpeaking() {
   speakingKey = ''
 }
 
+function speakingDuration(text) {
+  return Math.max(2200, Math.min(4200, 1000 + String(text || '').length * 16))
+}
+
 function pulseAgentSpeaking(key, text) {
   if (!key) return
   speakingKey = key
   if (speakingTimer) clearTimeout(speakingTimer)
-  const ms = Math.max(2200, Math.min(4200, 1000 + String(text || '').length * 16))
+  const ms = speakingDuration(text)
   speakingTimer = setTimeout(() => {
     speakingTimer = null
     speakingKey = ''
@@ -2817,10 +2823,8 @@ function bindNotas() {
 /* ---------- Visitor chat: Leak page (public) ---------- */
 
 function stopTyping() {
-  if (chatTimer) {
-    clearInterval(chatTimer)
-    chatTimer = null
-  }
+  cancelReveal?.()
+  cancelReveal = null
   state.chatTyping = null
 }
 
@@ -2943,7 +2947,8 @@ function chatMsgHTML(message, index, isNew = false) {
   if (message.command) {
     const commandSpeaking = isLatest && agentIsSpeaking(mascotKey)
     const commandState = !commandSpeaking ? 'idle' : isAgentCall(message) ? 'calling' : 'speaking'
-    return `<div class="ot-cmd${isNew && commandSpeaking ? ' is-new' : ''}" data-agent="${mascotKey}" data-role="command" data-line-slot="cmd-${index}">
+    const handoff = isAgentCall(message) ? ' data-to="' + message.content.slice(1) + '"' : ''
+    return `<div class="ot-cmd${isNew && commandSpeaking ? ' is-new' : ''}" data-agent="${mascotKey}" data-role="command" data-line-slot="cmd-${index}"${handoff}>
       <span class="ot-cmd-mascot">${mascotSVG(22, mascotKey, commandState)}</span>
       <span class="ot-cmd-line">
         <span class="ot-cmd-prompt"><b>${mascotKey}</b>@nb:~$</span>
@@ -2957,31 +2962,23 @@ function chatMsgHTML(message, index, isNew = false) {
     return `<aside class="vc-summary"><strong>${esc(title)}</strong>${lines.map(line => `<p>${esc(line)}</p>`).join('')}</aside>`
   }
   if (message.systemNotice) {
-    return `<div class="ot-sys-note" role="note"><span class="ot-sys-dot" aria-hidden="true"></span>${esc(message.content)}</div>`
+    return `<div class="ot-sys-note${isNew && message.closed ? ' ot-closed' : ''}" role="note"><span class="ot-sys-dot" aria-hidden="true"></span>${esc(message.content)}</div>`
   }
   const isBot = message.role === 'assistant'
   const fromAssistente = Boolean(message.fromAssistente)
   const typing = Boolean(state.chatTyping && state.chatTyping.index === index)
   const speaking = typing || (isLatest && agentIsSpeaking(mascotKey))
-  let body
-  if (isBot && typing) {
-    body = `<p class="ot-type-line"><span data-type="1">${esc(state.chatTyping.shown)}</span><span class="ot-type-caret" aria-hidden="true"></span></p>`
-  } else if (isBot) {
-    body = mdHTML(message.content)
-  } else {
-    body = `<p class="ot-type-line">${esc(message.content).replace(/\n/g, '<br>')}</p>`
-  }
+  const body = isBot ? mdHTML(message.content) : `<p class="ot-type-line">${esc(message.content)}</p>`
   const badge = isBot && message.registered
     ? `      <span class="overthinker-tool-badge">${esc(message.scheduled ? t('badgeScheduled') : t('badgeRegistered'))}</span>`
     : ''
-  const enter = isNew && !typing ? ' msg-enter' : ''
-  const enterStyle = enter ? ` style="animation-delay:${Math.min(index, 8) * 35}ms"` : ''
+  const enter = isNew ? ' msg-enter' : ''
   const agentCls = isBot ? (mascotKey === 'muza' ? ' muza' : ' leak') : ''
   const cls = `overthinker-msg ${isBot ? 'assistant' : 'user'}${agentCls}${fromAssistente ? ' assistente' : ''}${enter}`
-  if (!isBot) return `<div class="${cls}"${enterStyle}><div class="ot-msg-body">${body}</div>${badge}</div>`
+  if (!isBot) return `<div class="${cls}" data-agent="${message.senderAgent === 'muza' ? 'muza' : 'leak'}"><div class="ot-msg-body">${body}</div>${badge}</div>`
   const lineState = typing ? 'typing' : speaking ? 'speaking' : 'idle'
-  const mascot = `<span class="ot-msg-mascot${speaking ? ' is-speaking' : ''}" data-line-slot="msg-${index}">${mascotSVG(26, mascotKey, lineState)}</span>`
-  return `<div class="${cls}" data-agent="${mascotKey}"${enterStyle}>
+  const mascot = `<span class="ot-msg-mascot${speaking ? ' is-speaking' : ''}" aria-hidden="true" data-line-slot="msg-${index}">${mascotSVG(26, mascotKey, lineState)}</span>`
+  return `<div class="${cls}" data-agent="${mascotKey}">
     <div class="ot-msg-author">${mascot}${AGENTS[mascotKey].name}</div>
     <div class="ot-msg-body">${body}</div>${badge}
   </div>`
@@ -2989,10 +2986,10 @@ function chatMsgHTML(message, index, isNew = false) {
 
 function announce(text) {
   const node = document.querySelector('#ot-status')
-  if (node) node.textContent = String(text || '').slice(0, 600)
+  if (node) node.textContent = voiceCall?.active ? String(text || '').slice(0, 600) : String(text || '')
 }
 
-function paintChat(follow = false) {
+function paintChat(instant = false) {
   const presence = stagePresence(state, typingAgent() || speakingKey)
   if (voiceCall?.active) voiceCall.sync()
   else chatStage?.update(presence)
@@ -3010,73 +3007,78 @@ function paintChat(follow = false) {
     note.querySelector('p').textContent = t(presence.agent === 'muza' ? 'noteMuza' : 'noteLeak')
   }
 
-  // Preserva seleção e posição de leitura. Só a fala em curso e as novas
-  // mensagens precisam de HTML novo. Retomar por código troca todo o histórico.
   const history = document.querySelector('#ot-history')
   const messages = hasUser ? state.chatMessages : []
   const count = history.childElementCount
-  const live = [state.chatTyping?.index, speakingKey ? messages.length - 1 : -1]
-  const refresh = new Set(live)
-  for (const row of history.querySelectorAll('[data-live]')) refresh.add(Number(row.dataset.live))
-  for (const index of refresh) {
-    if (index >= 0 && index < count) history.children[index].outerHTML = chatMsgHTML(messages[index], index)
-  }
   if (messages.length > count) {
-    const added = messages.slice(count).map((message, i) => chatMsgHTML(message, count + i, true))
+    // A restauração não repete a entrada de cada mensagem do histórico.
+    const added = messages.slice(count).map((message, i) =>
+      chatMsgHTML(message, count + i, !instant && count + i >= messages.length - 3))
     history.insertAdjacentHTML('beforeend', added.join(''))
   }
-  for (const index of live) {
-    if (history.children[index]) history.children[index].dataset.live = index
+  // Preservar a árvore de Markdown mantém links, seleção e foco intactos.
+  const live = new Set([state.chatTyping?.index, speakingKey ? messages.length - 1 : -1])
+  for (const row of history.querySelectorAll('[data-live]')) {
+    if (live.has(Number(row.dataset.live))) continue
+    delete row.dataset.live
+    const line = row.querySelector('.ot-line')
+    if (line) line.dataset.state = 'idle'
+    row.querySelector('.ot-msg-mascot')?.classList.remove('is-speaking')
   }
+  for (const index of live) {
+    const row = history.children[index]
+    if (row) row.dataset.live = index
+  }
+  const thinking = list.querySelector('#ot-thinking')
+  if (thinking.dataset.agent !== presence.agent) thinking.dataset.agent = presence.agent
+  thinking.hidden = Boolean(voiceCall?.active || !['thinking', 'executing'].includes(presence.motion))
   const error = list.querySelector('.overthinker-error')
   error.hidden = !state.chatError
   if (error.textContent !== state.chatError) error.textContent = state.chatError
-  chatStage.follow(follow)
+  chatStage.follow(instant)
 }
 
-function startTyping(index) {
+function startTyping(index, polled = false) {
   stopTyping()
   const message = state.chatMessages[index]
-  if (!message) {
-    paintChat()
-    return
-  }
-  const full = String(message.content || '')
-  const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (reduce || full.length > 1600) {
-    pulseAgentSpeaking(agentKeyOfMessage(message), full)
-    paintChat()
-    return
-  }
-  state.chatTyping = { index, full, shown: '' }
+  const agent = agentKeyOfMessage(message)
+  const length = message.content.length
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  // A janela das respostas do polling também governa a fala no palco.
+  const pulse = polled || reduced || length > 1600 || document.hidden
+  if (pulse) pulseAgentSpeaking(agent, message.content)
+  if (!reduced && !document.hidden) state.chatTyping = { index }
   paintChat()
-  let pos = 0
-  chatTimer = setInterval(() => {
-    pos = Math.min(full.length, pos + 4)
-    const node = document.querySelector('#ot-messages [data-type]')
-    if (!state.chatTyping || !node) {
-      stopTyping()
-      paintChat()
-      return
-    }
-    state.chatTyping.shown = full.slice(0, pos)
-    node.textContent = state.chatTyping.shown
-    chatStage?.follow()
-    if (pos >= full.length) {
-      stopTyping()
-      paintChat()
-    }
-  }, 16)
+  const body = document.querySelector('#ot-history')?.children[index]?.querySelector('.ot-msg-body')
+  if (!body) {
+    stopTyping()
+    return
+  }
+  // Um único anúncio por resposta, sem marcadores Markdown nem cortes.
+  const blocks = body.querySelectorAll(':scope > :not(ul, ol), li')
+  announce(Array.from(blocks, block => block.textContent).join('\n'))
+  if (!state.chatTyping) return
+  const limit = pulse ? speakingDuration(message.content) - 100 : 4200
+  const duration = Math.min(limit, 430 + Math.sqrt(length) * (agent === 'muza' ? 116 : 100))
+  cancelReveal = revealMessage(body, agent, duration, () => {
+    cancelReveal = null
+    state.chatTyping = null
+    paintChat()
+  })
 }
 
 async function sendVisitor(question, source, signal) {
   const text = String(question || '').trim()
   if (!text || state.chatBusy) return
 
+  stopTyping()
   stopAgentSpeaking()
   state.chatBusy = true
   state.chatError = ''
-  state.chatMessages.push({ role: 'user', content: text.slice(0, 800), fromVoice: source ? true : undefined })
+  state.chatMessages.push({
+    role: 'user', content: text.slice(0, 800),
+    senderAgent: stagePresence(state).agent, fromVoice: source ? true : undefined,
+  })
   saveChatMessages()
   if (source !== 'start') chatStage?.sound.play('send')
 
@@ -3090,7 +3092,8 @@ async function sendVisitor(question, source, signal) {
     input.disabled = true
   }
   if (button) button.disabled = true
-  paintChat(true)
+  paintChat(Boolean(voiceCall?.active))
+  if (!voiceCall?.active) chatStage?.toLatest()
 
   try {
     const history = state.chatMessages
@@ -3137,8 +3140,12 @@ async function sendVisitor(question, source, signal) {
         ? state.chatMessages.find((item) => item.urgentId === replyUrgentId && !item.command && !item.systemNotice)
         : null
       if (existingReply) {
-        if (data.activated) existingReply.content = reply
-        replyIndex = state.chatMessages.indexOf(existingReply)
+        if (data.activated && existingReply.content !== reply) {
+          existingReply.content = reply
+          const index = state.chatMessages.indexOf(existingReply)
+          const row = document.querySelector('#ot-history')?.children[index]
+          if (row) row.outerHTML = chatMsgHTML(existingReply, index)
+        }
       } else {
         replyIndex = state.chatMessages.length
         state.chatMessages.push({
@@ -3181,10 +3188,10 @@ async function sendVisitor(question, source, signal) {
     state.chatBusy = false
     const liveButton = document.querySelector('#ot-send')
     if (liveButton) liveButton.disabled = false
-    announce(reply || '')
     if (reply && replyIndex >= 0 && !voiceCall?.active) {
       startTyping(replyIndex)
     } else {
+      if (voiceCall?.active || !reply) announce(reply)
       paintChat()
     }
     if (data.urgent && !data.closed) pollUrgentOnce()
@@ -3209,7 +3216,7 @@ async function sendVisitor(question, source, signal) {
     const liveInput = document.querySelector('#ot-input')
     if (liveInput) {
       liveInput.disabled = false
-      if (!source && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches) {
+      if (!source && document.activeElement === document.body && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches) {
         liveInput.focus({ preventScroll: true })
       }
     }
@@ -3245,9 +3252,16 @@ function chatPageHTML() {
               <p></p>
             </details>
             <div id="ot-history"></div>
+            <div id="ot-thinking" aria-hidden="true" hidden>
+              <svg viewBox="0 0 64 20" fill="none" stroke="currentColor" stroke-linecap="round">
+                <path d="M1 10H12C17 10 18 6 21 6S27 17 31 17 36 3 40 3 45 11 49 11 53 10 63 10"/>
+                <path pathLength="100" d="M1 10H12C17 10 18 6 21 6S27 17 31 17 36 3 40 3 45 11 49 11 53 10 63 10"/>
+              </svg>
+              <span>${esc(t('thinking'))}</span>
+            </div>
             <div class="overthinker-error" role="alert" hidden></div>
           </div>
-          <p class="ot-sr" id="ot-status" role="status"></p>
+          <p class="ot-sr" id="ot-status" role="status" aria-atomic="true"></p>
           <div class="ot-dock">
             <button type="button" id="ot-latest" data-agent="leak" aria-controls="ot-messages" aria-label="${esc(t('latest'))}" title="${esc(t('latest'))}" hidden>${icon('up')}</button>
             ${callPanel(lang)}
@@ -3275,6 +3289,7 @@ function bindChatPage() {
   const page = document.querySelector('.ot-page')
   chatStage = mountChat(page, t, paintAudioToggle)
   if (state.chatEnabled) {
+    page.querySelector('[data-call="start"]').addEventListener('click', stopTyping)
     voiceCall = bindCall(page, {
       lang, state, stage: chatStage, send: sendVisitor,
       sessionInfo: () => ({ conversation_id: loadConversationId(), urgent_token: loadUrgentToken() }),
@@ -3468,6 +3483,10 @@ async function pollUrgentOnce() {
     }
     if (added) {
       saveChatMessages()
+      if (lastKind === 'reply' && lastText && !voiceCall?.active && !state.chatBusy) {
+        startTyping(state.chatMessages.length - 1, true)
+        return
+      }
       if (lastText) {
         if (lastAgent && (lastKind === 'reply' || lastKind === 'command')) {
           pulseAgentSpeaking(agentKeyOfMessage({ agentRole: lastAgent }), lastText)
