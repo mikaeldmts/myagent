@@ -676,7 +676,10 @@ export function bindCall(page, { lang, state, send, sessionInfo, stage, restore,
     panel.dataset.agent = agent
     panel.dataset.phase = phase
     panel.dataset.activity = c.activity || ''
-    stage.update({ agent, motion, text: ui[phase] })
+    // Voz, gravação e música de espera têm prioridade sobre o palco.
+    const quiet = !c.ready || !c.sound || c.paused || c.reconnecting || music ||
+      c.speaker || c.manual || c.activity === 'hearing'
+    stage.update({ agent, motion, text: ui[phase], callLevel: quiet ? 0 : .14 })
     const version = c.micVersion
     c.mic?.set(micMode)
     if (version !== c.micVersion) return

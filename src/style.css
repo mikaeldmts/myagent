@@ -2446,11 +2446,46 @@ body:has(.ot-page) { background: var(--bg-0); }
 .ot-page .ot-rail-tools > [hidden] { display: none; }
 .ot-page :is(button, summary, a, #ot-messages):focus-visible { outline: 2px solid var(--agent, var(--emerald)); outline-offset: -2px; }
 
-@container (max-width: 408px) {
+.ot-rail-tools { --tint: var(--emerald); }
+.ot-page:has(.ot-stage[data-agent="muza"]) .ot-rail-tools { --tint: var(--amber); }
+.ot-rail-tools .ot-audio-toggle[aria-pressed="true"] { color: var(--tint); }
+#ot-volume {
+  appearance: none;
+  width: 92px;
+  min-width: 48px;
+  height: 44px;
+  margin: 0 5px 0 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--tint);
+  background: linear-gradient(to right, currentColor var(--volume), var(--input-border) var(--volume)) center / 100% 3px no-repeat;
+}
+#ot-volume::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 2px var(--canvas);
+}
+#ot-volume::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--canvas);
+  border-radius: 50%;
+  background: currentColor;
+}
+#ot-volume:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; border-radius: 6px; }
+.is-muted + #ot-volume { color: var(--quiet); }
+@media (forced-colors: active) {
+  #ot-volume { appearance: auto; }
+}
+@container (max-width: 480px) {
   .ot-rail { padding-inline: 6px; }
   .ot-rail-tools { gap: 0; }
-  .ot-rail-tools > :is(button, a) { width: clamp(36px, 11.8cqw, 44px); }
-  .ot-lang-switch button { padding-inline: clamp(5px, 1.8cqw, 9px); }
+  .ot-rail-tools > :is(button, a) { width: clamp(31px, 10.25cqw, 44px); }
+  .ot-lang-switch button { padding-inline: clamp(4px, 1.5cqw, 9px); }
+  #ot-volume { width: 19cqw; margin: 0; }
 }
 
 .ot-stage {

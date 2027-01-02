@@ -112,8 +112,9 @@ const I18N = {
     langAria: 'Idioma da página',
     themeLight: 'Ativar tema claro',
     themeDark: 'Ativar tema escuro',
-    audioOn: 'Desativar sons do site',
-    audioOff: 'Ativar sons do site',
+    volume: 'Volume dos sons harmônicos',
+    audioOn: 'Desativar sons harmônicos',
+    audioOff: 'Ativar sons harmônicos',
     home: 'Ir para o site principal',
   },
   en: {
@@ -160,8 +161,9 @@ const I18N = {
     langAria: 'Page language',
     themeLight: 'Switch to light theme',
     themeDark: 'Switch to dark theme',
-    audioOn: 'Turn off site sounds',
-    audioOff: 'Turn on site sounds',
+    volume: 'Harmonic sound volume',
+    audioOn: 'Turn off harmonic sounds',
+    audioOff: 'Turn on harmonic sounds',
     home: 'Go to the main site',
   },
 }
@@ -184,119 +186,6 @@ let preferredLang = lang
 function t(key, code = lang) {
   const dict = I18N[code] || I18N.pt
   return dict[key] ?? I18N.pt[key] ?? ''
-}
-
-/* Short interface sounds built with the Web Audio API: no audio files. */
-const AUDIO_STORE = 'nb_ot_audio'
-
-function loadAudioPref() {
-  try {
-    const saved = localStorage.getItem(AUDIO_STORE)
-    if (saved === 'off') return false
-    if (saved === 'on') return true
-  } catch {
-    // Storage can be blocked; keep the default.
-  }
-  return true
-}
-
-let audioEnabled = loadAudioPref()
-let audioCtx = null
-
-function saveAudioPref() {
-  try {
-    localStorage.setItem(AUDIO_STORE, audioEnabled ? 'on' : 'off')
-  } catch {
-    // Storage can be blocked; the switch still works for this page view.
-  }
-}
-
-function getAudioCtx() {
-  if (!audioEnabled || typeof window === 'undefined') return null
-  const AC = window.AudioContext || window.webkitAudioContext
-  if (!AC) return null
-  if (!audioCtx) {
-    try {
-      audioCtx = new AC()
-    } catch {
-      return null
-    }
-  }
-  if (audioCtx.state === 'suspended') {
-    try {
-      const resumed = audioCtx.resume()
-      if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {})
-    } catch {
-      // The browser keeps audio blocked until the next gesture.
-    }
-  }
-  return audioCtx
-}
-
-function audioTone(ctx, { freq, to, start = 0, dur = 0.12, type = 'sine', gain = 0.04 }) {
-  const t0 = ctx.currentTime + start
-  const osc = ctx.createOscillator()
-  const amp = ctx.createGain()
-  osc.type = type
-  osc.frequency.setValueAtTime(freq, t0)
-  if (to && to !== freq) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur)
-  amp.gain.setValueAtTime(0.0001, t0)
-  amp.gain.exponentialRampToValueAtTime(gain, t0 + 0.012)
-  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
-  osc.connect(amp)
-  amp.connect(ctx.destination)
-  osc.start(t0)
-  osc.stop(t0 + dur + 0.02)
-}
-
-/* Sound for each chat action: visitor send, agent reply, command, ticket,
-   task done, error, reset and the audio switch itself. */
-function playSound(kind) {
-  if (voiceCall?.active) return
-  const ctx = getAudioCtx()
-  if (!ctx) return
-  try {
-    if (kind === 'send') {
-      audioTone(ctx, { freq: 520, to: 780, dur: 0.09, type: 'triangle', gain: 0.045 })
-    } else if (kind === 'reply') {
-      audioTone(ctx, { freq: 660, dur: 0.18, gain: 0.035 })
-      audioTone(ctx, { freq: 990, start: 0.11, dur: 0.24, gain: 0.03 })
-    } else if (kind === 'think') {
-      audioTone(ctx, { freq: 300, to: 420, dur: 0.24, type: 'sine', gain: 0.03 })
-    } else if (kind === 'done') {
-      audioTone(ctx, { freq: 660, dur: 0.14, gain: 0.03 })
-      audioTone(ctx, { freq: 880, start: 0.08, dur: 0.16, gain: 0.028 })
-      audioTone(ctx, { freq: 1320, start: 0.16, dur: 0.22, gain: 0.022 })
-    } else if (kind === 'command') {
-      audioTone(ctx, { freq: 880, dur: 0.055, type: 'square', gain: 0.022 })
-      audioTone(ctx, { freq: 1320, start: 0.075, dur: 0.09, type: 'square', gain: 0.022 })
-    } else if (kind === 'ticket') {
-      audioTone(ctx, { freq: 520, dur: 0.1, type: 'triangle', gain: 0.035 })
-      audioTone(ctx, { freq: 660, start: 0.09, dur: 0.1, type: 'triangle', gain: 0.035 })
-      audioTone(ctx, { freq: 880, start: 0.18, dur: 0.18, type: 'triangle', gain: 0.03 })
-    } else if (kind === 'notice') {
-      audioTone(ctx, { freq: 440, to: 330, dur: 0.2, type: 'sine', gain: 0.03 })
-    } else if (kind === 'error') {
-      audioTone(ctx, { freq: 240, to: 170, dur: 0.26, type: 'sawtooth', gain: 0.025 })
-    } else if (kind === 'reset') {
-      audioTone(ctx, { freq: 700, to: 340, dur: 0.2, type: 'sine', gain: 0.03 })
-    } else if (kind === 'toggle') {
-      audioTone(ctx, { freq: 880, dur: 0.08, type: 'triangle', gain: 0.03 })
-    }
-  } catch {
-    // Sound is only a detail; never break the chat because of it.
-  }
-}
-
-/* The browser unlocks audio on the first gesture from the visitor. */
-if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-  const unlockAudio = () => {
-    getAudioCtx()
-    window.removeEventListener('pointerdown', unlockAudio)
-    window.removeEventListener('keydown', unlockAudio)
-  }
-  window.addEventListener('pointerdown', unlockAudio, { once: true })
-  window.addEventListener('keydown', unlockAudio, { once: true })
 }
 
 /* Each language keeps its own visitor conversation. */
@@ -2936,13 +2825,18 @@ function stopTyping() {
 }
 
 function audioToggleHTML() {
-  const label = audioEnabled ? t('audioOn') : t('audioOff')
-  return `<button type="button" class="ot-audio-toggle${audioEnabled ? '' : ' is-muted'}" id="ot-audio-toggle" aria-pressed="${audioEnabled}" title="${esc(label)}" aria-label="${esc(label)}">${icon(audioEnabled ? 'volumeOn' : 'volumeOff')}</button>`
+  return `<button type="button" class="ot-audio-toggle" id="ot-audio-toggle"></button>
+    <input type="range" min="0" max="100" id="ot-volume" aria-label="${esc(t('volume'))}" />`
 }
 
-function paintAudioToggle() {
+function paintAudioToggle(audioEnabled, volume) {
+  const slider = document.querySelector('#ot-volume')
+  slider.value = volume
+  slider.setAttribute('aria-valuetext', volume + '%')
+  slider.title = t('volume') + ' · ' + volume + '%'
+  slider.style.setProperty('--volume', volume + '%')
   const button = document.querySelector('#ot-audio-toggle')
-  if (!button) return
+  if (button.getAttribute('aria-pressed') === String(audioEnabled)) return
   const label = audioEnabled ? t('audioOn') : t('audioOff')
   button.classList.toggle('is-muted', !audioEnabled)
   button.setAttribute('aria-pressed', String(audioEnabled))
@@ -3150,6 +3044,7 @@ function startTyping(index) {
   const full = String(message.content || '')
   const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (reduce || full.length > 1600) {
+    pulseAgentSpeaking(agentKeyOfMessage(message), full)
     paintChat()
     return
   }
@@ -3170,7 +3065,6 @@ function startTyping(index) {
     if (pos >= full.length) {
       stopTyping()
       paintChat()
-      playSound('done')
     }
   }, 16)
 }
@@ -3184,7 +3078,7 @@ async function sendVisitor(question, source, signal) {
   state.chatError = ''
   state.chatMessages.push({ role: 'user', content: text.slice(0, 800), fromVoice: source ? true : undefined })
   saveChatMessages()
-  playSound('send')
+  if (source !== 'start') chatStage?.sound.play('send')
 
   const input = document.querySelector('#ot-input')
   const button = document.querySelector('#ot-send')
@@ -3285,15 +3179,10 @@ async function sendVisitor(question, source, signal) {
     }
     saveChatMessages()
     state.chatBusy = false
-    if (data.command) playSound('command')
-    else if (data.closed) playSound('notice')
-    else if (data.urgent && data.activated) playSound('ticket')
-    else if (reply) playSound('reply')
     const liveButton = document.querySelector('#ot-send')
     if (liveButton) liveButton.disabled = false
     announce(reply || '')
     if (reply && replyIndex >= 0 && !voiceCall?.active) {
-      if (String(reply).length > 1600) pulseAgentSpeaking(agentKeyOfMessage({ agentRole }), reply)
       startTyping(replyIndex)
     } else {
       paintChat()
@@ -3313,7 +3202,7 @@ async function sendVisitor(question, source, signal) {
       return
     }
     state.chatError = err && err.message ? err.message : t('errorDefault')
-    playSound('error')
+    chatStage?.sound.play('error')
     paintChat()
     chatStage?.disturb()
   } finally {
@@ -3384,7 +3273,7 @@ function chatPageHTML() {
 
 function bindChatPage() {
   const page = document.querySelector('.ot-page')
-  chatStage = mountChat(page, t)
+  chatStage = mountChat(page, t, paintAudioToggle)
   if (state.chatEnabled) {
     voiceCall = bindCall(page, {
       lang, state, stage: chatStage, send: sendVisitor,
@@ -3424,10 +3313,10 @@ function bindChatPage() {
   }
 
   if (reset) {
-    reset.addEventListener('click', () => {
+    reset.addEventListener('click', event => {
+      const departing = stagePresence(state).agent
       stopTyping()
       stopAgentSpeaking()
-      playSound('reset')
       state.chatMessages = []
       state.chatError = ''
       state.chatBusy = false
@@ -3442,6 +3331,7 @@ function bindChatPage() {
       newConversationId()
       saveChatMessages()
       render()
+      chatStage?.sound.unlock(event, 'close', departing)
     })
   }
 
@@ -3453,16 +3343,6 @@ function bindChatPage() {
 
   paintThemeToggle()
   document.querySelector('#ot-theme-toggle')?.addEventListener('click', window.toggleLeakTheme)
-
-  const audioBtn = document.querySelector('#ot-audio-toggle')
-  if (audioBtn) {
-    audioBtn.addEventListener('click', () => {
-      audioEnabled = !audioEnabled
-      saveAudioPref()
-      paintAudioToggle()
-      if (audioEnabled) playSound('toggle')
-    })
-  }
 
   const tokenBtn = document.querySelector('#ot-token-btn')
   const tokenWrap = document.querySelector('#ot-token-wrap')
@@ -3533,10 +3413,8 @@ async function pollUrgentOnce() {
     const wasActive = state.urgentActive
     if (urgent.active) state.urgentActive = true
     state.urgentAgent = urgent.active_agent === 'muza' ? 'muza' : 'leak'
-    const wasUrgentBusy = state.urgentBusy
     state.urgentNeedsMikael = Boolean(urgent.needs_mikael)
     state.urgentBusy = Boolean(urgent.agent_busy) && Boolean(urgent.active)
-    if (!wasUrgentBusy && state.urgentBusy) playSound('think')
     if (typeof urgent.muza_replied === 'boolean') state.urgentMuzaReplied = Boolean(urgent.muza_replied)
     if (typeof urgent.muza_pending === 'boolean') state.urgentMuzaPending = Boolean(urgent.muza_pending)
     let added = false
@@ -3590,7 +3468,6 @@ async function pollUrgentOnce() {
     }
     if (added) {
       saveChatMessages()
-      playSound(lastKind)
       if (lastText) {
         if (lastAgent && (lastKind === 'reply' || lastKind === 'command')) {
           pulseAgentSpeaking(agentKeyOfMessage({ agentRole: lastAgent }), lastText)
@@ -3677,6 +3554,7 @@ async function resumeUrgent(value) {
     announce(t('urgentResumed'))
     if (state.urgentActive) pollUrgentOnce()
   } catch (err) {
+    chatStage?.sound.play('error')
     if (errorNode) showError(errorNode, err && err.message ? err.message : t('errorDefault'))
   } finally {
     urgentResuming = false

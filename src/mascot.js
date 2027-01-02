@@ -153,7 +153,9 @@ function addTrails(line) {
     <use href="#${curve.id}" class="wave-glint" stroke-width="2" stroke-dasharray="34 480"/>`)
 }
 
-export function bindWaves(waves) {
+const breathListeners = new WeakMap()
+export function bindWaves(waves, onBreath) {
+  if (onBreath) breathListeners.set(waves, onBreath)
   const lines = waves.querySelectorAll('.ot-line')
   lines.forEach(addTrails)
   function excite(event) {
@@ -430,7 +432,7 @@ function frame(motion, P, t, pulse, stage = false) {
   const glow = 0.105 + 0.025 * breath + 0.07 * w.waiting * inhale +
     0.12 * w.speaking * energy + 0.07 * light + 0.14 * settle
   return {
-    d: buildPath(ys),
+    d: buildPath(ys), breath,
     glow: glow.toFixed(3),
     light: Math.min(1, light).toFixed(3),
     x: light ? (thinkX * scanLight + runX * runLight + typeX * typeLight + callX * callLight + (pulse?.x || 0) * pulseLight) / light : 0,
@@ -507,7 +509,9 @@ function tick(now) {
       motion.charEnergy = 0
       motion.pauseUntil = 0
     }
-    paint(inst, frame(motion, P, inst.time ?? clock, pulse, inst.stage))
+    const next = frame(motion, P, inst.time ?? clock, pulse, inst.stage)
+    paint(inst, next)
+    if (inst.stage) breathListeners.get(inst.waves)?.(next.breath)
   }
   rafId = requestAnimationFrame(tick)
 }
@@ -522,7 +526,7 @@ function addLine(el, removed) {
   const slot = host && key + ':' + (host.dataset.lineSlot || host.id)
   const previous = removed?.get(slot)
   const inst = {
-    key, slot, stage, time: stage ? clock : null,
+    key, slot, stage, waves: stage ? el.parentElement : null, time: stage ? clock : null,
     target: lineState(el.dataset.state),
     motion: previous?.motion || newMotion(),
     curve: el.querySelector('path'),

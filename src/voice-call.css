@@ -41,7 +41,7 @@
   .ot-page [data-call]:enabled:hover { border-color: currentColor; }
   .vc-action:hover { text-decoration: underline; }
 }
-.in-call .ot-rail-tools > :not(.ot-theme-toggle), .in-call #ot-help,
+.in-call .ot-rail-tools > :not(.ot-theme-toggle, .ot-audio-toggle, #ot-volume), .in-call #ot-help,
 .in-call #ot-token-wrap, .in-call [data-call="start"], .in-call .ot-composer-hint { display: none; }
 .in-call .ot-rail-tools { justify-content: flex-end; }
 .in-call .ot-rail { position: absolute; top: 0; right: var(--gutter); z-index: 2; }
@@ -138,7 +138,9 @@
   .vc-copy:not(:empty) { font-size: .94rem; }
   .vc-text .vc-hint, .vc-text .vc-copy { display: none; }
   .vc-text .vc-tools { margin-block: 2px 4px; }
-  .in-call .ot-rail { display: none; }
+  .in-call .ot-rail { padding: 0; right: 4px; }
+  .in-call #ot-theme-toggle { display: none; }
+  .in-call #ot-volume { width: 68px; }
 }
 @container (max-height: 340px) and (min-width: 600px) {
   .in-call .ot-stage { flex-basis: 16cqh; }

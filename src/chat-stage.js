@@ -1,3 +1,4 @@
+import { bindHarmony } from './harmony.js'
 import { AGENTS, agentMascotSVG, bindWaves, pulseLine, speechPulse, microphoneLevel } from './mascot.js'
 
 // Só o protocolo decide quem ocupa o palco. O autor da última mensagem pode
@@ -30,10 +31,12 @@ export function stageHTML() {
   </div>`
 }
 
-export function mountChat(page, t) {
+export function mountChat(page, t, paintAudioToggle) {
   const stage = page.querySelector('.ot-stage')
   const waves = stage.querySelector('.ot-waves')
-  const lines = bindWaves(waves)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const sound = bindHarmony(page, reduced, paintAudioToggle)
+  const lines = bindWaves(waves, sound.breathe)
   const name = stage.querySelector('strong')
   const status = stage.querySelector('.ot-presence span')
   const composer = page.querySelector('#ot-form')
@@ -41,7 +44,6 @@ export function mountChat(page, t) {
   const list = page.querySelector('#ot-messages')
   const viewport = window.visualViewport
   const impulse = waves.querySelector('.ot-impulse')
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   // Tocar no desenho não desfoca o campo nem fecha o teclado.
   waves.onmousedown = event => {
     if (input && document.activeElement === input) event.preventDefault()
@@ -50,7 +52,8 @@ export function mountChat(page, t) {
   impulse.addEventListener('animationend', endPulse)
   impulse.addEventListener('animationcancel', endPulse)
 
-  function update({ agent, motion, label, text = t(label) }) {
+  function update({ agent, motion, label, text = t(label), callLevel }) {
+    sound.update(agent, motion, callLevel)
     const line = waves.querySelector(`.ot-line-${agent}`)
     if (stage.dataset.agent !== agent) {
       stage.dataset.agent = agent
@@ -147,7 +150,7 @@ export function mountChat(page, t) {
   }
 
   return {
-    update, follow,
+    update, follow, sound,
     speech(playing, boundary) {
       for (const line of lines) speechPulse(line, playing, boundary)
     },
@@ -158,6 +161,7 @@ export function mountChat(page, t) {
       pulseLine(waves.querySelector(`.ot-line-${stage.dataset.agent}`), .38)
     },
     destroy() {
+      sound.destroy()
       resize.disconnect()
       cancelAnimationFrame(frame)
       latest?.removeEventListener('click', jump)

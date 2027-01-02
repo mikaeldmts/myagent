@@ -338,8 +338,8 @@ export function tones(ctx) {
       schedule()
       loop = setInterval(schedule, 220)
     } else {
-      note(mode === 'end' ? 65 : 69, time, .28)
-      note(mode === 'end' ? 60 : 76, time + .1, .34, .55)
+      note(mode === 'end' ? 66 : 69, time, .28)
+      note(mode === 'end' ? 62 : 76, time + .1, .34, .55)
     }
   }
   return { play, stop }
